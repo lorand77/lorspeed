@@ -10,7 +10,8 @@ canvas {
   display: block;
 }
 
-#debug {
+#debug,
+#help {
   position: fixed;
   left: 12px;
   bottom: 12px;
@@ -20,4 +21,28 @@ canvas {
   color: #fff;
   font: 12px/1.4 system-ui, sans-serif;
   white-space: pre;
+}
+
+#help {
+  left: auto;
+  right: 12px;
+  bottom: auto;
+  top: 12px;
+  opacity: 0.85;
+}
+
+#paused {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(12, 16, 22, 0.38);
+  color: #fff;
+  font: 700 48px/1 system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#paused[hidden] {
+  display: none;
 }

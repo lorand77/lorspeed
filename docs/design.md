@@ -67,7 +67,7 @@ Y change camera · B look back · Menu pause · View restart. Vibration on in Ch
 setting; steering sensitivity and dead-zone sliders.
 
 **Keyboard layout:** WASD and arrows · Space handbrake · Backspace reset to road · C camera ·
-Esc pause · R restart.
+B look back · Esc pause · R restart.
 
 **Rules:** every screen is fully usable with a controller alone; prompts show the buttons of the
 device used last; typing is kept to a minimum (on Xbox typing means an on-screen keyboard).

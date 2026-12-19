@@ -98,17 +98,23 @@ Folders not created yet are marked *(later)*.
 
 ```
 index.html    the page Vite serves and builds; loads src/main.ts
-src/main.ts   entry point (for now: the milestone 0 test scene)
-src/sim/      car physics, stage data, timing, checkpoints (no rendering);
-              random.ts (seeded numbers), physics.ts (loads Rapier, 60 Hz tick)
-src/render/   Three.js scene, camera, effects, scenery
-src/input/    gamepad, keyboard (later touch, tilt) → the input format   (later)
+src/main.ts   entry point; reads URL options (?demo=4&steer=0.3&cam=bonnet: drive 4 s
+              instantly before the first frame, for screenshots)
+src/game.ts   glue: creates sim, views, controls; the frame loop (fixed ticks + drawing)
+src/sim/      car physics, stage data, timing, checkpoints (no rendering):
+              tuning.ts (every handling number), car.ts (raycast vehicle + arcade helpers),
+              drivetrain.ts (engine, automatic gearbox), world.ts (SimWorld: tick, restart,
+              reset), testGround.ts (flat ground, ramps, bumps), surfaces.ts (grip),
+              input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
+src/render/   Three.js: environment.ts (renderer, sky, sun), carView.ts (model, wheels,
+              interpolation), cameras.ts (chase, bonnet), groundView.ts; later scenery
+src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
 src/audio/    engine and environment sounds   (later)
 src/ui/       HUD, menus, finish screen (HTML/CSS)
 server/       Express (app.ts: routes; index.ts: listens), later accounts, saves, runs,
               leaderboards, daily stage
 tools/        shot.py (screenshots); later stage generator, asset optimiser, AI driver
-test/         node --test
+test/         node --test (car.test.ts drives the car headless)
 assets/       cars, models, textures, sky (see assets/CREDITS.md)
 prototype/    the look-test scene and HUD mockup from the planning phase (reference only)
 shots/        screenshots from npm run shot (git-ignored)

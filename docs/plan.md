@@ -4,7 +4,7 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: milestone 0 done; milestone 1 next.**
+**Status: milestone 1 in progress (driving works; tuning by feel, car asset tool and engine sound to do).**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md.
@@ -41,17 +41,21 @@ Notes: the repo stays on the VMware shared folder, which has no symlinks, so `.n
 
 Goal: driving feels good with a controller.
 
-- [ ] Fixed 60 Hz loop in `src/sim/`, rendering interpolates; seeded random numbers.
-- [ ] The input format and two adapters: **gamepad** (left stick, RT/LT, A, X, Y, B, Menu, View;
+- [x] Fixed 60 Hz loop in `src/sim/`, rendering interpolates; seeded random numbers.
+- [x] The input format and two adapters: **gamepad** (left stick, RT/LT, A, X, Y, B, Menu, View;
       dead zone) and **keyboard** (physical keys, steering smoothing). Last-used device is tracked.
-- [ ] Rapier raycast vehicle on a flat test ground with some ramps and bumps, tuned arcade-style;
+- [x] Rapier raycast vehicle on a flat test ground with some ramps and bumps, tuned arcade-style;
       tuning numbers in one config file. Automatic gearbox.
-- [ ] Surface grip value per surface (only asphalt used yet).
-- [ ] Chase camera (high, behind) and bonnet camera; Y / C switches.
+- [x] Surface grip value per surface (only asphalt used yet).
+- [x] Chase camera (high, behind) and bonnet camera; Y / C switches.
 - [ ] Car asset prepared: textures shrunk and compressed (target a few MB), badges and number plates
       removed, paint colour set from code; a tool script does this so it can be redone.
 - [ ] Engine sound whose pitch follows RPM.
-- [ ] Headless sim tests: the car accelerates, brakes, turns, stops; same inputs give the same result.
+- [x] Headless sim tests: the car accelerates, brakes, turns, stops; same inputs give the same result.
+
+Notes: the test ground (`src/sim/testGround.ts`) has two jumps, a tabletop, speed bumps, a
+washboard and a crest; the tuning is a first guess, checked headless (no rollovers, handbrake
+slides recover), to be tuned by feel. Keyboard B looks back too.
 
 **Done when:** the user drives on the test ground with the Xbox controller and says it feels good;
 keyboard works as a backup.

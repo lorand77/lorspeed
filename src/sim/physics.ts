@@ -3,6 +3,9 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 /** The simulation's fixed time step: 60 ticks per second. */
 export const TICK_SECONDS = 1 / 60;
 
+/** m/s², pointing down. */
+export const GRAVITY = 9.81;
+
 export type Rapier = typeof RAPIER;
 
 let loaded: Promise<Rapier> | undefined;
