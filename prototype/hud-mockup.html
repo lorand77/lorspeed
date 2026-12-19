@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@0,500;0,600;0,700;1,700&family=Inter:wght@400;500;600;700&display=block" rel="stylesheet">
+<style>
+:root { --accent:#ffb020; --good:#39d98a; --bad:#ff5a5a; --panel:rgba(12,16,22,.55); }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1280px; height:720px; overflow:hidden; font-family:Inter, sans-serif; color:#fff; }
+#bg { position:absolute; inset:0; background:url(hud-mockup-bg.png) center/cover; }
+.num { font-family:'Barlow Semi Condensed', sans-serif; font-variant-numeric:tabular-nums; font-weight:700; letter-spacing:.5px; }
+.shadow { text-shadow:0 2px 6px rgba(0,0,0,.55), 0 0 1px rgba(0,0,0,.8); }
+.panel { background:var(--panel); backdrop-filter:blur(6px); border-radius:10px; }
+.lbl { font-size:12px; font-weight:600; letter-spacing:1.6px; text-transform:uppercase; opacity:.75; }
+.abs { position:absolute; }
+.speed .v { font-size:84px; line-height:.9; } .speed .u { font-size:18px; font-weight:600; opacity:.8; margin-left:6px; }
+.time .v { font-size:44px; line-height:1; }
+.split { padding:10px 16px; text-align:center; }
+.split .d { font-size:34px; } .good { color:var(--good); } .bad { color:var(--bad); }
+.chips { display:flex; gap:8px; justify-content:center; margin-top:6px; font-size:14px; font-weight:600; }
+.chip { padding:3px 9px; border-radius:20px; background:rgba(255,255,255,.14); }
+.medal { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+.gold { background:#f5c542; } .silver { background:#cfd6dd; } .bronze { background:#c9874a; }
+.bar { height:6px; background:rgba(255,255,255,.25); border-radius:3px; position:relative; }
+.bar .fill { position:absolute; left:0; top:0; bottom:0; width:38%; background:#fff; border-radius:3px; }
+.tick { position:absolute; top:-4px; width:2px; height:14px; background:rgba(255,255,255,.8); }
+.ghost { position:absolute; top:-5px; width:16px; height:16px; border-radius:50%; border:2px solid var(--accent); background:rgba(255,176,32,.35); transform:translateX(-8px); }
+.dim { position:absolute; inset:0; background:linear-gradient(rgba(8,12,18,.35), rgba(8,12,18,.7)); backdrop-filter:blur(3px); }
+.card { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:640px; padding:28px 32px; }
+.btn { display:inline-flex; align-items:center; gap:10px; padding:10px 18px; border-radius:8px; background:rgba(255,255,255,.12); font-weight:600; font-size:16px; }
+.btn.primary { background:var(--accent); color:#1a1200; }
+.pad { width:24px; height:24px; border-radius:50%; display:inline-grid; place-items:center; font-size:13px; font-weight:800; color:#fff; }
+.pa { background:#3fae49; } .pb { background:#d8403a; } .px { background:#2f6fd6; } .py { background:#e0b316; color:#222; }
+.row { display:flex; justify-content:space-between; align-items:baseline; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.1); font-size:17px; }
+</style></head><body><div id="bg"></div><div id="ui"></div>
+<script>
+const v = new URLSearchParams(location.search).get('v');
+const ui = document.getElementById('ui');
+const speed = (style) => `<div class="abs speed shadow" style="${style}"><span class="num v">124</span><span class="u">km/h</span></div>`;
+const time = (style, label=true) => `<div class="abs time shadow" style="${style}">${label?'<div class="lbl">Stage time</div>':''}<div class="num v">1:24.37</div></div>`;
+const split = (style) => `<div class="abs panel split" style="${style}"><div class="lbl">Checkpoint 2 of 5</div><div class="num d good">−0.84</div><div style="font-size:13px;opacity:.8">vs your best</div><div class="chips"><span class="chip"><span class="medal gold"></span>Gold +0.42</span><span class="chip">#37 today</span></div></div>`;
+const H = {
+ a: () => time('left:36px;top:28px') + split('left:50%;top:24px;transform:translateX(-50%)') + speed('right:40px;bottom:30px;text-align:right'),
+ b: () => `<div class="abs shadow" style="left:50%;top:20px;transform:translateX(-50%);text-align:center"><div class="num" style="font-size:48px;line-height:1">1:24.37</div><div class="num good" style="font-size:26px">−0.84 <span style="font-family:Inter;font-size:13px;font-weight:600;color:#fff;opacity:.85">vs best · CP 2/5 · #37 today · <span class="medal gold"></span>Gold +0.42</span></div></div>` + speed('right:40px;bottom:30px;text-align:right'),
+ c: () => `<div class="abs panel" style="left:24px;bottom:24px;padding:12px 18px"><div class="lbl">Stage time</div><div class="num" style="font-size:40px;line-height:1">1:24.37</div></div><div class="abs panel" style="right:24px;bottom:24px;padding:8px 18px;text-align:right"><span class="num" style="font-size:72px;line-height:.95">124</span><span style="font-size:16px;font-weight:600;opacity:.8;margin-left:6px">km/h</span></div>` + split('left:50%;top:24px;transform:translateX(-50%)'),
+ d: () => time('left:36px;top:44px') + speed('right:40px;bottom:30px;text-align:right') + `<div class="abs" style="left:300px;right:300px;top:26px"><div class="bar"><div class="fill"></div><div class="tick" style="left:20%"></div><div class="tick" style="left:40%"></div><div class="tick" style="left:60%"></div><div class="tick" style="left:80%"></div><div class="ghost" style="left:41%"></div></div><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-top:8px" class="shadow"><span>START</span><span style="color:var(--accent)">● Gold pace</span><span>FINISH</span></div></div>` + split('left:50%;top:70px;transform:translateX(-50%)'),
+ c2: () => `<div class="abs panel" style="left:24px;top:24px;padding:12px 18px;background:rgba(12,16,22,.32)"><div class="lbl">Stage time</div><div class="num" style="font-size:40px;line-height:1">1:24.37</div></div><div class="abs panel" style="right:24px;bottom:24px;padding:8px 18px;text-align:right;background:rgba(12,16,22,.32)"><span class="num" style="font-size:72px;line-height:.95">124</span><span style="font-size:16px;font-weight:600;opacity:.8;margin-left:6px">km/h</span></div>` + (new URLSearchParams(location.search).get('split') === '0' ? '' : split('left:50%;top:24px;transform:translateX(-50%);background:rgba(12,16,22,.38)')),
+ res: () => `<div class="dim"></div><div class="card panel" style="background:rgba(12,16,22,.78)"><div class="lbl">Tuscany · Val d'Orcia 1 · Daily Stage</div><div style="font-size:26px;font-weight:700;margin:4px 0 14px">Stage complete</div>
+  <div style="display:flex;align-items:baseline;gap:16px"><div class="num" style="font-size:64px;line-height:1">2:14.32</div><div class="num good" style="font-size:28px">−0.84</div><div style="opacity:.8">new personal best</div></div>
+  <div style="margin:16px 0 18px"><div class="row"><span><span class="medal silver"></span>Medal</span><span><b>Silver</b> <span style="opacity:.7">· Gold is 2:13.90 (−0.42)</span></span></div><div class="row"><span>Today's rank</span><span><b>#37</b> <span style="opacity:.7">of 412</span></span></div><div class="row"><span>Your previous best</span><span class="num" style="font-size:19px">2:15.16</span></div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="btn primary"><span class="pad pa">A</span>Retry</span><span class="btn"><span class="pad px">X</span>Watch replay</span><span class="btn"><span class="pad py">Y</span>Leaderboard</span><span class="btn"><span class="pad pb">B</span>Menu</span></div></div>`,
+ guest: () => `<div class="dim"></div><div class="card panel" style="background:rgba(12,16,22,.78);text-align:center"><div class="lbl">Tuscany · Daily Stage · free run</div><div style="font-size:26px;font-weight:700;margin:4px 0 6px">Nice drive!</div>
+  <div class="num" style="font-size:72px;line-height:1">2:14.32</div><div style="font-size:20px;margin:10px 0 4px">That would be <b style="color:var(--accent)">#37 of 412</b> today</div><div style="opacity:.8;margin-bottom:22px">Create a free account to post this time, keep racing and unlock every stage.</div>
+  <div style="display:flex;gap:10px;justify-content:center"><span class="btn primary"><span class="pad pa">A</span>Sign up &amp; post my time</span><span class="btn"><span class="pad px">X</span>Log in</span></div><div style="opacity:.6;font-size:13px;margin-top:14px">On Xbox or TV? Scan the QR code with your phone to sign up there.</div></div>`,
+};
+ui.innerHTML = H[v]();
+document.fonts.ready.then(() => document.title = 'done');
+</script></body></html>

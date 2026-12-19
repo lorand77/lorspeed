@@ -1,0 +1,22 @@
+# Asset credits
+
+Every asset in `assets/`, its author and licence. Add a line in the same commit as the asset.
+CC-BY assets must also appear on the in-game Credits page.
+
+| File | What | Author | Licence | Source |
+|---|---|---|---|---|
+| `cars/asti-stradale-89.glb` | Asti Stradale '89, low poly car | Daniel Zhabotinsky | **CC-BY 4.0** | https://sketchfab.com/3d-models/asti-stradale-89-low-poly-model-97b15b067111443ebe05840137b49c65 |
+| `models/olive-tree.glb` | Olive tree | Poly by Google | **CC-BY 3.0** | https://poly.pizza/m/cKHksYy9jPk |
+| `models/grass-tuft.glb` | Tuft of grass | Poly by Google | **CC-BY 3.0** | https://poly.pizza/m/3tyh15Fbmsx |
+| `sky/kloofendal_48d_partly_cloudy_puresky.hdr` | Partly cloudy sky (2k) | Poly Haven | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| `textures/clean_asphalt_*.jpg` | Asphalt (1k diffuse, roughness) | Poly Haven | CC0 | https://polyhaven.com/a/clean_asphalt |
+| `textures/grass_ground_diff.jpg` | Grass ground (1k diffuse) | Poly Haven | CC0 | https://polyhaven.com/a/grass_ground |
+
+Notes:
+- Daniel Zhabotinsky's description adds: "I unconditionally give you permission to use this model
+  at your discretion, modify it or implement it into a digital product." Credit him anyway (CC-BY).
+- The car file is the Sketchfab GLB as downloaded (15.9 MB). Milestone 1 makes a web-ready copy.
+- Planned: Kenney "Input Prompts" (CC0) for controller and keyboard icons; fonts Barlow Semi
+  Condensed and Inter (SIL Open Font License, Google Fonts).
+- Rejected during planning: Kenney's toy-style racing kit (style), Quaternius round bushes (look),
+  American, modern and half-timbered houses (wrong region), Poly Haven plants (too heavy).

@@ -1,0 +1,142 @@
+# LorSpeed: Plan
+
+The milestones in order. Work on the first one that isn't done; when every box of a milestone is
+ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
+the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
+
+**Status: planning finished, milestone 0 not started.**
+
+Every milestone ends with: `npm test` and `npx tsc --noEmit` pass; docs updated; screenshots of
+anything visual compared with look.md.
+
+---
+
+## Milestone 0: Project setup
+
+Goal: an empty but working project that Claude can build, test and *see*.
+
+- [ ] On the Ubuntu server (no dev container; Node 24 and Python Playwright are already set up,
+      see setup.md): check `node --version`, the npm settings and the Playwright test line.
+- [ ] `package.json` with exact versions, all at least 7 days old: `three`,
+      `@dimforge/rapier3d-compat`, `express`; dev: `typescript`, `vite`. Installed with
+      `npm install` (Socket, no install scripts); `package-lock.json` committed.
+- [ ] `tsconfig.json`: `strict`, `erasableSyntaxOnly`, module settings that work for both Vite
+      and Node's type stripping.
+- [ ] Vite config; `npm run dev` serves a page with a spinning lit cube and the Asti car.
+- [ ] Server skeleton: `server/` runs with `node server/index.ts`, serves the Vite build, `/health`.
+- [ ] `npm test` runs `node --test` with one sim test and one server test.
+- [ ] `tools/shot.py` (Python Playwright, headless Chromium with
+      `--use-angle=swiftshader --enable-unsafe-swiftshader`) screenshots pages into a git-ignored
+      folder; `npm run shot` runs it with `python3`.
+- [ ] CLAUDE.md "Commands" and "Layout" filled in; docs/setup.md checked.
+
+**Done when:** the cube and car render in the browser, the tests pass, and Claude can screenshot the page.
+
+## Milestone 1: A car on flat ground
+
+Goal: driving feels good with a controller.
+
+- [ ] Fixed 60 Hz loop in `src/sim/`, rendering interpolates; seeded random numbers.
+- [ ] The input format and two adapters: **gamepad** (left stick, RT/LT, A, X, Y, B, Menu, View;
+      dead zone) and **keyboard** (physical keys, steering smoothing). Last-used device is tracked.
+- [ ] Rapier raycast vehicle on a flat test ground with some ramps and bumps, tuned arcade-style;
+      tuning numbers in one config file. Automatic gearbox.
+- [ ] Surface grip value per surface (only asphalt used yet).
+- [ ] Chase camera (high, behind) and bonnet camera; Y / C switches.
+- [ ] Car asset prepared: textures shrunk and compressed (target a few MB), badges and number plates
+      removed, paint colour set from code; a tool script does this so it can be redone.
+- [ ] Engine sound whose pitch follows RPM.
+- [ ] Headless sim tests: the car accelerates, brakes, turns, stops; same inputs give the same result.
+
+**Done when:** the user drives on the test ground with the Xbox controller and says it feels good;
+keyboard works as a backup.
+
+## Milestone 2: One generated stage, and menus that work with a controller
+
+Goal: a complete run from start to finish.
+
+- [ ] `tools/` stage generator: a seed gives a road spline (limits on curve sharpness and slope),
+      terrain built around it and flattened under the road, checkpoints; saved as a file.
+      Geometry checks reject bad seeds.
+- [ ] The game loads a stage file: road mesh with edges and lines, terrain heightfield (render and
+      physics), start and finish, 4–5 checkpoints.
+- [ ] Timing: start countdown, stage time, checkpoint splits vs personal best (stored locally
+      for now), finish.
+- [ ] Reset to road (X / Backspace) with a 5-second penalty; pause, restart.
+- [ ] HUD layout C2 and the finish screen as in look.md.
+- [ ] Menus (main menu, stage select, settings, pause) fully usable with the controller alone;
+      button prompts follow the last device (Kenney Input Prompts icons). Mock up the menus first
+      and let the user pick, like the look tests.
+- [ ] Vibration in Chrome/Edge with a setting; steering sensitivity and dead-zone sliders.
+
+**Done when:** the user can pick a stage, drive it start to finish with the controller, see the
+splits and the finish screen, and never needs the mouse.
+
+## Milestone 3: Tuscany scenery, and the phone test
+
+Goal: the stage looks like look.md and runs well on the target devices.
+
+- [ ] Sky (Poly Haven HDRI), fog/haze, warm palette, sun and shadows following the car.
+- [ ] Photo-textured terrain with field patchwork; textured asphalt.
+- [ ] Scenery placed by the generator, kept off the road and apart: cypresses (avenues and groups),
+      olive groves (model), dense dry grass tufts along the road (model, tinted), vineyards,
+      code-built Tuscan farmhouses, hill towns as silhouettes, roadside posts, stone walls.
+      All instanced.
+- [ ] Simple colliders for trees and walls near the road.
+- [ ] Skid marks, tyre smoke; tyre and environment sounds (wind, birds).
+- [ ] Graphics presets low / medium / high.
+- [ ] Performance: 60 fps on medium on the Xbox Series S and the M4 MacBook.
+- [ ] **Phone test** (about 10 minutes): open the stage on the iPhone and the Android phone on
+      low. ≥ 30 fps → milestone 6 goes ahead; otherwise phones get a "best on a computer, with a
+      controller" message.
+- [ ] Look check with the user: screenshot vs look.md, adjust.
+
+**Done when:** the user approves the look on their own screen, and the performance targets are met.
+
+## Milestone 4: Server, accounts, leaderboards, Daily Stage
+
+Goal: everything online at `lorspeed.lorand77.dev`.
+
+- [ ] Accounts reused from LorConquest (username + password, scrypt, session cookie, throttling,
+      username policy).
+- [ ] Saves (settings, personal bests, paint colour), runs (time, splits, device, input log,
+      ghost), leaderboards per stage and per Daily Stage, with device icons and a filter.
+- [ ] Plausibility checks on posted times.
+- [ ] Ghosts: recorded at about 10 Hz, play back your best or a leaderboard ghost.
+- [ ] Daily Stage: generated by a nightly job from the date, changes at midnight UTC.
+- [ ] Guest flow: one free run of today's Daily Stage; finish screen "That would be #N today",
+      sign up to post it.
+- [ ] Landing page: live replay of today's #1 ghost behind it (picture fallback on weak devices),
+      public leaderboards, sign-up button.
+- [ ] QR sign-up and log-in for Xbox and TV.
+- [ ] Deploy: EC2, pm2, Caddy (already installed from apt). Install with
+      `npm ci --ignore-scripts` from the committed lockfile; global tools pinned or under
+      `min-release-age=7`. Decide where the Vite build runs (dev server and copy, or on the
+      server). Backups of the database; `docs/operations.md` written like LorChess's.
+
+**Done when:** a new player can arrive on the landing page, do the free run, sign up, post the
+time and race a ghost, on PC and on Xbox.
+
+## Milestone 5: First public release
+
+- [ ] 5 fixed Tuscany stages (hand-picked seeds, real place names).
+- [ ] Headless AI driver (tools/) at several skill levels: rejects undrivable stages and sets
+      gold/silver/bronze times; medal gaps in the checkpoint panel and finish screen.
+- [ ] Paint colour picker.
+- [ ] Credits page (every CC-BY asset).
+- [ ] Polish pass with the user on all screens; test on every device in design.md §7.
+
+**Done when:** the user is happy to share the link: **LorSpeed 1.0**.
+
+## Milestone 6: Phones (only if the phone test passed)
+
+- [ ] Touch controls: tilt (default) and touch buttons; automatic gas decided after trying it.
+- [ ] iPhone fixes: "tap to enable tilt" permission, "Add to Home Screen" for full screen, memory.
+- [ ] Low preset tuned for mid-range phones; landscape layout of the HUD and menus.
+- [ ] Device icons for touch and tilt on the leaderboards.
+
+## Milestone 7 and on: New regions
+
+One region at a time, in the order in design.md §5 (Utah red rock next). For each: a look test
+first (renders in a few variants, the user picks), then terrain, scenery, models, 3–5 stages, the
+Daily Stage rotation. The Alps bring the hairpin road generator; the Mediterranean coast brings water.

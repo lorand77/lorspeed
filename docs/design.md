@@ -1,0 +1,229 @@
+# LorSpeed: Design
+
+What LorSpeed is and why it is built the way it is. This is the current state of every decision;
+when one changes, change it here in the same commit. The milestones are in [plan.md](plan.md), the
+visual target in [look.md](look.md).
+
+Decisions marked *(default)* were proposed and not objected to; the rest were chosen explicitly.
+
+---
+
+## 0. Purpose and name
+
+- **Why:** Lorand's next project after LorChess and LorConquest, to learn 3D real-time game
+  development with Claude. Single player on purpose (simpler than multiplayer).
+- **Name:** **LorSpeed** in the game, page titles and docs. Repo and web address all lowercase:
+  `lorand77/lorspeed`, `lorspeed.lorand77.dev`. (Chosen from ~25 "Lor…" names; LorTurbo and
+  LorNitro were the runners-up.)
+
+## 1. The game
+
+- **Genre:** single-player arcade rally. **Point-to-point stages against the clock**: no laps, no AI
+  cars on the road. You race the clock, your own ghost and the leaderboard.
+- **Stages** are generated from a seed: a road through a landscape of a real region. About
+  **2–3 minutes** each (2–4 km), with **4–5 checkpoints** *(default)*.
+- **Road surface: asphalt first.** Gravel (and snow) come later as extra surfaces. The physics has a
+  grip value per surface from the start, so they can be added without rework.
+- **Arcade handling:** forgiving slides, extra downforce, help when steering into a slide. All
+  tuning numbers live in one config file.
+- **Gearbox: automatic only** for now.
+- **Leaving the road is allowed;** trees and rocks are solid. **Reset to road** costs a 5-second
+  penalty. **No damage** at first *(default)*.
+- **Daily Stage:** one generated stage per day for everyone, seeded from the date, changing at
+  midnight UTC, rotating through the released regions *(default)*.
+- **Stage names:** real place names, e.g. Tuscany: Val d'Orcia, Crete Senesi, Chianti, Montalcino *(default)*.
+- **Car:** one fictional car at first, the **Asti Stradale '89** (see §6). The player picks the paint
+  colour from a palette; liveries (stripes, numbers) later *(default)*.
+- **Sound:** engine (pitch follows RPM), tyres, wind and birds. **No music** in the first release *(default)*.
+- **Language** English; **units** km/h and metres *(default)*.
+- **Free, no ads.**
+
+### First public release
+
+5 fixed stages (Tuscany), the Daily Stage, time trial against ghosts, leaderboards, saves.
+Career, weather, co-driver calls, more regions and medals beyond the first set come in updates.
+
+## 2. Platforms and inputs
+
+- **A web game.** It runs in Chromium browsers (Chrome, Edge, Brave), Safari and Firefox on
+  Windows, macOS and Linux; on **Xbox** in Edge; on Steam Deck. **Phones (iPhone and Android) and
+  iPad later** (milestone 6), if the phone test in milestone 3 passes. The same code serves iPhone
+  and Android, with small iPhone fixes (tilt permission, no full screen on iPhone, tighter memory).
+- PlayStation and Switch have no usable browser, so they are out.
+
+### Inputs
+
+| Input | Role |
+|---|---|
+| **Gamepad** (Xbox layout) | **Main input.** Handling is tuned with it. On Xbox and Steam Deck it is the only input. |
+| **Keyboard** | Backup on PC, with **steering smoothing** (steering builds up over time, less lock at speed). Keys read by **physical position** (`KeyboardEvent.code`), so QWERTZ/AZERTY work. |
+| Phone tilt + touch buttons | Later (milestone 6): tilt is the default, touch buttons the alternative; automatic gas decided then. |
+| Controller paired with a phone | Free with the gamepad code. |
+| Mouse steering, virtual stick | Not planned. Mouse is for menus only. |
+| Racing wheel | Not specifically supported; browsers can't send force feedback. A controls-mapping screen (later) gives basic support. |
+
+**Controller layout:** left stick steer · RT gas · LT brake · A handbrake · X reset to road ·
+Y change camera · B look back · Menu pause · View restart. Vibration on in Chrome/Edge with a
+setting; steering sensitivity and dead-zone sliders.
+
+**Keyboard layout:** WASD and arrows · Space handbrake · Backspace reset to road · C camera ·
+Esc pause · R restart.
+
+**Rules:** every screen is fully usable with a controller alone; prompts show the buttons of the
+device used last; typing is kept to a minimum (on Xbox typing means an on-screen keyboard).
+
+**Later (not planned yet):** a controls-mapping screen, driving assists, phone-as-steering-wheel.
+
+### Cameras
+
+**High chase camera behind the car** (default) and a **bonnet camera**, switched with Y / C.
+
+## 3. Accounts, guests and leaderboards
+
+- **An account is needed for everything, except one free run:** a visitor can drive **today's
+  Daily Stage once**. At the finish: "That would be **#37 of 412** today. Sign up to post it." Signing
+  up posts that time. (Clearing cookies for another free run is harmless.)
+- **Landing page:** the real game engine replays **today's #1 ghost on the Daily Stage** in the
+  background (a static picture on weak devices), with the **public, read-only leaderboards** and one
+  button: sign up. Nothing to record or edit when the game changes.
+- **Sign-up:** username and password only, no email, as in LorChess and LorConquest. Reuse their
+  account code (scrypt, session cookie, throttling, username policy).
+- **Xbox / TV:** a **QR code** opens sign-up or log-in on the phone; the console is then logged in.
+  Players stay logged in.
+- "Sign in with Google/Microsoft": maybe later, as an extra.
+- Considered for guests: free play with an account only for leaderboards (more players try it, fewer
+  sign up), the first stage free without limit, a gentle sign-up prompt after 3 runs, a time limit,
+  and account-for-everything (simplest, but most visitors would leave before driving). "One free
+  Daily Stage run" won as the closest to "account for everything" that still lets people try it.
+- **Leaderboards:** one per stage and one per Daily Stage. Each time shows a **device icon**
+  (controller, keyboard, later touch/tilt) with a filter. One board, not split by device.
+- **Checking times:** at first the server checks **plausibility** (time vs stage length,
+  checkpoints in order, top speed). Each run also stores its **input log**, so full **replay
+  checking** (the server replays the run headless) can be switched on if cheating appears.
+- **Ghosts** are recorded as the car's **position and rotation about 10 times a second** (a few
+  KB per run). They play back identically in every browser, with no accuracy constraints.
+
+## 4. Technology
+
+| Part | Choice |
+|---|---|
+| Language | **TypeScript**, `strict`, `erasableSyntaxOnly` |
+| Build / dev server | **Vite** |
+| 3D | **Three.js**, WebGL2 renderer (not WebGPU: WebGL2 works on every target incl. Xbox Edge) |
+| Effects | Three.js built-in post-processing, only if needed; none at first |
+| Physics | **Rapier** (`@dimforge/rapier3d-compat`, WASM): raycast vehicle controller, heightfield terrain, simple colliders for trees near the road |
+| Roads | Splines (`CatmullRomCurve3`) → road mesh, edges, lines, checkpoints |
+| Audio | Three.js audio helpers (Web Audio) |
+| UI | Plain HTML/CSS over the canvas; fonts (Barlow Semi Condensed, Inter) self-hosted as files in `assets/fonts/`, not loaded from Google at runtime |
+| Models | glTF/GLB |
+| Server | **Node 24** (runs the `.ts` files directly), **Express 5**, **`node:sqlite`**, plain REST (no Socket.IO: single player) |
+| Tests | `node --test`, `tsc --noEmit`, screenshots with the server's **Python Playwright** (so Claude can see the result) |
+| Development | Directly on an Ubuntu server with Node 24 (no dev container); npm only installs versions ≥ 7 days old, through Socket, without install scripts (see setup.md) |
+| Hosting | EC2 + pm2 + Caddy (HTTPS), like LorChess; `lorspeed.lorand77.dev` |
+
+Runtime dependencies: `three`, `@dimforge/rapier3d-compat`, `express`.
+Dev dependencies: `typescript`, `vite`. Versions pinned exactly, all at least 7 days old.
+Playwright is not an npm dependency: the server's Python Playwright is used.
+
+**Considered and not chosen:** Unity and Unreal (editor-centred, binary scenes, poor fit for
+AI-assisted work); Godot (good, but leaves Node and shared code); Babylon.js (heavier, fewer
+examples); the `postprocessing` library (Three.js has enough built in); generating stages in the
+browser (the server and tools generate them; see below); Socket.IO (no multiplayer).
+
+### Simulation and stages
+
+- `src/sim/` holds the car, the stage data, timing and checkpoints; it never touches rendering.
+- A **fixed 60 Hz tick**; rendering interpolates. Seeded random numbers only.
+- **Stages are generated by a tool script** (`tools/`), road first (a spline with limits on curve
+  sharpness and slope), then terrain around it, flattened under the road, and saved as files the
+  browser downloads. The Daily Stage is generated by a nightly job. The browser never generates, so
+  generation has no cross-browser accuracy constraints.
+- Generated stages are checked by geometry rules first; later (milestone 5) by **headless AI
+  drivers**, which also set **medal times** (gold/silver/bronze) at different skill levels, like
+  LorFish's levels.
+
+### Graphics presets
+
+Low / medium / high: view distance (hidden by fog), tree and grass density, shadows, resolution
+scale, effects. Low is for phones and weak laptops. Made in milestone 3.
+
+## 5. Look
+
+Summary; the details and pictures are in [look.md](look.md).
+
+- **Tuscany first:** bright midday, **partly cloudy sky with distance haze**, **warm, saturated
+  colours**, **photo-textured ground and asphalt**, **dense scenery**, high chase camera.
+- **Slightly stylised:** real shapes and light, cleaner surfaces and richer colours.
+- Scenery made in code: terrain, field patchwork, road, lines, roadside posts, cypresses,
+  vineyards, stone walls, guard rails, houses (code-built Tuscan farmhouses preferred).
+  Downloaded models: **olive trees and dry grass tufts (approved)**. Round toy-like shrubs were
+  rejected.
+- **HUD:** layout "C2": stage time top-left, big digital speed bottom-right, light transparent
+  panels; a checkpoint panel at the top centre for about 3 seconds (gap to personal best, gap to a
+  medal, today's rank).
+- **UI style:** clean modern: white text, semi-transparent dark panels, accent `#ffb020`, fonts
+  Barlow Semi Condensed (numbers) and Inter (text).
+
+### Regions, in order
+
+All have paved roads. Each gets its own look test (renders, the user picks) when it is built.
+
+| # | Region | Why this position | Main things it needs |
+|---|---|---|---|
+| 1 | Tuscany | Designed | Cypresses, olive trees, grass tufts, vineyards, farmhouses |
+| 2 | Utah red rock (Arches, Monument Valley) | Cheap, different, spectacular | Terraced mesas, red rock textures, a few arch models, sparse shrubs |
+| 3 | Joshua Tree / Mojave | Reuses the desert | Joshua tree model, boulder piles, desert grass |
+| 4 | Death Valley | Reuses the desert; easiest | Salt flat and dune textures, few objects |
+| 5 | Andalusia | Reuses the olive trees | White village houses, dry hills, olive groves |
+| 6 | Alps | Needs the hairpin road generator | Pines, rock faces, snowy peaks, guard rails, distant mountain backdrop |
+| 7 | Mediterranean coast | Needs water; reuses hairpins | Sea, cliffs, stone walls, coastal shrubs |
+| 8 | Big Sur | Reuses the coast | Pacific cliffs, bridges, coastal grass |
+
+### Other regions considered (for later)
+
+Scored during planning (1–5: ease, looks, driving, speed on weak devices, newness); not in the
+order above because the first eight are places Lorand has visited:
+
+| Region | Ease | Looks | Driving | Speed | New | Total |
+|---|---|---|---|---|---|---|
+| Iceland: lava fields, moss, glaciers | 4 | 4 | 4 | 5 | 5 | 22 |
+| Scottish Highlands: moorland, lochs | 4 | 4 | 4 | 5 | 4 | 21 |
+| Colorado Rockies in autumn (aspens) | 3 | 5 | 5 | 3 | 4 | 20 |
+| Norwegian fjords | 2 | 5 | 4 | 3 | 5 | 19 |
+| Redwood forest | 3 | 4 | 4 | 2 | 4 | 17 |
+| Provence: lavender | 4 | 4 | 3 | 3 | 2 | 16 |
+| Finnish lakes and birch forest | 3 | 3 | 4 | 3 | 3 | 16 |
+
+Notes: pine trees are easy (cone shapes, free models); mountains are hard because of hairpin
+roads, cliffs and long views; water (sea, lakes) is the shared hard part of the coast regions.
+
+## 6. Assets
+
+- **Car: Asti Stradale '89** by Daniel Zhabotinsky (CC-BY 4.0). Checked: the body paint is its own
+  material (`APGRPA89_Bodymat`) with a plain colour, so recolouring is one line
+  (`material.color.set(...)`); four separate wheels (`WheelStock_FL/FR/RL/RR`) plus calipers;
+  20,913 triangles. To do in milestone 1: shrink and compress its 13 textures (15.9 MB → a few MB),
+  remove the badge and number-plate parts (parody brands) or replace them with a LorSpeed badge,
+  simplify the underbody and interior. Its shape resembles a famous real Italian rally hatchback;
+  it has no real name or logo.
+- **Sky and textures:** Poly Haven (CC0): `kloofendal_48d_partly_cloudy_puresky`, `clean_asphalt`,
+  `grass_ground`.
+- **Models:** olive tree and grass tuft (Poly by Google, CC-BY 3.0).
+- **Sources for more:** Poly Haven (CC0; its plants are film quality and usually too heavy),
+  Quaternius (CC0), Poly Pizza, Sketchfab (needs the owner's account to download), Kenney
+  "Input Prompts" (CC0) for controller and keyboard button icons. Style rule: match the car and
+  the photo textures, no toy-like models.
+- **Downloading:** Poly Haven has an open API (`api.polyhaven.com`) that works from scripts.
+  Poly Pizza model pages link the GLB directly. **kenney.nl blocks scripted downloads**: download
+  by hand, or use Kenney's GitHub (`KenneyNL`). **Sketchfab needs a logged-in account**: Lorand
+  downloads (format **GLB**) and drops the file in.
+- Every asset with its author and licence is listed in [../assets/CREDITS.md](../assets/CREDITS.md);
+  CC-BY assets are also credited on an in-game Credits page.
+
+## 7. Test devices
+
+Gaming PC (Windows, Brave: development; too strong to judge performance) · **M4 MacBook**
+(Safari) · **Xbox Series S** (Edge) · mid-range **iPhone**, **Android** phone and **iPad** ·
+Firefox in a Linux VM (no GPU: display checks only).
+Engines covered: Chromium (Brave, Xbox Edge, Android Chrome), WebKit (Safari, iPhone, iPad),
+Firefox.
