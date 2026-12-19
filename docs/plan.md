@@ -4,31 +4,36 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: planning finished, milestone 0 not started.**
+**Status: milestone 0 done; milestone 1 next.**
 
-Every milestone ends with: `npm test` and `npx tsc --noEmit` pass; docs updated; screenshots of
+Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md.
 
 ---
 
-## Milestone 0: Project setup
+## Milestone 0: Project setup ✅
 
 Goal: an empty but working project that Claude can build, test and *see*.
 
-- [ ] On the Ubuntu server (no dev container; Node 24 and Python Playwright are already set up,
+- [x] On the Ubuntu server (no dev container; Node 24 and Python Playwright are already set up,
       see setup.md): check `node --version`, the npm settings and the Playwright test line.
-- [ ] `package.json` with exact versions, all at least 7 days old: `three`,
+- [x] `package.json` with exact versions, all at least 7 days old: `three`,
       `@dimforge/rapier3d-compat`, `express`; dev: `typescript`, `vite`. Installed with
       `npm install` (Socket, no install scripts); `package-lock.json` committed.
-- [ ] `tsconfig.json`: `strict`, `erasableSyntaxOnly`, module settings that work for both Vite
+- [x] `tsconfig.json`: `strict`, `erasableSyntaxOnly`, module settings that work for both Vite
       and Node's type stripping.
-- [ ] Vite config; `npm run dev` serves a page with a spinning lit cube and the Asti car.
-- [ ] Server skeleton: `server/` runs with `node server/index.ts`, serves the Vite build, `/health`.
-- [ ] `npm test` runs `node --test` with one sim test and one server test.
-- [ ] `tools/shot.py` (Python Playwright, headless Chromium with
+- [x] Vite config; `npm run dev` serves a page with a spinning lit cube and the Asti car.
+- [x] Server skeleton: `server/` runs with `node server/index.ts`, serves the Vite build, `/health`.
+- [x] `npm test` runs `node --test` with one sim test and one server test.
+- [x] `tools/shot.py` (Python Playwright, headless Chromium with
       `--use-angle=swiftshader --enable-unsafe-swiftshader`) screenshots pages into a git-ignored
       folder; `npm run shot` runs it with `python3`.
-- [ ] CLAUDE.md "Commands" and "Layout" filled in; docs/setup.md checked.
+- [x] CLAUDE.md "Commands" and "Layout" filled in; docs/setup.md checked.
+
+Notes: the repo stays on the VMware shared folder, which has no symlinks, so `.npmrc` has
+`bin-links=false` and the type check is `npm run typecheck` (not `npx tsc`). Type-only
+`@types/three`, `@types/express`, `@types/node` were added. Already there for milestone 1:
+`src/sim/random.ts` (seeded numbers) and `TICK_SECONDS` in `src/sim/physics.ts`.
 
 **Done when:** the cube and car render in the browser, the tests pass, and Claude can screenshot the page.
 
@@ -111,8 +116,8 @@ Goal: everything online at `lorspeed.lorand77.dev`.
 - [ ] QR sign-up and log-in for Xbox and TV.
 - [ ] Deploy: EC2, pm2, Caddy (already installed from apt). Install with
       `npm ci --ignore-scripts` from the committed lockfile; global tools pinned or under
-      `min-release-age=7`. Decide where the Vite build runs (dev server and copy, or on the
-      server). Backups of the database; `docs/operations.md` written like LorChess's.
+      `min-release-age=7`. The Vite build runs on the server (decided, see design.md §4):
+      `git pull`, `npm ci --ignore-scripts`, `npm run build`, `pm2 restart`. Backups of the database; `docs/operations.md` written like LorChess's.
 
 **Done when:** a new player can arrive on the landing page, do the free run, sign up, post the
 time and race a ghost, on PC and on Xbox.

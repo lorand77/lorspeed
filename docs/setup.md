@@ -29,7 +29,7 @@ maintainer account can push a malicious version within minutes. That is what the
 | Playwright's Chromium | one fixed build per Playwright version |
 | **The production server** | **`npm ci --ignore-scripts`**: installs exactly the committed lockfile and checks every package against its integrity hash, so the age rule is not needed for it. Never `npm install`, `npm update`, `npm audit fix` or `npx` of something not installed there (as in LorChess's operations doc). Global tools (pm2, Socket CLI) **do** pick versions: set `min-release-age=7` on the server too, or pin them (`npm install -g pm2@<exact version>`), never `@latest` |
 | **Code loaded at runtime from a CDN** | **not allowed in the game**: everything is bundled from npm, no `<script src="https://…">`. (`prototype/` loads a pinned old Three.js from jsDelivr; it is a local throwaway.) |
-| New packages, Vite plugins | ask first; the plan needs only `three`, `@dimforge/rapier3d-compat`, `express`, `typescript`, `vite` |
+| New packages, Vite plugins | ask first; the plan needs only `three`, `@dimforge/rapier3d-compat`, `express`, `typescript`, `vite`, plus the type-only `@types/three`, `@types/express`, `@types/node` (approved in milestone 0) |
 
 Not covered by a cool-off, and fine: **apt packages** from Ubuntu and other official signed
 repositories (Node.js from NodeSource, Caddy in production, Chromium's libraries), pip's one-time
@@ -70,13 +70,20 @@ EOF
 What this means for the project:
 
 - `npm install` goes through **Socket**, which checks packages for supply-chain risks first.
+  The wrapper lives in `.bashrc`, so only interactive shells have it: scripts and Claude's shell
+  call `socket npm install …` directly.
 - **Install scripts don't run** (`ignore-scripts`). LorSpeed's packages (`three`,
-  `@dimforge/rapier3d-compat`, `express`, `typescript`, `vite`) don't need theirs. Vite's native
-  helpers come as ordinary platform packages. If a package ever fails because its script didn't
-  run, **stop and ask** before running `npm rebuild` or allowing scripts.
-- `npx <tool>` runs a tool already installed in the project (`node_modules/.bin`) without
-  downloading anything. It is used only for those, e.g. `npx tsc --noEmit`. Don't use npx to fetch
-  and run packages that aren't in `package.json`.
+  `@dimforge/rapier3d-compat`, `express`, `typescript`, `vite`, and the type-only `@types/three`,
+  `@types/express`, `@types/node`) don't need theirs. Vite's and TypeScript 7's native parts come
+  as ordinary platform packages. If a package ever fails because its script didn't run, **stop
+  and ask** before running `npm rebuild` or allowing scripts.
+- **No `npx` in this repo.** The repo lives on a VMware shared folder (`~/shares`, `vmhgfs`),
+  which can't make symlinks, so the project's `.npmrc` sets `bin-links=false` and
+  `node_modules/.bin` stays empty. `npx tsc` would then not find the local TypeScript and would
+  try to download an unrelated `tsc` package instead. The npm scripts call the tools directly
+  (`node node_modules/typescript/bin/tsc`), so use `npm run typecheck`, `npm run dev`, and so on.
+- The project's `.npmrc` repeats `ignore-scripts`, `save-exact` and `min-release-age=7`, so the
+  rules hold even on a machine without the global settings.
 
 ### Python and pip (already set up)
 
@@ -132,15 +139,22 @@ python3 -m playwright install --only-shell chromium
   that is old enough), then run the `install --only-shell chromium` line again (each version needs
   its own browser build).
 
-## The project (after milestone 0)
+## The project
 
 ```sh
-npm install              # through Socket, 7-day rule, no scripts
-npm run dev              # Vite dev server
+npm install              # through Socket, 7-day rule, no scripts (socket npm install in scripts)
+npm run dev              # Vite dev server, http://localhost:5173
 npm test                 # node --test
-npx tsc --noEmit         # type check (local TypeScript, no download)
-npm run shot             # screenshots: runs python3 tools/shot.py
+npm run typecheck        # type check (local TypeScript 7; not npx, see above)
+npm run shot             # screenshots into shots/: runs python3 tools/shot.py
+npm run build            # Vite build into dist/
+npm start                # Express server: serves dist/ and /health on PORT (default 3000)
 ```
+
+Versions installed in milestone 0 (December 2026, each at least 7 days old): `three` 0.187.0,
+`@dimforge/rapier3d-compat` 0.21.0, `express` 5.3.0, `typescript` 7.0.2, `vite` 8.4.2,
+`@types/three` 0.187.0, `@types/express` 5.0.6, `@types/node` 24.19.5 (Node 24's types, to match
+the runtime).
 
 ## Playing while developing (controller)
 

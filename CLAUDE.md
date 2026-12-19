@@ -56,18 +56,21 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
   (`min-release-age=7`) and pip (`uploaded-prior-to = P7D`) enforce it. apt packages are exempt.
   Versions are pinned exactly; `package-lock.json` is committed; production installs with `npm ci --ignore-scripts`, never `npm install`.
   **No JavaScript loaded from CDNs at runtime**: the game bundles everything from npm. Ask before adding a dependency. Install scripts are off; if a
-  package needs its script, stop and ask. Use `npx` only for tools already in `node_modules`. See
-  docs/setup.md.
+  package needs its script, stop and ask. **Don't use `npx` here**: the repo is on a VMware shared
+  folder without symlinks, so `node_modules/.bin` is empty (`bin-links=false` in `.npmrc`) and
+  `npx tsc` would download an unrelated package instead. Run tools through the npm scripts. In
+  this shell the `.bashrc` Socket wrapper isn't loaded: add packages with `socket npm install`.
+  See docs/setup.md.
 
 ## Checking your work
 
-- `npm test` (node --test, simulation and server) and `npx tsc --noEmit` before calling anything done.
+- `npm test` (node --test, simulation and server) and `npm run typecheck` before calling anything done.
 - Python is only for development tools (`tools/shot.py`). Anything that runs on the production
   server (Daily Stage job, stage generator, later replay checking) is TypeScript: production has
   no Python.
-- **Look at it.** For anything visual, take a screenshot (`npm run shot`, made in milestone 0;
-  it uses the server's Python Playwright, run with `python3`, not `python3 -I`) and compare it
-  with docs/look.md. Headless screenshots use software rendering: they show the look, not the speed.
+- **Look at it.** For anything visual, take a screenshot (`npm run shot`; it uses the server's
+  Python Playwright, run with `python3`, not `python3 -I`), read the PNG and compare it with
+  docs/look.md. It also prints the page's console errors. Headless screenshots use software rendering: they show the look, not the speed.
 - **Performance is judged on the Xbox Series S, the M4 MacBook and mid-range phones**, never on
   the gaming PC (too strong). Targets: 60 fps on medium on Series S and MacBook; ≥ 30 fps on low
   on phones.
@@ -75,21 +78,38 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
 
 ## Commands
 
-Filled in by milestone 0 (`npm run dev`, `npm test`, `npm run shot`, `npm run build`, tools).
+```sh
+npm run dev          # Vite dev server, http://localhost:5173
+npm test             # node --test: test/**/*.test.ts (simulation and server)
+npm run typecheck    # tsc --noEmit (TypeScript 7)
+npm run shot         # screenshot of / into shots/ (git-ignored); starts Vite if it isn't running
+npm run shot -- "/?a=1" --size 1920x1080 --out /tmp/x   # other pages, sizes, folders; full URLs too
+npm run build        # Vite build into dist/
+npm start            # Express server (serves dist/, /health) on PORT, default 3000
+```
+
+Pages tell `shot.py` they are ready by setting `<html data-ready="1">` (or `"error"`).
+Assets are imported with `?url` (`import carUrl from '../../assets/cars/x.glb?url'`), so the
+build only contains the ones the game uses.
 
 ## Layout
 
-Created by milestone 0. Intended:
+Folders not created yet are marked *(later)*.
 
 ```
-src/sim/      car physics, stage data, timing, checkpoints (no rendering)
+index.html    the page Vite serves and builds; loads src/main.ts
+src/main.ts   entry point (for now: the milestone 0 test scene)
+src/sim/      car physics, stage data, timing, checkpoints (no rendering);
+              random.ts (seeded numbers), physics.ts (loads Rapier, 60 Hz tick)
 src/render/   Three.js scene, camera, effects, scenery
-src/input/    gamepad, keyboard (later touch, tilt) → the input format
-src/audio/    engine and environment sounds
+src/input/    gamepad, keyboard (later touch, tilt) → the input format   (later)
+src/audio/    engine and environment sounds   (later)
 src/ui/       HUD, menus, finish screen (HTML/CSS)
-server/       Express, accounts, saves, runs, leaderboards, daily stage
-tools/        stage generator, screenshot runner, asset optimiser, (later) AI driver
+server/       Express (app.ts: routes; index.ts: listens), later accounts, saves, runs,
+              leaderboards, daily stage
+tools/        shot.py (screenshots); later stage generator, asset optimiser, AI driver
 test/         node --test
 assets/       cars, models, textures, sky (see assets/CREDITS.md)
 prototype/    the look-test scene and HUD mockup from the planning phase (reference only)
+shots/        screenshots from npm run shot (git-ignored)
 ```

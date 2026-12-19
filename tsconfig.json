@@ -1,0 +1,22 @@
+{
+  // One config for the browser code (bundled by Vite) and the Node code (server, tests, tools),
+  // which Node runs as .ts directly by stripping the types. So: imports name the real file
+  // ("./random.ts"), type-only imports say "import type", and only erasable syntax is allowed
+  // (no enum, namespace or constructor parameter properties).
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": ["src", "server", "test", "tools", "vite.config.ts"]
+}
