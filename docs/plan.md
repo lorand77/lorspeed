@@ -4,7 +4,7 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: milestone 1 in progress (driving feels good enough for now, car asset prepared; engine sound to do).**
+**Status: milestone 1 done; milestone 2 next.**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md.
@@ -37,7 +37,7 @@ Notes: the repo stays on the VMware shared folder, which has no symlinks, so `.n
 
 **Done when:** the cube and car render in the browser, the tests pass, and Claude can screenshot the page.
 
-## Milestone 1: A car on flat ground
+## Milestone 1: A car on flat ground ✅
 
 Goal: driving feels good with a controller.
 
@@ -50,14 +50,15 @@ Goal: driving feels good with a controller.
 - [x] Chase camera (high, behind) and bonnet camera; Y / C switches.
 - [x] Car asset prepared: textures shrunk and compressed (target a few MB), badges and number plates
       removed, paint colour set from code; a tool script does this so it can be redone.
-- [ ] Engine sound whose pitch follows RPM.
+- [x] Engine sound whose pitch follows RPM.
 - [x] Headless sim tests: the car accelerates, brakes, turns, stops; same inputs give the same result.
 
 Notes: the test ground (`src/sim/testGround.ts`) has two jumps, a tabletop, speed bumps, a
 washboard and a crest; the tuning was checked headless (no rollovers, handbrake slides recover)
 and the user found it good enough on the Xbox controller (USB; the Bluetooth layout on Windows
 is non-standard and not supported); fine tuning again on real roads in milestone 2.
-`npm run cars` makes the car's web copy (15.9 → 2.0 MB). Keyboard B looks back too.
+`npm run cars` makes the car's web copy (15.9 → 2.0 MB). Engine sound: option B of three
+(recorded loops cross-faded by rpm and load), distant microphone, picked by ear. Keyboard B looks back too.
 
 **Done when:** the user drives on the test ground with the Xbox controller and says it feels good;
 keyboard works as a backup.

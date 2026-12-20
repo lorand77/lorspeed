@@ -34,7 +34,11 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
 - **Stage names:** real place names, e.g. Tuscany: Val d'Orcia, Crete Senesi, Chianti, Montalcino *(default)*.
 - **Car:** one fictional car at first, the **Asti Stradale '89** (see §6). The player picks the paint
   colour from a palette; liveries (stripes, numbers) later *(default)*.
-- **Sound:** engine (pitch follows RPM), tyres, wind and birds. **No music** in the first release *(default)*.
+- **Sound:** engine (pitch follows RPM), tyres, wind and birds. Engine *(chosen by ear in
+  milestone 1, over a synthesised engine and a single pitched loop)*: six real loops of a
+  4-cylinder on a dynamometer (on and off throttle at ~1000, 2500 and 6300 rpm, distant
+  microphone, CC0); the two nearest the rpm play, pitched to it, and cross-fade; on/off throttle
+  cross-fade with the engine load. **No music** in the first release *(default)*.
 - **Language** English; **units** km/h and metres *(default)*.
 - **Free, no ads.**
 
@@ -113,7 +117,7 @@ device used last; typing is kept to a minimum (on Xbox typing means an on-screen
 | Effects | Three.js built-in post-processing, only if needed; none at first |
 | Physics | **Rapier** (`@dimforge/rapier3d-compat`, WASM): raycast vehicle controller, heightfield terrain, simple colliders for trees near the road |
 | Roads | Splines (`CatmullRomCurve3`) → road mesh, edges, lines, checkpoints |
-| Audio | Three.js audio helpers (Web Audio) |
+| Audio | Web Audio directly (a few nodes; no helpers needed) |
 | UI | Plain HTML/CSS over the canvas; fonts (Barlow Semi Condensed, Inter) self-hosted as files in `assets/fonts/`, not loaded from Google at runtime |
 | Models | glTF/GLB |
 | Server | **Node 24** (runs the `.ts` files directly), **Express 5**, **`node:sqlite`**, plain REST (no Socket.IO: single player) |

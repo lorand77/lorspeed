@@ -151,6 +151,9 @@ npm run build            # Vite build into dist/
 npm start                # Express server: serves dist/ and /health on PORT (default 3000)
 ```
 
+The VMware shared folder doesn't report file changes, so `vite.config.ts` makes the dev server
+poll for them (every 300 ms); without it, Vite keeps serving the old code after an edit.
+
 Versions installed in milestone 0 (December 2026, each at least 7 days old): `three` 0.187.0,
 `@dimforge/rapier3d-compat` 0.21.0, `express` 5.3.0, `typescript` 7.0.2, `vite` 8.4.2,
 `@types/three` 0.187.0, `@types/express` 5.0.6, `@types/node` 24.19.5 (Node 24's types, to match

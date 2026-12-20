@@ -25,6 +25,8 @@ export type CarState = {
   rpm: number;
   /** -1 reverse, 1… forward gears. */
   gear: number;
+  /** How hard the engine works, 0..1: the pedal, 0 during a gear change (for the sound). */
+  load: number;
 };
 
 const FORWARD = new Vector3(1, 0, 0);
@@ -47,6 +49,7 @@ export class Car {
   /** Smoothed steering, -1..1. */
   #steer = 0;
   #speed = 0;
+  #load = 0;
   readonly state: CarState;
 
   // Scratch objects, reused every tick instead of allocating.
@@ -106,6 +109,7 @@ export class Car {
       speed: 0,
       rpm: this.#drivetrain.rpm,
       gear: 1,
+      load: 0,
     };
   }
 
@@ -138,6 +142,7 @@ export class Car {
     const brake = dtr.gear > 0 ? input.brake : input.throttle;
 
     const driveForce = stepDrivetrain(t, dtr, forwardSpeed, drive, dt);
+    this.#load = dtr.shifting > 0 ? 0 : drive;
 
     // Steering: limited speed of movement, less lock at speed, help in slides.
     const maxStep = t.steering.rate * dt;
@@ -204,6 +209,7 @@ export class Car {
     this.state.speed = this.#speed;
     this.state.rpm = this.#drivetrain.rpm;
     this.state.gear = this.#drivetrain.gear;
+    this.state.load = this.#load;
   }
 
   /** Puts the car at a place, standing still, in first gear. */

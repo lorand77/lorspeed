@@ -4,6 +4,8 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // The repo is on a VMware shared folder, which doesn't report file changes: look every 300 ms.
+    watch: { usePolling: true, interval: 300 },
   },
   build: {
     // Rapier's compat build carries its WebAssembly inside the JavaScript: one 4.3 MB file of

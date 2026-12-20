@@ -11,6 +11,7 @@ CC-BY assets must also appear on the in-game Credits page.
 | `sky/kloofendal_48d_partly_cloudy_puresky.hdr` | Partly cloudy sky (2k) | Poly Haven | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 | `textures/clean_asphalt_*.jpg` | Asphalt (1k diffuse, roughness) | Poly Haven | CC0 | https://polyhaven.com/a/clean_asphalt |
 | `textures/grass_ground_diff.jpg` | Grass ground (1k diffuse) | Poly Haven | CC0 | https://polyhaven.com/a/grass_ground |
+| `sounds/engine/*.mp3` | Engine loops, Mercedes-Benz 190E 2.3-16V on a dynamometer, on and off throttle at ~1000–6300 rpm, microphone 9 m in front of the car (Freesound HQ previews, 128 kbit/s) | Chippy569 (Track Time Audio dyno session) | CC0 | https://freesound.org/people/Chippy569/packs/9658/ (sounds 162505, 162508, 162511, 162514, 162517, 162520) |
 
 Notes:
 - Daniel Zhabotinsky's description adds: "I unconditionally give you permission to use this model

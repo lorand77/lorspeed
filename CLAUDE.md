@@ -110,7 +110,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
 src/render/   Three.js: environment.ts (renderer, sky, sun), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), groundView.ts; later scenery
 src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
-src/audio/    engine and environment sounds   (later)
+src/audio/    engineSound.ts (pitch follows rpm, mix follows load); later tyres, wind, birds
 src/ui/       HUD, menus, finish screen (HTML/CSS)
 server/       Express (app.ts: routes; index.ts: listens), later accounts, saves, runs,
               leaderboards, daily stage

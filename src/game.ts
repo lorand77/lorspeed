@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EngineSound } from './audio/engineSound.ts';
 import { Controls, type Device } from './input/controls.ts';
 import { CameraRig } from './render/cameras.ts';
 import { CarView } from './render/carView.ts';
@@ -27,7 +28,11 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const renderer = createRenderer(container);
   const scene = new THREE.Scene();
   const sim = await SimWorld.create(testGround());
-  const [environment, carView] = await Promise.all([Environment.load(scene), CarView.load(sim.car.state)]);
+  const [environment, carView, sound] = await Promise.all([
+    Environment.load(scene),
+    CarView.load(sim.car.state),
+    EngineSound.load(),
+  ]);
   scene.add(buildGroundView(sim.ground, renderer), carView.root);
 
   const rig = new CameraRig();
@@ -96,6 +101,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     carView.update(alpha);
     rig.update(carView.root.position, carView.root.quaternion, dt, lookBack);
     environment.follow(carView.root.position);
+    sound.setMuted(paused);
+    sound.update(sim.car.state.rpm, sim.car.state.load);
     renderer.render(scene, rig.camera);
     controls.endFrame();
 
@@ -109,6 +116,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       hud.textContent = `${Math.round(Math.abs(s.speed) * 3.6)} km/h · gear ${gear} · ${Math.round(s.rpm)} rpm · ${rig.mode} · ${controls.device} · ${Math.round(fps)} fps`;
       const g = controls.gamepad;
       hud.textContent += `\npad: ${g.status}${g.connected ? ` · steer ${g.steer.toFixed(2)} gas ${g.throttle.toFixed(2)} brake ${g.brake.toFixed(2)}` : ''}`;
+      if (!sound.running) hud.textContent += '\nsound: click or press a key to hear it';
       help.textContent = HELP[controls.device];
     }
   };
