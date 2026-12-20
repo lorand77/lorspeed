@@ -19,9 +19,9 @@ test('settings: saved values are kept, broken or out-of-range ones fall back to 
   });
   const { loadSettings, saveSettings, DEFAULT_SETTINGS } = await import('../src/settings.ts');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
-  saveSettings({ vibration: false, steering: 8, deadZone: 20, volume: 50 });
-  assert.deepEqual(loadSettings(), { vibration: false, steering: 8, deadZone: 20, volume: 50 });
-  store.set('lorspeed.settings', JSON.stringify({ vibration: 'yes', steering: 99, deadZone: 4, volume: -1 }));
+  saveSettings({ graphics: 'high', vibration: false, steering: 8, deadZone: 20, volume: 50 });
+  assert.deepEqual(loadSettings(), { graphics: 'high', vibration: false, steering: 8, deadZone: 20, volume: 50 });
+  store.set('lorspeed.settings', JSON.stringify({ graphics: 'ultra', vibration: 'yes', steering: 99, deadZone: 4, volume: -1 }));
   assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, deadZone: 4 });
   store.set('lorspeed.settings', 'not json');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);

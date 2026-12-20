@@ -35,15 +35,25 @@ Round 1 showed the variants the choice was made from:
 | Object | How | Status |
 |---|---|---|
 | Rolling hills, field patchwork with hedges between fields | Code (noise + warped Voronoi cells) | ✅ |
-| Cypresses: avenues to farmhouses, small groups | Code (lathe shape, dark green `#2f4b2b`) | ✅; a better texture later |
+| Cypresses: avenues to farmhouses, small groups, lines along the road | Code (lathe shape, dark green `#2f4b2b`) | ✅; a better texture later |
 | Olive trees in groves | **Model** (`assets/models/olive-tree.glb`) | ✅ approved |
-| Dry grass tufts, dense along the road | **Model** (`assets/models/grass-tuft.glb`), tinted `#a39a4a` | ✅ approved |
-| Vineyards on slopes | Code (rows) | Improve: rows of real vine shapes |
-| Farmhouses | Code-built Tuscan houses: cream/ochre walls, terracotta hip roofs, then windows and shutters | To improve; no good free Tuscan model found |
+| Dry grass tufts, dense along the road | **Model** (`assets/models/grass-tuft.glb`), tinted `#c4b45e` in the game | ✅ approved |
+| Vineyards near the road | Code: rows of cut-out leaf layers with trunks below (canvas texture), plain boxes far away | ✅ milestone 3; to check with the user |
+| Farmhouses | Code-built Tuscan houses: cream/ochre walls with windows and green shutters (canvas texture), terracotta hip roofs, a barn, sometimes a tower | ✅ milestone 3; to check with the user |
 | Hill towns with a tower | Code, seen as silhouettes | ✅ |
 | Roadside posts (white, black band) every 40 m | Code | ✅ |
-| Stone walls, guard rails | Code, along the road | To do |
+| Stone walls, guard rails | Code, along the road; rails where the land drops beside it | ✅ milestone 3 |
 | Round toy-like shrubs | — | ❌ **rejected** |
+
+### In the game (milestone 3)
+
+The stages with the generated scenery, medium graphics (`?stage=tuscany-3&demo=40&hud=0`):
+
+![In the game](images/game-tuscany-driving.png)
+
+Two stages on Medium, Low, and a vineyard from above:
+
+![Milestone 3 views](images/game-tuscany-m3.png)
 
 ## The car
 

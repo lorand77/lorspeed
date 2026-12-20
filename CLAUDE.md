@@ -65,7 +65,7 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
 ## Checking your work
 
 - `npm test` (node --test, simulation and server) and `npm run typecheck` before calling anything done.
-- Python is only for development tools (`tools/shot.py`, `tools/prepare_cars.py`). Anything that runs on the production
+- Python is only for development tools (`tools/shot.py`, `tools/prepare_models.py`). Anything that runs on the production
   server (Daily Stage job, stage generator, later replay checking) is TypeScript: production has
   no Python.
 - **Look at it.** For anything visual, take a screenshot (`npm run shot`; it uses the server's
@@ -84,7 +84,7 @@ npm test             # node --test: test/**/*.test.ts (simulation and server)
 npm run typecheck    # tsc --noEmit (TypeScript 7)
 npm run shot         # screenshot of / into shots/ (git-ignored); starts Vite if it isn't running
 npm run shot -- "/?a=1" --size 1920x1080 --out /tmp/x   # other pages, sizes, folders; full URLs too
-npm run cars         # web-ready car models: assets/source/cars/*.glb → assets/cars/
+npm run models       # web-ready models: assets/source/{cars,models}/*.glb → assets/{cars,models}/
 npm run stages       # generate the fixed stages into assets/stages/ (tools/stage/stages.ts)
 npm run build        # Vite build into dist/
 npm start            # Express server (serves dist/, /health) on PORT, default 3000
@@ -103,7 +103,9 @@ index.html    the page Vite serves and builds; loads src/main.ts
 src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2 drives it
               straight away (test: the test ground), ?debug=1 (information line, I toggles
               it); for screenshots ?menu=stages|settings|credits|pause, ?demo=20&cam=bonnet
-              (drive 20 s instantly before the first frame, the autopilot on stages)
+              (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
+              pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
+              camera, for looking at scenery)
 src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
               controls, HUD, applies settings, vibration; the frame loop
 src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now)
@@ -113,19 +115,24 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               reset), ground.ts (shapes the physics is built from), stage.ts (stage file,
               road queries, terrain heights), stageIndex.ts (summaries for stage select),
               run.ts (countdown, clock, checkpoints, resets), autopilot.ts (simple driver
-              for tests and demos), testGround.ts (flat ground, ramps, bumps), surfaces.ts
+              for tests and demos), scenery.ts (the stage file's scenery: sizes, colliders,
+              fields), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (grip), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
 src/render/   Three.js: environment.ts (renderer, sky, sun), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
-              start/finish), groundView.ts (test ground); later scenery
+              start/finish), sceneryView.ts (trees, vines, grass, houses, walls, rails:
+              instanced, in squares, near/far versions), tyreEffects.ts (skid marks, smoke),
+              quality.ts (graphics presets), groundView.ts (test ground)
 src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
-src/audio/    engineSound.ts (pitch follows rpm, mix follows load); later tyres, wind, birds
+src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.ts (tyre squeal,
+              wind, gravel, birds)
 src/ui/       hud.ts (HUD, countdown, finish screen), menus.ts (main, stage select, settings,
               credits, pause), prompts.ts (button prompts), credits.ts, style.css
 server/       Express (app.ts: routes; index.ts: listens), later accounts, saves, runs,
               leaderboards, daily stage
-tools/        shot.py (screenshots), prepare_cars.py (shrink car models, remove badges),
-              makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts);
+tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges),
+              makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
+              scenery.ts places the scenery);
               later AI driver
 test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,
               physics terrain, a full run with the autopilot)

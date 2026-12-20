@@ -2,7 +2,7 @@ import type { Collider, DynamicRayCastVehicleController, RigidBody, World } from
 import { Quaternion, Vector3 } from 'three';
 import { stepDrivetrain, type Drivetrain } from './drivetrain.ts';
 import type { CarInput } from './input.ts';
-import { GRAVITY, type Rapier } from './physics.ts';
+import { GRAVITY, TICK_SECONDS, type Rapier } from './physics.ts';
 import type { CarTuning } from './tuning.ts';
 
 export type WheelState = {
@@ -15,6 +15,13 @@ export type WheelState = {
   onGround: boolean;
   /** Grip of what the wheel stands on (1 = asphalt, less off the road). */
   grip: number;
+  /**
+   * How fast the tyre slides over the ground where it touches it, m/s: sideways (cornering hard,
+   * drifting) and lengthways (wheelspin, locked brakes) together. For effects and sound only.
+   */
+  slip: number;
+  /** Where the tyre touches the ground (world), when on the ground. */
+  contact: Vector3;
 };
 
 /** Everything the renderer and the sound need about the car after a tick. */
@@ -58,6 +65,10 @@ export class Car {
   readonly #q = new Quaternion();
   readonly #v = new Vector3();
   readonly #local = new Vector3();
+  readonly #wheelDir = new Vector3();
+  readonly #point = { x: 0, y: 0, z: 0 };
+  /** Wheel turn at the previous tick, to tell its rolling speed. */
+  readonly #lastSpin: number[] = [];
 
   constructor(rapier: Rapier, world: World, tuning: CarTuning, position: Vector3, rotation: Quaternion) {
     this.#tuning = tuning;
@@ -107,7 +118,7 @@ export class Car {
     this.state = {
       position: position.clone(),
       rotation: rotation.clone(),
-      wheels: tuning.wheels.map((w) => ({ steering: 0, spin: 0, centreY: w.y, onGround: false, grip: 1 })),
+      wheels: tuning.wheels.map((w) => ({ steering: 0, spin: 0, centreY: w.y, onGround: false, grip: 1, slip: 0, contact: new Vector3() })),
       speed: 0,
       rpm: this.#drivetrain.rpm,
       gear: 1,
@@ -203,11 +214,26 @@ export class Car {
     const r = this.body.rotation();
     this.state.position.set(p.x, p.y, p.z);
     this.state.rotation.set(r.x, r.y, r.z, r.w);
+    const radius = this.#tuning.wheelRadius;
     this.state.wheels.forEach((w, i) => {
       w.steering = vc.wheelSteering(i) ?? 0;
       w.spin = vc.wheelRotation(i) ?? 0;
       w.centreY = this.#mountY[i] - (vc.wheelSuspensionLength(i) ?? this.#tuning.suspension.restLength);
       w.onGround = vc.wheelIsInContact(i);
+      const rolled = (w.spin - (this.#lastSpin[i] ?? w.spin)) * radius; // m this tick
+      this.#lastSpin[i] = w.spin;
+      w.slip = 0;
+      const contact = w.onGround ? vc.wheelContactPoint(i, this.#point) : null;
+      if (!contact) return;
+      w.contact.set(contact.x, contact.y, contact.z);
+      // The ground's speed under the tyre, split along the wheel and across it. The wheel's
+      // direction: the car's forward turned by the steering (small angles: (1, 0, −angle)).
+      const v = this.body.velocityAtPoint(contact);
+      const d = this.#wheelDir.set(1, 0, -w.steering).normalize().applyQuaternion(this.#q.set(r.x, r.y, r.z, r.w));
+      const along = v.x * d.x + v.y * d.y + v.z * d.z;
+      const across2 = Math.max(0, v.x * v.x + v.y * v.y + v.z * v.z - along * along);
+      const lengthways = Math.abs(rolled / TICK_SECONDS) - Math.abs(along);
+      w.slip = Math.sqrt(across2 + lengthways * lengthways);
     });
     this.state.speed = this.#speed;
     this.state.rpm = this.#drivetrain.rpm;
@@ -224,6 +250,7 @@ export class Car {
     this.#drivetrain.gear = 1;
     this.#drivetrain.shifting = 0;
     this.#steer = 0;
+    this.#lastSpin.length = 0;
     this.readState();
   }
 

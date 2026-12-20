@@ -3,7 +3,13 @@
  * changes them and saves.
  */
 
+import type { QualityName } from './render/quality.ts';
+
+export const GRAPHICS: QualityName[] = ['low', 'medium', 'high'];
+
 export type Settings = {
+  /** Graphics preset (src/render/quality.ts). */
+  graphics: QualityName;
   /** Controller vibration (Chrome and Edge only). */
   vibration: boolean;
   /** Steering sensitivity, 1–10: higher turns more for small stick movements. 5 is the default. */
@@ -14,7 +20,7 @@ export type Settings = {
   volume: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { vibration: true, steering: 5, deadZone: 12, volume: 80 };
+export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, steering: 5, deadZone: 12, volume: 80 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -30,6 +36,8 @@ export function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
     if (typeof saved.vibration === 'boolean') settings.vibration = saved.vibration;
+    const graphics = GRAPHICS.find((g) => g === saved.graphics);
+    if (graphics) settings.graphics = graphics;
     for (const key of ['steering', 'deadZone', 'volume'] as const) {
       const v = saved[key];
       const r = SETTING_RANGES[key];

@@ -7,10 +7,11 @@
 
 import { Quaternion, Vector3 } from 'three';
 import type { Ground } from './ground.ts';
+import { sceneryShapes, type SceneryData } from './scenery.ts';
 
 /** The file format (assets/stages/*.json). */
 export type StageData = {
-  format: 1;
+  format: 2;
   id: string;
   name: string;
   region: string;
@@ -44,7 +45,12 @@ export type StageData = {
     /** The values, little-endian Uint16, base64. */
     heights: string;
   };
+  /** Fields, trees, buildings, walls (src/sim/scenery.ts). */
+  scenery: SceneryData;
 };
+
+/** How far `roadDistance` looks, m: anything further from the road counts as this far. */
+export const ROAD_DISTANCE_REACH = 80;
 
 export type RoadPoint = { s: number; index: number; lateral: number; position: Vector3; direction: Vector3 };
 
@@ -61,7 +67,7 @@ export class Stage {
   readonly heights: Float32Array;
 
   constructor(data: StageData) {
-    if (data.format !== 1) throw new Error(`Stage ${data.id}: unknown format ${data.format}`);
+    if (data.format !== 2) throw new Error(`Stage ${data.id}: unknown format ${data.format}`);
     this.data = data;
     this.id = data.id;
     this.name = data.name;
@@ -80,6 +86,54 @@ export class Stage {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     this.heights = new Float32Array(t.nx * t.nz);
     for (let i = 0; i < this.heights.length; i++) this.heights[i] = t.base + view.getUint16(i * 2, true) * t.step;
+  }
+
+  #roadDistance: Float32Array | null = null;
+
+  /**
+   * Distance from a point to the nearest part of the road's centre line (any part of it), up to
+   * ROAD_DISTANCE_REACH. Read from a grid on the terrain's points, worked out on first use.
+   */
+  roadDistance(x: number, z: number): number {
+    const t = this.data.terrain;
+    const grid = (this.#roadDistance ??= this.#roadDistanceGrid());
+    const fx = Math.min(Math.max((x - t.x0) / t.cell, 0), t.nx - 1.001);
+    const fz = Math.min(Math.max((z - t.z0) / t.cell, 0), t.nz - 1.001);
+    const ix = Math.floor(fx);
+    const iz = Math.floor(fz);
+    const u = fx - ix;
+    const v = fz - iz;
+    const i = iz * t.nx + ix;
+    const top = grid[i] + (grid[i + 1] - grid[i]) * u;
+    const bottom = grid[i + t.nx] + (grid[i + t.nx + 1] - grid[i + t.nx]) * u;
+    return top + (bottom - top) * v;
+  }
+
+  #roadDistanceGrid(): Float32Array {
+    // From the road outwards: each road segment marks the grid points around it.
+    const t = this.data.terrain;
+    const grid = new Float32Array(t.nx * t.nz).fill(ROAD_DISTANCE_REACH);
+    const r = Math.ceil(ROAD_DISTANCE_REACH / t.cell) + 1;
+    for (let j = 0; j < this.road.length - 1; j++) {
+      const a = this.road[j];
+      const b = this.road[j + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len2 = dx * dx + dz * dz;
+      const cx = Math.round((a.x - t.x0) / t.cell);
+      const cz = Math.round((a.z - t.z0) / t.cell);
+      for (let iz = Math.max(0, cz - r); iz <= Math.min(t.nz - 1, cz + r); iz++) {
+        for (let ix = Math.max(0, cx - r); ix <= Math.min(t.nx - 1, cx + r); ix++) {
+          const x = t.x0 + ix * t.cell;
+          const z = t.z0 + iz * t.cell;
+          const u = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / len2));
+          const d = Math.sqrt((a.x + dx * u - x) ** 2 + (a.z + dz * u - z) ** 2);
+          const g = iz * t.nx + ix;
+          if (d < grid[g]) grid[g] = d;
+        }
+      }
+    }
+    return grid;
   }
 
   get width(): number {
@@ -193,7 +247,7 @@ export class Stage {
     return { vertices, indices };
   }
 
-  /** What the physics needs: the terrain grid and the road surface. */
+  /** What the physics needs: the terrain grid, the road surface and the solid scenery. */
   ground(): Ground {
     const t = this.data.terrain;
     const road = this.roadMesh();
@@ -202,6 +256,7 @@ export class Stage {
       shapes: [
         { kind: 'heightfield', x0: t.x0, z0: t.z0, cell: t.cell, nx: t.nx, nz: t.nz, heights: this.heights, surface: 'grass', look: 'ground' },
         { kind: 'mesh', vertices: road.vertices, indices: road.indices, surface: 'asphalt', look: 'road' },
+        ...sceneryShapes(this.data.scenery, (x, z) => this.terrainHeight(x, z)),
       ],
       start: start.position,
       startRotation: start.rotation,

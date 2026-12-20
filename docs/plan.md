@@ -4,7 +4,8 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: milestone 2 built; waiting for the user's controller-only test on a real device.**
+**Status: milestone 3 built; waiting for the user's look check and the tests on real devices
+(performance on the Series S and the MacBook, the phone test).**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md.
@@ -57,13 +58,13 @@ Notes: the test ground (`src/sim/testGround.ts`) has two jumps, a tabletop, spee
 washboard and a crest; the tuning was checked headless (no rollovers, handbrake slides recover)
 and the user found it good enough on the Xbox controller (USB; the Bluetooth layout on Windows
 is non-standard and not supported); fine tuning again on real roads in milestone 2.
-`npm run cars` makes the car's web copy (15.9 → 2.0 MB). Engine sound: option B of three
+`npm run models` (then called `cars`) makes the car's web copy (15.9 → 2.0 MB). Engine sound: option B of three
 (recorded loops cross-faded by rpm and load), distant microphone, picked by ear. Keyboard B looks back too.
 
 **Done when:** the user drives on the test ground with the Xbox controller and says it feels good;
 keyboard works as a backup.
 
-## Milestone 2: One generated stage, and menus that work with a controller
+## Milestone 2: One generated stage, and menus that work with a controller ✅
 
 Goal: a complete run from start to finish.
 
@@ -95,20 +96,29 @@ splits and the finish screen, and never needs the mouse.
 
 Goal: the stage looks like look.md and runs well on the target devices.
 
-- [ ] Sky (Poly Haven HDRI), fog/haze, warm palette, sun and shadows following the car.
-- [ ] Photo-textured terrain with field patchwork; textured asphalt.
-- [ ] Scenery placed by the generator, kept off the road and apart: cypresses (avenues and groups),
+- [x] Sky (Poly Haven HDRI), fog/haze, warm palette, sun and shadows following the car.
+- [x] Photo-textured terrain with field patchwork; textured asphalt.
+- [x] Scenery placed by the generator, kept off the road and apart: cypresses (avenues and groups),
       olive groves (model), dense dry grass tufts along the road (model, tinted), vineyards,
       code-built Tuscan farmhouses, hill towns as silhouettes, roadside posts, stone walls.
       All instanced.
-- [ ] Simple colliders for trees and walls near the road.
-- [ ] Skid marks, tyre smoke; tyre and environment sounds (wind, birds).
-- [ ] Graphics presets low / medium / high.
+- [x] Simple colliders for trees and walls near the road.
+- [x] Skid marks, tyre smoke; tyre and environment sounds (wind, birds).
+- [x] Graphics presets low / medium / high.
 - [ ] Performance: 60 fps on medium on the Xbox Series S and the M4 MacBook.
 - [ ] **Phone test** (about 10 minutes): open the stage on the iPhone and the Android phone on
       low. ≥ 30 fps → milestone 6 goes ahead; otherwise phones get a "best on a computer, with a
       controller" message.
 - [ ] Look check with the user: screenshot vs look.md, adjust.
+
+Notes: the generator places the scenery and saves it in the stage file (format 2,
+`tools/stage/scenery.ts`, `src/sim/scenery.ts`); the physics gives trunks, walls, rails,
+buildings and vine rows simple colliders. Fields are a jittered grid of 64 m cells (crops,
+vineyards, olives, meadow), drawn as the terrain's colours. Vineyards and olive groves stay near
+the road, hill towns 220–420 m away on high ground. Graphics presets (`src/render/quality.ts`) set
+the pixel ratio, shadows and how far the details and grass tufts reach; Low draws a blob shadow
+under the car instead. Sounds: tyre squeal from the wheels' slip, wind with speed, gravel noise
+off the road, birds (also in the menus).
 
 **Done when:** the user approves the look on their own screen, and the performance targets are met.
 

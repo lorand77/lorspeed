@@ -1,0 +1,252 @@
+import * as THREE from 'three';
+import type { CarState } from '../sim/car.ts';
+
+/** Slip (m/s) where tyres start leaving marks, and where they start smoking. */
+const MARK_SLIP = 2;
+const SMOKE_SLIP = 4;
+/** Below this grip the wheel is off the road: dust instead of smoke, ruts instead of black marks. */
+const ROAD_GRIP = 0.9;
+
+const MARK = { width: 0.22, step: 0.3, lift: 0.025, quads: 6000 };
+const SMOKE = { count: 400, life: [1.4, 2.6], size: [0.9, 3.6] };
+
+/**
+ * Skid marks and tyre smoke, from each wheel's slip (src/sim/car.ts).
+ *
+ * Skid marks: one long strip per wheel made of small quads, kept in a ring buffer (the oldest
+ * marks are overwritten once it's full), darker the harder the tyre slides.
+ * Smoke: soft round puffs drawn as points (one draw call for all), rising and spreading.
+ */
+export class TyreEffects {
+  readonly root = new THREE.Group();
+  readonly #marks: SkidMarks;
+  readonly #smoke: Smoke;
+
+  constructor() {
+    this.#marks = new SkidMarks();
+    this.#smoke = new Smoke();
+    this.root.add(this.#marks.mesh, this.#smoke.points);
+  }
+
+  /** After each simulation tick (so marks follow the physics, not the frame rate). */
+  tick(state: CarState, dt: number): void {
+    state.wheels.forEach((w, i) => {
+      const sliding = w.onGround && w.slip > MARK_SLIP;
+      this.#marks.wheel(i, sliding ? w.contact : null, w.grip >= ROAD_GRIP, Math.min(1, (w.slip - MARK_SLIP) / 6));
+      if (w.onGround && w.slip > SMOKE_SLIP) this.#smoke.emit(w.contact, (w.slip - SMOKE_SLIP) / 8, w.grip >= ROAD_GRIP, dt);
+    });
+  }
+
+  /** Every frame. */
+  update(dt: number): void {
+    this.#smoke.update(dt);
+  }
+
+  /** A new run: no old marks or smoke. */
+  clear(): void {
+    this.#marks.clear();
+    this.#smoke.clear();
+  }
+}
+
+class SkidMarks {
+  readonly mesh: THREE.Mesh;
+  readonly #positions: Float32Array;
+  readonly #colours: Float32Array;
+  readonly #last: (THREE.Vector3 | null)[] = [null, null, null, null];
+  readonly #lastSide: THREE.Vector3[] = [0, 1, 2, 3].map(() => new THREE.Vector3());
+  #next = 0;
+
+  constructor() {
+    const n = MARK.quads;
+    this.#positions = new Float32Array(n * 4 * 3);
+    this.#colours = new Float32Array(n * 4 * 4);
+    const index = new Uint32Array(n * 6);
+    for (let q = 0; q < n; q++) index.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4 + 1, q * 4 + 3, q * 4 + 2], q * 6); // facing up
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.#positions, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(this.#colours, 4).setUsage(THREE.DynamicDrawUsage));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); // always drawn
+    const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    this.mesh = new THREE.Mesh(g, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+  }
+
+  /** A wheel's contact point this tick (null: not sliding, the mark ends). */
+  wheel(i: number, at: THREE.Vector3 | null, onRoad: boolean, strength: number): void {
+    if (!at) {
+      this.#last[i] = null;
+      return;
+    }
+    const last = this.#last[i];
+    if (!last) {
+      this.#last[i] = at.clone();
+      this.#lastSide[i].set(0, 0, 0);
+      return;
+    }
+    const dx = at.x - last.x;
+    const dz = at.z - last.z;
+    const length = Math.hypot(dx, dz);
+    if (length < MARK.step) return;
+    if (length > 3) {
+      // A jump (reset, restart): start a new mark.
+      last.copy(at);
+      return;
+    }
+    const side = new THREE.Vector3(-dz / length, 0, dx / length).multiplyScalar(MARK.width / 2);
+    const previousSide = this.#lastSide[i].lengthSq() > 0 ? this.#lastSide[i] : side;
+    const q = this.#next;
+    this.#next = (this.#next + 1) % MARK.quads;
+    const p = this.#positions;
+    const y0 = last.y + MARK.lift;
+    const y1 = at.y + MARK.lift;
+    p.set([last.x - previousSide.x, y0, last.z - previousSide.z, last.x + previousSide.x, y0, last.z + previousSide.z, at.x - side.x, y1, at.z - side.z, at.x + side.x, y1, at.z + side.z], q * 12);
+    // Black rubber on the road, brown ruts on grass.
+    const [r, g, b] = onRoad ? [0.03, 0.03, 0.03] : [0.18, 0.13, 0.07];
+    const alpha = (onRoad ? 0.25 : 0.35) + 0.45 * strength;
+    for (let k = 0; k < 4; k++) this.#colours.set([r, g, b, alpha], q * 16 + k * 4);
+    const geometry = this.mesh.geometry;
+    geometry.attributes.position.needsUpdate = true;
+    geometry.attributes.color.needsUpdate = true;
+    last.copy(at);
+    this.#lastSide[i].copy(side);
+  }
+
+  clear(): void {
+    this.#colours.fill(0);
+    this.mesh.geometry.attributes.color.needsUpdate = true;
+    this.#last.fill(null);
+  }
+}
+
+class Smoke {
+  readonly points: THREE.Points;
+  readonly #position: Float32Array;
+  readonly #velocity: Float32Array;
+  readonly #age: Float32Array;
+  readonly #life: Float32Array;
+  readonly #size: Float32Array;
+  readonly #alpha: Float32Array;
+  readonly #colour: Float32Array;
+  #next = 0;
+  #carry = 0;
+
+  constructor() {
+    const n = SMOKE.count;
+    this.#position = new Float32Array(n * 3);
+    this.#velocity = new Float32Array(n * 3);
+    this.#age = new Float32Array(n).fill(1e9);
+    this.#life = new Float32Array(n).fill(1);
+    this.#size = new Float32Array(n);
+    this.#alpha = new Float32Array(n);
+    this.#colour = new Float32Array(n * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.#position, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('size', new THREE.BufferAttribute(this.#size, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('alpha', new THREE.BufferAttribute(this.#alpha, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('colour', new THREE.BufferAttribute(this.#colour, 3).setUsage(THREE.DynamicDrawUsage));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    // Points whose size (in metres) shrinks with distance like everything else, with a soft round
+    // texture and fog. A tiny shader of our own, since the built-in point material has one size.
+    const material = new THREE.ShaderMaterial({
+      uniforms: { map: { value: puffTexture() }, scale: { value: 1 }, ...THREE.UniformsLib.fog },
+      vertexShader: `
+        attribute float size;
+        attribute float alpha;
+        attribute vec3 colour;
+        uniform float scale;
+        varying float vAlpha;
+        varying vec3 vColour;
+        #include <fog_pars_vertex>
+        void main() {
+          vAlpha = alpha;
+          vColour = colour;
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = size * scale / -mvPosition.z;
+          // Drawn half its size nearer the camera, so the ground doesn't cut the puff in half.
+          mvPosition.z = min(mvPosition.z + size * 0.5, -0.4);
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `
+        uniform sampler2D map;
+        varying float vAlpha;
+        varying vec3 vColour;
+        #include <fog_pars_fragment>
+        void main() {
+          float a = texture2D(map, gl_PointCoord).a * vAlpha;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(vColour, a);
+          #include <fog_fragment>
+        }`,
+      transparent: true,
+      depthWrite: false,
+      fog: true,
+    });
+    this.points = new THREE.Points(g, material);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 2;
+    // Point sizes are in pixels: scale by the drawing height so a puff keeps its size in metres.
+    this.points.onBeforeRender = (renderer, _scene, camera) => {
+      const height = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
+      const fov = (camera as THREE.PerspectiveCamera).fov ?? 60;
+      material.uniforms.scale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
+    };
+  }
+
+  /** Puffs from a sliding tyre: `amount` 0.. (more slip, more smoke). */
+  emit(at: THREE.Vector3, amount: number, onRoad: boolean, dt: number): void {
+    this.#carry += Math.min(1.5, 0.4 + amount) * 40 * dt;
+    while (this.#carry >= 1) {
+      this.#carry -= 1;
+      const i = this.#next;
+      this.#next = (this.#next + 1) % SMOKE.count;
+      this.#position.set([at.x + (Math.random() - 0.5) * 0.3, at.y + 0.15, at.z + (Math.random() - 0.5) * 0.3], i * 3);
+      this.#velocity.set([(Math.random() - 0.5) * 0.8, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8], i * 3);
+      this.#age[i] = 0;
+      this.#life[i] = SMOKE.life[0] + Math.random() * (SMOKE.life[1] - SMOKE.life[0]);
+      // White-grey tyre smoke on the road, light brown dust off it.
+      const c = onRoad ? [0.85, 0.85, 0.85] : [0.62, 0.52, 0.38];
+      this.#colour.set(c, i * 3);
+    }
+  }
+
+  update(dt: number): void {
+    for (let i = 0; i < SMOKE.count; i++) {
+      const age = (this.#age[i] += dt);
+      const t = age / this.#life[i];
+      if (t >= 1) {
+        this.#alpha[i] = 0;
+        continue;
+      }
+      for (let k = 0; k < 3; k++) this.#position[i * 3 + k] += this.#velocity[i * 3 + k] * dt;
+      this.#velocity[i * 3 + 1] *= 1 - 0.6 * dt; // the rise slows
+      this.#size[i] = SMOKE.size[0] + (SMOKE.size[1] - SMOKE.size[0]) * Math.sqrt(t);
+      this.#alpha[i] = 0.45 * (1 - t) * Math.min(1, age * 8);
+    }
+    const a = this.points.geometry.attributes;
+    a.position.needsUpdate = a.size.needsUpdate = a.alpha.needsUpdate = a.colour.needsUpdate = true;
+  }
+
+  clear(): void {
+    this.#age.fill(1e9);
+    this.#alpha.fill(0);
+    this.points.geometry.attributes.alpha.needsUpdate = true;
+  }
+}
+
+/** A soft round puff: white, alpha falling off from the middle. */
+function puffTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.5, 'rgba(255,255,255,0.5)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}

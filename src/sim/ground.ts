@@ -3,7 +3,9 @@ import type { Surface } from './surfaces.ts';
 export type Vec = { x: number; y: number; z: number };
 
 /** What a shape looks like; the renderer picks a material for each. */
-export type Look = 'ground' | 'wall' | 'ramp' | 'bump' | 'road';
+export type Look = 'ground' | 'wall' | 'ramp' | 'bump' | 'road' | 'scenery';
+
+export type Rotation = { x: number; y: number; z: number; w: number };
 
 /** The test ground is made of these. The physics and the renderer build from the same list. */
 export type GroundShape =
@@ -15,13 +17,17 @@ export type GroundShape =
   /** A grid of heights, nx along x by nz along z, `cell` m apart, row by row along x. */
   | { kind: 'heightfield'; x0: number; z0: number; cell: number; nx: number; nz: number; heights: Float32Array; surface: Surface; look: Look }
   /** Triangles (x, y, z per vertex; three vertex indices per triangle). */
-  | { kind: 'mesh'; vertices: Float32Array; indices: Uint32Array; surface: Surface; look: Look };
+  | { kind: 'mesh'; vertices: Float32Array; indices: Uint32Array; surface: Surface; look: Look }
+  /** A standing cylinder (tree trunks). */
+  | { kind: 'post'; centre: Vec; radius: number; halfHeight: number; surface: Surface; look: Look }
+  /** A turned box (buildings, walls, guard rails, vine rows). */
+  | { kind: 'block'; centre: Vec; half: Vec; rotation: Rotation; surface: Surface; look: Look };
 
 export type Ground = {
   shapes: GroundShape[];
   /** Where the car starts, and which way it faces (default: +x). */
   start: Vec;
-  startRotation?: { x: number; y: number; z: number; w: number };
+  startRotation?: Rotation;
   /** Half the width of the square test ground, m (0 for stages). */
   halfSize: number;
 };

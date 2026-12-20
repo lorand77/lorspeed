@@ -38,7 +38,10 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   milestone 1, over a synthesised engine and a single pitched loop)*: six real loops of a
   4-cylinder on a dynamometer (on and off throttle at ~1000, 2500 and 6300 rpm, distant
   microphone, CC0); the two nearest the rpm play, pitched to it, and cross-fade; on/off throttle
-  cross-fade with the engine load. **No music** in the first release *(default)*.
+  cross-fade with the engine load. Tyres *(milestone 3)*: a recorded squeal loop that grows and
+  rises in pitch with the wheels' slip, and a soft gravel noise off the road; wind is filtered
+  noise that opens up with speed; birdsong plays quietly everywhere, menus included.
+  **No music** in the first release *(default)*.
 - **Language** English; **units** km/h and metres *(default)*.
 - **Free, no ads.**
 
@@ -164,9 +167,20 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   fixed stages and their seeds are in `tools/stage/stages.ts`; a test checks the files match.
 - **Stage file** (`assets/stages/<id>.json`, `src/sim/stage.ts`): the road centre line (a point
   every 2 m), width 7.2 m, start line, 4 checkpoints and the finish as distances along the road,
-  and the terrain heights (16-bit, centimetres, base64): about 1 MB, ~0.6 MB compressed. The
+  the terrain heights (16-bit, centimetres, base64) and *(format 2)* the scenery: 1.1–1.6 MB,
+  ~0.7–0.9 MB compressed. The
   physics uses a Rapier heightfield for the terrain and a triangle mesh for the road (5 cm
   above the terrain); the renderer draws the same data.
+- **Scenery** (`tools/stage/scenery.ts`, placed by the generator, saved in the stage file as
+  flat number lists, `src/sim/scenery.ts`): the land is a jittered grid of 64 m fields (crops in
+  six colours, meadow, vineyards, olive groves; vineyards and olives only within ~250 m of the
+  road), 1–2 hill towns on high ground 220–420 m away, farms (house, barn, sometimes a tower and
+  a cypress avenue from the road), cypress groups and lines along the road, lone olives, guard
+  rails where the land drops more than 2.2 m beside the road, and stone walls elsewhere. A
+  spatial hash keeps everything apart and off the road. Saving it in the file means the
+  renderer and the physics see exactly the same things and the browser does no placing.
+  Colliders are simple: a cylinder per trunk, a box per building, wall, rail or vine-row piece;
+  olive crowns and grass have none.
 - **Runs** (`src/sim/run.ts`): 3-second countdown (the car is held), the clock in ticks, a
   checkpoint counts when the car passes its distance within 25 m of the road; the crossing
   moment is interpolated within the tick. Reset to road: back on the centre line where the car
@@ -178,8 +192,19 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
 
 ### Graphics presets
 
-Low / medium / high: view distance (hidden by fog), tree and grass density, shadows, resolution
-scale, effects. Low is for phones and weak laptops. Made in milestone 3.
+Low / medium / high (`src/render/quality.ts`; Settings → Graphics, medium by default). Low is for
+phones and weak laptops.
+
+| | Low | Medium | High |
+|---|---|---|---|
+| Resolution scale (pixel ratio, at most the screen's) | 1 | 1.5 | 2 |
+| Sun shadows (map size) | off: a blob shadow under the car | 2048 | 4096 |
+| Full olive trees and vine rows up to | 60 m | 120 m | 220 m |
+| Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 |
+
+Beyond that, olive trees and vines are drawn as simple shapes; everything is instanced in
+160 m squares so whole squares outside the view are skipped. Skid marks (the last 6,000 pieces)
+and tyre smoke are on in every preset.
 
 ## 5. Look
 
@@ -236,14 +261,18 @@ roads, cliffs and long views; water (sea, lakes) is the shared hard part of the 
 - **Car: Asti Stradale '89** by Daniel Zhabotinsky (CC-BY 4.0). Checked: the body paint is its own
   material (`APGRPA89_Bodymat`) with a plain colour, so recolouring is one line
   (`material.color.set(...)`); four separate wheels (`WheelStock_FL/FR/RL/RR`) plus calipers;
-  20,913 triangles. `npm run cars` (`tools/prepare_cars.py`, Python + Pillow) makes the game's copy
+  20,913 triangles. `npm run models` (`tools/prepare_models.py`, Python + Pillow) makes the game's copy
   from the download in `assets/source/cars/`: badge and number-plate parts (parody brands) removed,
   textures shrunk to 512–1024 px and re-encoded (JPEG; PNG where alpha is used), unused UV sets
   dropped: 15.9 MB → 2.0 MB, 20,765 triangles. A LorSpeed badge can come later. Its shape resembles a famous real Italian rally hatchback;
   it has no real name or logo.
 - **Sky and textures:** Poly Haven (CC0): `kloofendal_48d_partly_cloudy_puresky`, `clean_asphalt`,
   `grass_ground`.
-- **Models:** olive tree and grass tuft (Poly by Google, CC-BY 3.0).
+- **Models:** olive tree and grass tuft (Poly by Google, CC-BY 3.0); the olive tree's textures
+  shrunk by `npm run models` (2.7 → 0.1 MB).
+- **Sounds:** engine loops (CC0), tyre squeal loop (audible-edge, CC-BY 3.0) and birdsong
+  (isaiah658, CC0) from OpenGameArt, whose files download fine from scripts. BigSoundBank blocks
+  scripted downloads.
 - **Sources for more:** Poly Haven (CC0; its plants are film quality and usually too heavy),
   Quaternius (CC0), Poly Pizza, Sketchfab (needs the owner's account to download), Kenney
   "Input Prompts" (CC0) for controller button icons if the CSS prompts ever fall short. Style rule: match the car and

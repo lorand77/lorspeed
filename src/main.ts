@@ -5,13 +5,18 @@ debug.textContent = 'Loading…';
 
 // URL options: ?stage=tuscany-2 (drive it straight away; test: milestone 1's test ground),
 // ?debug=1 (information line); for screenshots: ?menu=stages (main, stages, settings, credits;
-// pause with a stage), ?demo=20 (drive 20 s first; the autopilot on stages), &steer=0.3,
-// &cam=bonnet|orbit, &angle=0.7 (orbit angle, held), &hud=0
+// pause with a stage), ?demo=20 (drive 20 s first; the autopilot on stages), &steer=0.3, &hb=3 (handbrake after 3 s),
+// &cam=bonnet|orbit, &angle=0.7 (orbit angle, held), &hud=0, &eye=x,y,z&at=x,y,z (fixed camera)
 const params = new URLSearchParams(location.search);
 const demo = Number(params.get('demo') ?? 0);
 const cam = params.get('cam');
 const menu = params.get('menu');
 const MENUS = ['main', 'stages', 'settings', 'credits', 'pause'] as const;
+/** "x,y,z" → a point. */
+const point = (text: string | null): [number, number, number] | undefined => {
+  const v = text?.split(',').map(Number);
+  return v && v.length === 3 && v.every(Number.isFinite) ? [v[0], v[1], v[2]] : undefined;
+};
 
 try {
   await startGame(document.body, {
@@ -20,9 +25,12 @@ try {
     debug: params.has('debug'),
     demoSeconds: demo > 0 ? demo : undefined,
     demoSteer: Number(params.get('steer') ?? 0),
+    demoHandbrake: params.has('hb') ? Number(params.get('hb')) : undefined,
     camera: cam === 'bonnet' || cam === 'chase' || cam === 'orbit' ? cam : undefined,
     orbitAngle: params.has('angle') ? Number(params.get('angle')) : undefined,
     hideHud: params.get('hud') === '0',
+    eye: point(params.get('eye')),
+    at: point(params.get('at')),
   });
   // Tells tools/shot.py the page is ready to be photographed.
   document.documentElement.dataset.ready = '1';

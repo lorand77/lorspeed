@@ -45,15 +45,19 @@ type Layer = { rpm: number; on: boolean; level: number; source: AudioBufferSourc
 
 export class EngineSound {
   readonly context = new AudioContext();
-  readonly #master = this.context.createGain();
+  /** Every sound goes through this (the volume setting); then a compressor, then the speakers. */
+  readonly master = this.context.createGain();
+  /** The engine alone (muted in the menus). */
+  readonly #engine = this.context.createGain();
   #layers: Layer[] = [];
   #volume = 1;
   #muted = false;
 
   private constructor() {
     const compressor = this.context.createDynamicsCompressor();
-    this.#master.gain.value = VOLUME;
-    this.#master.connect(compressor).connect(this.context.destination);
+    this.master.gain.value = VOLUME;
+    this.master.connect(compressor).connect(this.context.destination);
+    this.#engine.connect(this.master);
     // Browsers only start sound after a click or key press on the page.
     const resume = () => void this.context.resume();
     window.addEventListener('pointerdown', resume);
@@ -70,7 +74,7 @@ export class EngineSound {
         const buffer = makeSeamless(ctx, decoded, 0.015);
         const gain = ctx.createGain();
         gain.gain.value = 0;
-        gain.connect(sound.#master);
+        gain.connect(sound.#engine);
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = true;
@@ -110,10 +114,11 @@ export class EngineSound {
     }
   }
 
+  /** The engine only (the menus keep the birds). */
   setMuted(muted: boolean): void {
     if (muted === this.#muted) return;
     this.#muted = muted;
-    this.#applyLevel();
+    this.#engine.gain.setTargetAtTime(muted ? 0 : 1, this.context.currentTime, 0.05);
   }
 
   /** Volume setting, 0..1. */
@@ -123,12 +128,12 @@ export class EngineSound {
   }
 
   #applyLevel(): void {
-    this.#master.gain.setTargetAtTime(this.#muted ? 0 : VOLUME * this.#volume, this.context.currentTime, 0.05);
+    this.master.gain.setTargetAtTime(VOLUME * this.#volume, this.context.currentTime, 0.05);
   }
 }
 
 /** Cross-fades the end of a loop into its start, so the jump back is inaudible. */
-function makeSeamless(ctx: BaseAudioContext, buffer: AudioBuffer, fadeSeconds: number): AudioBuffer {
+export function makeSeamless(ctx: BaseAudioContext, buffer: AudioBuffer, fadeSeconds: number): AudioBuffer {
   const fade = Math.round(fadeSeconds * buffer.sampleRate);
   const length = buffer.length - fade;
   const out = ctx.createBuffer(1, length, buffer.sampleRate);
@@ -142,7 +147,7 @@ function makeSeamless(ctx: BaseAudioContext, buffer: AudioBuffer, fadeSeconds: n
   return out;
 }
 
-function rms(buffer: AudioBuffer): number {
+export function rms(buffer: AudioBuffer): number {
   const x = buffer.getChannelData(0);
   let sum = 0;
   for (const v of x) sum += v * v;

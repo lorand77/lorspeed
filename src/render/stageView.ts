@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import asphaltUrl from '../../assets/textures/clean_asphalt_diff.jpg?url';
 import grassUrl from '../../assets/textures/grass_ground_diff.jpg?url';
+import { fieldAt } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
+import type { Quality } from './quality.ts';
+import { SceneryView } from './sceneryView.ts';
 
 /** Terrain is drawn in square pieces of this many cells, so the parts behind the camera are skipped. */
 const CHUNK = 64;
@@ -13,12 +16,20 @@ const ROAD_TILE = 12;
 const POST_SPACING = 40;
 const POST_OFFSET = 1.0;
 
+/** What the game holds of a stage's (or the test ground's) drawing. */
+export type GroundDrawing = {
+  root: THREE.Group;
+  /** Every frame, with the camera's position (near/far detail). */
+  update(camera: THREE.Vector3): void;
+};
+
 /**
- * Draws a stage: terrain, road with painted lines, roadside posts, start and finish. Milestone 2:
- * plain grass land; the Tuscan scenery (fields, trees, houses) comes in milestone 3.
+ * Draws a stage: terrain with the field patchwork, road with painted lines, roadside posts,
+ * start and finish, and the scenery (sceneryView.ts).
  */
-export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer): Promise<THREE.Group> {
+export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer, quality: Quality): Promise<GroundDrawing> {
   const group = new THREE.Group();
+  const scenery = SceneryView.build(stage, quality);
   const loader = new THREE.TextureLoader();
   const [grass, asphalt] = await Promise.all([loader.loadAsync(grassUrl), loader.loadAsync(asphaltUrl)]);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -31,7 +42,9 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   terrainMaterial.color.setScalar(2.8);
   group.add(...terrainChunks(stage, terrainMaterial), landBeyond(stage));
   group.add(road(stage, asphalt, anisotropy), posts(stage), ...lines(stage));
-  return group;
+  const view = await scenery;
+  group.add(view.root);
+  return { root: group, update: (camera) => view.update(camera) };
 }
 
 function terrainChunks(stage: Stage, material: THREE.Material): THREE.Mesh[] {
@@ -63,7 +76,7 @@ function terrainChunks(stage: Stage, material: THREE.Material): THREE.Mesh[] {
           const n = new THREE.Vector3(hl - hr, 2 * t.cell, hd - hu).normalize();
           normals.set([n.x, n.y, n.z], k * 3);
           uvs.set([x / GRASS_TILE, z / GRASS_TILE], k * 2);
-          landColour(x, z, colour);
+          landColour(stage, x, z, colour);
           colours.set([colour.r, colour.g, colour.b], k * 3);
         }
       }
@@ -89,13 +102,33 @@ function terrainChunks(stage: Stage, material: THREE.Material): THREE.Mesh[] {
   return meshes;
 }
 
-/** Warm grass colours, varying gently over the land (look.md palette; fields come in milestone 3). */
-const LAND = ['#a9a032', '#c08a2e', '#6f8f22', '#cf9a2c'].map((c) => new THREE.Color(c));
-function landColour(x: number, z: number, out: THREE.Color): THREE.Color {
-  const a = smoothNoise(x / 260, z / 260);
-  const b = smoothNoise(x / 90 + 31, z / 90 - 17);
-  out.copy(LAND[0]).lerp(LAND[1], a * 0.45).lerp(LAND[2], Math.max(0, b - 0.4) * 1.1);
-  return out.multiplyScalar(0.36); // the material brightens ×2.8
+/**
+ * Field colours (look.md palette): seven crops, then vineyard soil, olive grove grass, meadow.
+ * Hedges darken field boundaries; the verge beside the road is dry grass.
+ */
+const FIELD_COLOURS = ['#cf9a2c', '#e0b347', '#6f8f22', '#a9a032', '#8f5f35', '#c08a2e', '#5d8226', '#8d7a48', '#a39a55', '#86973a'].map((c) => new THREE.Color(c));
+const HEDGE = new THREE.Color('#4d6532');
+const VERGE = new THREE.Color('#a89a48');
+/** Vertex colours × the material's ×2.8 brightening × the grass photo. */
+const LAND_BRIGHTNESS = 0.9;
+/** Field boundaries wander by up to this much, m, so fields aren't straight-edged polygons. */
+const FIELD_WARP = 7;
+
+function landColour(stage: Stage, x: number, z: number, out: THREE.Color): THREE.Color {
+  const wx = x + FIELD_WARP * (2 * smoothNoise(x / 50, z / 50) - 1);
+  const wz = z + FIELD_WARP * (2 * smoothNoise(x / 50 + 17, z / 50 - 9) - 1);
+  const field = fieldAt(stage.data.scenery.fields, wx, wz);
+  out.copy(FIELD_COLOURS[field.kind] ?? FIELD_COLOURS[3]);
+  if (field.edge < 5) out.lerp(HEDGE, 0.55 * (1 - field.edge / 5));
+  const road = stage.roadDistance(x, z);
+  out.lerp(VERGE, 1 - smoothstep(8, 16, road));
+  out.multiplyScalar(0.85 + 0.3 * smoothNoise(x / 14 + 50, z / 14));
+  return out.multiplyScalar(LAND_BRIGHTNESS);
+}
+
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }
 
 /** Smooth random values 0..1 (for colours only). */
@@ -130,7 +163,7 @@ function landBeyond(stage: Stage): THREE.Mesh {
   const geometry = new THREE.ShapeGeometry(shape);
   geometry.rotateX(-Math.PI / 2);
   // The grass photo's average colour (linear) × the brightening × the land tint.
-  const colour = landColour(0, 0, new THREE.Color()).multiply(new THREE.Color(0.158, 0.119, 0.049)).multiplyScalar(2.8);
+  const colour = FIELD_COLOURS[3].clone().multiplyScalar(LAND_BRIGHTNESS).multiply(new THREE.Color(0.158, 0.119, 0.049)).multiplyScalar(2.8);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: colour, roughness: 1 }));
   mesh.position.y = t.edgeHeight - 0.2;
   mesh.receiveShadow = true;

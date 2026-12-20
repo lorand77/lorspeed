@@ -54,6 +54,12 @@ export class SimWorld {
           .setTranslation(shape.x0 + size.x / 2, 0, shape.z0 + size.z / 2);
       } else if (shape.kind === 'mesh') {
         desc = rapier.ColliderDesc.trimesh(shape.vertices, shape.indices, rapier.TriMeshFlags.FIX_INTERNAL_EDGES);
+      } else if (shape.kind === 'post') {
+        desc = rapier.ColliderDesc.cylinder(shape.halfHeight, shape.radius).setTranslation(shape.centre.x, shape.centre.y, shape.centre.z);
+      } else if (shape.kind === 'block') {
+        desc = rapier.ColliderDesc.cuboid(shape.half.x, shape.half.y, shape.half.z)
+          .setTranslation(shape.centre.x, shape.centre.y, shape.centre.z)
+          .setRotation(shape.rotation);
       } else {
         // Rapier's capsule stands along y; turn it a quarter turn about x to lie along z.
         desc = rapier.ColliderDesc.capsule(shape.halfLength, shape.radius)

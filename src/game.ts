@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import stageIndexUrl from '../assets/stages/index.json?url';
 import { EngineSound } from './audio/engineSound.ts';
+import { WorldSound } from './audio/worldSound.ts';
 import { Controls, type Device } from './input/controls.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
 import { CarView } from './render/carView.ts';
 import { createRenderer, Environment } from './render/environment.ts';
 import { buildGroundView } from './render/groundView.ts';
-import { buildStageView } from './render/stageView.ts';
+import { QUALITY } from './render/quality.ts';
+import { buildStageView, type GroundDrawing } from './render/stageView.ts';
+import { TyreEffects } from './render/tyreEffects.ts';
 import { loadSettings, saveSettings } from './settings.ts';
 import { Autopilot } from './sim/autopilot.ts';
 import { NO_INPUT, type CarInput } from './sim/input.ts';
@@ -30,9 +33,14 @@ export type GameOptions = {
   /** For screenshots: drive this many seconds before the first frame (the autopilot on stages). */
   demoSeconds?: number;
   demoSteer?: number;
+  /** Test ground demo: pull the handbrake after this many seconds (slides, smoke). */
+  demoHandbrake?: number;
   camera?: CameraMode;
   /** Orbit camera: start at this angle (radians, 0 = in front) and stay there (screenshots). */
   orbitAngle?: number;
+  /** A fixed camera for pictures: where it is and what it looks at (world x, y, z). */
+  eye?: [number, number, number];
+  at?: [number, number, number];
   /** No HUD, help or banners (clean pictures for mockups). */
   hideHud?: boolean;
   /** Show the information line (speed, rpm, fps…); I toggles it. */
@@ -69,7 +77,7 @@ type Session = {
   id: string;
   stage: Stage | null;
   sim: SimWorld;
-  view: THREE.Group;
+  view: GroundDrawing;
 };
 
 /** Where the game is: menus over the car at the start, driving, or paused over the frozen run. */
@@ -98,6 +106,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const stages = (await (await fetch(stageIndexUrl)).json()) as StageSummary[];
   const settings = loadSettings();
 
+  const quality = () => QUALITY[settings.graphics];
   const renderer = createRenderer(container);
   const scene = new THREE.Scene();
   await document.fonts.load('700 20px "Barlow Semi Condensed"'); // the banners are drawn with it
@@ -105,13 +114,15 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const openSession = async (id: string): Promise<Session> => {
     const stage = id === 'test' ? null : await loadStage(id);
     const sim = await SimWorld.create(stage ? stage.ground() : testGround());
-    const view = stage ? await buildStageView(stage, renderer) : buildGroundView(sim.ground, renderer);
+    const view = stage ? await buildStageView(stage, renderer, quality()) : { root: buildGroundView(sim.ground, renderer), update: () => {} };
     return { id, stage, sim, view };
   };
   let session = await openSession(options.stage ?? stages[0].id);
 
   const [environment, carView, sound] = await Promise.all([Environment.load(scene), CarView.load(session.sim.car.state), EngineSound.load()]);
-  scene.add(session.view, carView.root);
+  const world = await WorldSound.load(sound.context, sound.master);
+  const tyres = new TyreEffects();
+  scene.add(session.view.root, carView.root, tyres.root);
 
   const rig = new CameraRig();
   rig.setAspect(window.innerWidth / window.innerHeight);
@@ -138,7 +149,13 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   info.hidden = !options.debug;
   if (options.hideHud) container.classList.add('no-hud');
 
+  /** The graphics preset the current drawing was made with. */
+  let drawnWith = settings.graphics;
   const applySettings = () => {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().pixelRatio));
+    environment.setQuality(quality());
+    carView.setBlobShadow(!quality().shadows);
+    if (settings.graphics !== drawnWith) void redraw();
     gamepad.deadZone = settings.deadZone / 100;
     gamepad.sensitivity = settings.steering;
     sound.setVolume(settings.volume / 100);
@@ -167,6 +184,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     const state = sim.car.state;
     sim.tick(mode !== 'driving' ? HOLD : run ? run.carInput(input, state) : input);
     carView.push(state);
+    if (mode === 'driving') tyres.tick(state, TICK_SECONDS);
     const event = mode === 'driving' ? run?.update(state) : undefined;
     if (event) events.push(event);
     const grounded = state.wheels.filter((w) => w.onGround);
@@ -193,6 +211,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     best = session.stage ? loadBest(session.stage.id) : null;
     events.length = 0;
     hud.reset();
+    tyres.clear();
     mode = 'driving';
     rig.mode = driveCamera;
     menus.close();
@@ -206,8 +225,23 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     afterJump();
     run = null;
     hud.reset();
+    tyres.clear();
     rig.mode = 'orbit';
     menus.open(screen, session.id);
+  };
+
+  /** Draws the current stage again (after the graphics preset changed). */
+  const redraw = async () => {
+    const { stage } = session;
+    drawnWith = settings.graphics;
+    if (!stage) return;
+    const old = session.view;
+    const view = await buildStageView(stage, renderer, quality());
+    if (session.stage !== stage) return disposeView(view.root); // the stage changed meanwhile
+    scene.remove(old.root);
+    disposeView(old.root);
+    session.view = view;
+    scene.add(view.root);
   };
 
   /** Loads another stage in place of the current one. */
@@ -215,11 +249,12 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     loading.hidden = false;
     try {
       const next = await openSession(id);
-      scene.remove(session.view);
-      disposeView(session.view);
+      drawnWith = settings.graphics;
+      scene.remove(session.view.root);
+      disposeView(session.view.root);
       session.sim.free();
       session = next;
-      scene.add(session.view);
+      scene.add(session.view.root);
       followGround();
     } finally {
       loading.hidden = true;
@@ -293,7 +328,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     const driver = session.stage ? new Autopilot(session.stage) : null;
     const steer = options.demoSteer ?? 0;
     for (let i = 0; i < options.demoSeconds / TICK_SECONDS; i++) {
-      tick(driver ? driver.input(session.sim.car.state) : { ...NO_INPUT, throttle: 1, steer: i * TICK_SECONDS > 1 ? steer : 0 });
+      tick(driver ? driver.input(session.sim.car.state) : { ...NO_INPUT, throttle: 1, steer: i * TICK_SECONDS > 1 ? steer : 0, handbrake: options.demoHandbrake !== undefined && i * TICK_SECONDS > options.demoHandbrake });
       rig.update(session.sim.car.state.position, session.sim.car.state.rotation, TICK_SECONDS, false);
     }
   }
@@ -306,7 +341,9 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let lastTime = -1;
 
   const frame = (time: number) => {
-    const dt = lastTime < 0 ? 0 : Math.min(0.1, (time - lastTime) / 1000);
+    // Never negative: the browser's frame time can be a little earlier than the time the first
+    // frame was drawn with (by hand, after a long start-up), which would swing the camera.
+    const dt = lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, (time - lastTime) / 1000));
     lastTime = time;
 
     controls.poll();
@@ -366,12 +403,20 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     }
 
     carView.update(alpha);
+    tyres.update(mode === 'paused' ? 0 : dt);
     const holdAngle = options.orbitAngle !== undefined && mode !== 'driving';
     rig.update(carView.root.position, carView.root.quaternion, holdAngle ? 0 : dt, mode === 'driving' && controls.lookingBack());
+    if (options.eye && options.at) {
+      rig.camera.position.set(...options.eye);
+      rig.camera.lookAt(...options.at);
+    }
     environment.follow(carView.root.position);
+    session.view.update(rig.camera.position);
     renderer.render(scene, rig.camera);
     sound.setMuted(mode !== 'driving' || busy);
     sound.update(state.rpm, state.load);
+    world.setMuted(mode !== 'driving' || busy);
+    world.update(state);
 
     container.classList.toggle('in-menu', mode !== 'driving');
     if (run) {

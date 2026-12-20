@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import skyUrl from '../../assets/sky/kloofendal_48d_partly_cloudy_puresky.hdr?url';
+import type { Quality } from './quality.ts';
 
 /** The renderer: draws the scene into a full-window canvas. */
 export function createRenderer(container: HTMLElement): THREE.WebGLRenderer {
@@ -51,6 +52,16 @@ export class Environment {
 
   static async load(scene: THREE.Scene): Promise<Environment> {
     return new Environment(scene, await new HDRLoader().loadAsync(skyUrl));
+  }
+
+  /** Shadows on or off, and how sharp. */
+  setQuality(quality: Quality): void {
+    this.sun.castShadow = quality.shadows;
+    if (this.sun.shadow.mapSize.x !== quality.shadowMapSize) {
+      this.sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
   }
 
   /** Keeps the sun (and its shadow box) over the car. */

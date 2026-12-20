@@ -19,6 +19,7 @@ export function buildGroundView(ground: Ground, renderer: THREE.WebGLRenderer): 
     ramp: new THREE.MeshStandardMaterial({ color: '#a8a39a', roughness: 0.85, flatShading: true }),
     bump: new THREE.MeshStandardMaterial({ color: '#e0b020', roughness: 0.6 }),
     road: new THREE.MeshStandardMaterial({ color: '#555' }),
+    scenery: new THREE.MeshStandardMaterial({ color: '#777' }),
   };
 
   for (const shape of ground.shapes) {

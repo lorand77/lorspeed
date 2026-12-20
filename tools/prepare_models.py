@@ -1,7 +1,7 @@
-"""Makes web-ready copies of the car models: python3 tools/prepare_cars.py (or npm run cars).
+"""Makes web-ready copies of models: python3 tools/prepare_models.py (or npm run models).
 
-Reads each source GLB in assets/source/cars/ and writes assets/cars/<same name>:
-- removes parts by node name (badges, number plates: no real brands in the game),
+Reads each source GLB in assets/source/ (cars/, models/) and writes the same path under assets/:
+- removes parts by node name (car badges, number plates: no real brands in the game),
 - shrinks the textures and re-encodes them (JPEG, or PNG when the alpha channel is used),
 - drops whatever is then unused (meshes, materials, textures, extra UV sets) and repacks the file.
 
@@ -19,13 +19,13 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / 'assets/source/cars'
-OUTPUT = ROOT / 'assets/cars'
+SOURCE = ROOT / 'assets/source'
+OUTPUT = ROOT / 'assets'
 
-# Per car: parts to remove (regex on node names) and the largest texture size per texture,
-# matched by regex on the image's name in the file (first match wins).
-CARS = {
-    'asti-stradale-89.glb': {
+# Per model: parts to remove (regex on node names, or None) and the largest texture size per
+# texture, matched by regex on the image's name in the file (first match wins).
+MODELS = {
+    'cars/asti-stradale-89.glb': {
         'remove': r'Badges|Numberplates',
         'sizes': [
             (r'UCB_BOTTOM_baseColor', 1024),  # underbody, grille, suspension: rarely seen
@@ -38,6 +38,8 @@ CARS = {
             (r'.', 1024),
         ],
     },
+    # Seen from the road at 10 m and more, hundreds of times: a small texture is plenty.
+    'models/olive-tree.glb': {'remove': None, 'sizes': [(r'.', 512)]},
 }
 
 JPEG_QUALITY = 88
@@ -241,10 +243,10 @@ def repack(gltf, binary, sizes):
 def prepare(name, settings):
     source = SOURCE / name
     gltf, binary = read_glb(source)
-    removed = remove_nodes(gltf, settings['remove'])
+    removed = remove_nodes(gltf, settings['remove']) if settings['remove'] else 0
     prune(gltf)
     binary, report = repack(gltf, binary, settings['sizes'])
-    gltf['asset']['generator'] = f"{gltf['asset'].get('generator', '')} + LorSpeed prepare_cars.py".lstrip(' +')
+    gltf['asset']['generator'] = f"{gltf['asset'].get('generator', '')} + LorSpeed prepare_models.py".lstrip(' +')
     target = OUTPUT / name
     write_glb(target, gltf, binary)
     triangles = sum(gltf['accessors'][p['indices']]['count'] // 3 for m in gltf['meshes'] for p in m['primitives'])
@@ -254,9 +256,9 @@ def prepare(name, settings):
 
 
 def main():
-    names = sys.argv[1:] or list(CARS)
+    names = sys.argv[1:] or list(MODELS)
     for name in names:
-        prepare(name, CARS[name])
+        prepare(name, MODELS[name])
 
 
 if __name__ == '__main__':

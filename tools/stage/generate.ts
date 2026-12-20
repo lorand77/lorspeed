@@ -7,6 +7,7 @@
  * 2. The road's height: the hills under it, smoothed, then the slope limited to ROAD.maxGrade.
  * 3. The terrain: the hills, cut and filled near the road so the road sits flat in it.
  * 4. Checks; a seed that fails one is skipped and the next seed is tried.
+ * 5. The scenery (scenery.ts): fields, towns, farms, trees, vineyards, walls, guard rails.
  *
  * Runs in Node only (tools, later the server's Daily Stage job); the browser only loads results.
  */
@@ -14,6 +15,7 @@
 import { Random } from '../../src/sim/random.ts';
 import { Stage, type StageData } from '../../src/sim/stage.ts';
 import { Noise } from './noise.ts';
+import { placeScenery } from './scenery.ts';
 
 export const ROAD = {
   width: 7.2,
@@ -85,7 +87,7 @@ function attempt(spec: StageSpec, seed: number): StageData | string {
   const checkpoints = [1, 2, 3, 4].map((k) => Math.round(start + ((finish - start) * k) / 5)).concat(Math.round(finish));
 
   const data: StageData = {
-    format: 1,
+    format: 2,
     id: spec.id,
     name: spec.name,
     region: spec.region,
@@ -94,6 +96,7 @@ function attempt(spec: StageSpec, seed: number): StageData | string {
     start,
     checkpoints,
     terrain: buildTerrain(plan, ys, hills),
+    scenery: { fields: { x0: 0, z0: 0, size: 1, nx: 0, nz: 0, cells: [] }, cypresses: [], olives: [], vines: [], buildings: [], walls: [], rails: [] },
   };
 
   // The road must lie on top of the terrain everywhere (or the car would hit the ground).
@@ -107,6 +110,7 @@ function attempt(spec: StageSpec, seed: number): StageData | string {
       if (stage.terrainHeight(x, z) > p.y - 0.02) return `terrain above the road at ${i * ROAD.spacing} m`;
     }
   }
+  data.scenery = placeScenery(stage, seed);
   return data;
 }
 
