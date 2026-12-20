@@ -13,6 +13,8 @@ export type WheelState = {
   /** Height of the wheel centre in the chassis frame (moves with the suspension). */
   centreY: number;
   onGround: boolean;
+  /** Grip of what the wheel stands on (1 = asphalt, less off the road). */
+  grip: number;
 };
 
 /** Everything the renderer and the sound need about the car after a tick. */
@@ -105,7 +107,7 @@ export class Car {
     this.state = {
       position: position.clone(),
       rotation: rotation.clone(),
-      wheels: tuning.wheels.map((w) => ({ steering: 0, spin: 0, centreY: w.y, onGround: false })),
+      wheels: tuning.wheels.map((w) => ({ steering: 0, spin: 0, centreY: w.y, onGround: false, grip: 1 })),
       speed: 0,
       rpm: this.#drivetrain.rpm,
       gear: 1,
@@ -175,6 +177,7 @@ export class Car {
         vc.setWheelBrake(i, engineForce === 0 ? resist * 0.25 * dt : 0);
       }
       const grip = gripOf(vc.wheelGroundObject(i));
+      this.state.wheels[i].grip = grip;
       const friction = w.front ? t.frictionFront : t.frictionRear * (input.handbrake ? t.handbrakeRearFriction : 1);
       vc.setWheelFrictionSlip(i, friction * grip);
     });

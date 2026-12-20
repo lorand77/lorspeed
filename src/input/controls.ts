@@ -7,6 +7,15 @@ export type Device = 'gamepad' | 'keyboard';
 /** One-off actions, outside the car input. */
 export type Action = 'camera' | 'reset' | 'restart' | 'pause';
 
+/** Menu navigation: one step on press, then repeats after REPEAT_DELAY every REPEAT_EVERY ms. */
+const REPEAT_DELAY = 400;
+const REPEAT_EVERY = 110;
+const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
+/** Menu input for one frame. */
+export type Nav = Record<Direction | 'confirm' | 'back', boolean>;
+
 /** Keyboard steering: how fast the steering builds up and returns, in full-locks per second. */
 const KEY_STEER_RATE = 2.2;
 const KEY_RETURN_RATE = 4;
@@ -19,6 +28,7 @@ export class Controls {
   readonly keyboard: Keyboard;
   readonly gamepad = new Gamepad();
   #keySteer = 0;
+  readonly #nextRepeat: Record<Direction, number> = { up: -1, down: -1, left: -1, right: -1 };
 
   constructor(target: Window) {
     this.keyboard = new Keyboard(target);
@@ -48,6 +58,49 @@ export class Controls {
     if (k.wasPressed('KeyR') || g.wasPressed('View')) out.add('restart');
     if (k.wasPressed('Escape') || g.wasPressed('Menu')) out.add('pause');
     return out;
+  }
+
+  /** Menu input this frame (directions repeat while held). */
+  nav(now: number): Nav {
+    const k = this.keyboard;
+    const g = this.gamepad;
+    const held: Record<Direction, boolean> = {
+      up: k.isDown('ArrowUp', 'KeyW') || g.isDown('Up') || g.stickY < -0.5,
+      down: k.isDown('ArrowDown', 'KeyS') || g.isDown('Down') || g.stickY > 0.5,
+      left: k.isDown('ArrowLeft', 'KeyA') || g.isDown('Left') || g.stickX < -0.5,
+      right: k.isDown('ArrowRight', 'KeyD') || g.isDown('Right') || g.stickX > 0.5,
+    };
+    const nav: Nav = { up: false, down: false, left: false, right: false, confirm: false, back: false };
+    for (const d of DIRECTIONS) {
+      if (!held[d]) this.#nextRepeat[d] = -1;
+      else if (this.#nextRepeat[d] < 0) {
+        nav[d] = true;
+        this.#nextRepeat[d] = now + REPEAT_DELAY;
+      } else if (now >= this.#nextRepeat[d]) {
+        nav[d] = true;
+        this.#nextRepeat[d] = now + REPEAT_EVERY;
+      }
+    }
+    // A key tapped and released between two frames still counts.
+    const tapped: Record<Direction, boolean> = {
+      up: k.wasPressed('ArrowUp', 'KeyW'),
+      down: k.wasPressed('ArrowDown', 'KeyS'),
+      left: k.wasPressed('ArrowLeft', 'KeyA'),
+      right: k.wasPressed('ArrowRight', 'KeyD'),
+    };
+    for (const d of DIRECTIONS) if (tapped[d] && !held[d]) nav[d] = true;
+    nav.confirm = g.wasPressed('A') || k.wasPressed('Enter', 'NumpadEnter', 'Space');
+    nav.back = g.wasPressed('B') || k.wasPressed('Escape', 'Backspace');
+    return nav;
+  }
+
+  /** Screen buttons (finish screen), pressed this frame. */
+  menuPressed(name: 'confirm' | 'next' | 'back'): boolean {
+    const k = this.keyboard;
+    const g = this.gamepad;
+    if (name === 'confirm') return g.wasPressed('A') || k.wasPressed('Enter', 'NumpadEnter');
+    if (name === 'next') return g.wasPressed('X') || k.wasPressed('KeyN');
+    return g.wasPressed('B') || k.wasPressed('Escape');
   }
 
   /** Held: look behind the car. */

@@ -1,0 +1,150 @@
+import type { Device } from '../input/controls.ts';
+import { prompt } from './prompts.ts';
+
+/** 1:24.37 */
+export function formatTime(seconds: number): string {
+  const hundredths = Math.floor(seconds * 100 + 1e-6);
+  const m = Math.floor(hundredths / 6000);
+  const s = Math.floor((hundredths % 6000) / 100);
+  const c = hundredths % 100;
+  return `${m}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
+}
+
+/** −0.84 (faster) or +1.20 (slower), with a real minus sign. */
+export function formatGap(seconds: number): string {
+  const text = Math.abs(seconds).toFixed(2);
+  return seconds < 0 ? `−${text}` : `+${text}`;
+}
+
+const SPLIT_SHOW_MS = 3000;
+
+export type FinishButton = 'retry' | 'next' | 'menu';
+
+export type FinishInfo = {
+  stageLabel: string;
+  time: number;
+  previousBest: number | null;
+  resets: number;
+  device: Device;
+};
+
+/** The driving HUD (look.md layout C2) and the finish screen: plain HTML over the canvas. */
+export class Hud {
+  readonly #root: HTMLElement;
+  readonly #time: HTMLElement;
+  readonly #speed: HTMLElement;
+  readonly #split: HTMLElement;
+  readonly #countdown: HTMLElement;
+  readonly #penalty: HTMLElement;
+  readonly #finish: HTMLElement;
+  #shownTime = '';
+  #shownSpeed = '';
+  #splitTimer = 0;
+  #penaltyTimer = 0;
+
+  constructor(container: HTMLElement) {
+    this.#root = el('div', 'hud');
+    this.#root.innerHTML = `
+      <div class="panel hud-time"><div class="lbl">Stage time</div><div class="num value">0:00.00</div><div class="hud-penalty num" hidden></div></div>
+      <div class="panel hud-speed"><span class="num value">0</span><span class="unit">km/h</span></div>
+      <div class="panel hud-split" hidden></div>
+      <div class="hud-countdown num" hidden></div>
+      <div class="finish" hidden></div>`;
+    container.append(this.#root);
+    this.#time = this.#root.querySelector('.hud-time .value')!;
+    this.#speed = this.#root.querySelector('.hud-speed .value')!;
+    this.#split = this.#root.querySelector('.hud-split')!;
+    this.#countdown = this.#root.querySelector('.hud-countdown')!;
+    this.#penalty = this.#root.querySelector('.hud-penalty')!;
+    this.#finish = this.#root.querySelector('.finish')!;
+    this.#finish.addEventListener('click', (e) => {
+      const button = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+      if (button) this.onFinishButton?.(button.dataset.action as FinishButton);
+    });
+  }
+
+  /** A finish screen button was clicked (the controller and keys are read by the game). */
+  onFinishButton: ((button: FinishButton) => void) | null = null;
+
+  /** Every frame. */
+  update(time: number, speedKmh: number): void {
+    const t = formatTime(time);
+    if (t !== this.#shownTime) this.#time.textContent = this.#shownTime = t;
+    const s = String(Math.round(Math.abs(speedKmh)));
+    if (s !== this.#shownSpeed) this.#speed.textContent = this.#shownSpeed = s;
+  }
+
+  /** 3, 2, 1 (seconds left, rounded up), then GO for a moment; null hides it. */
+  countdown(text: string | null): void {
+    this.#countdown.hidden = text === null;
+    if (text !== null && this.#countdown.textContent !== text) {
+      this.#countdown.textContent = text;
+      // Restart the pop animation for each new number.
+      this.#countdown.classList.remove('pop');
+      void this.#countdown.offsetWidth;
+      this.#countdown.classList.add('pop');
+    }
+  }
+
+  /** The checkpoint panel, top centre, for 3 seconds. */
+  checkpoint(index: number, count: number, time: number, best: number | null): void {
+    const gap = best === null ? '' : `<div class="num gap ${time - best < 0 ? 'good' : 'bad'}">${formatGap(time - best)}</div><div class="note">vs your best</div>`;
+    const plain = best === null ? `<div class="num gap">${formatTime(time)}</div><div class="note">first run: no best yet</div>` : '';
+    this.#split.innerHTML = `<div class="lbl">Checkpoint ${index + 1} of ${count}</div>${gap}${plain}`;
+    this.#split.hidden = false;
+    clearTimeout(this.#splitTimer);
+    this.#splitTimer = window.setTimeout(() => (this.#split.hidden = true), SPLIT_SHOW_MS);
+  }
+
+  /** "+5 s" under the stage time. */
+  penalty(seconds: number): void {
+    this.#penalty.textContent = `+${seconds} s`;
+    this.#penalty.hidden = false;
+    clearTimeout(this.#penaltyTimer);
+    this.#penaltyTimer = window.setTimeout(() => (this.#penalty.hidden = true), 2000);
+  }
+
+  showFinish(info: FinishInfo): void {
+    const { time, previousBest } = info;
+    let headline: string;
+    if (previousBest === null) headline = '<div class="note">first finish: your personal best</div>';
+    else if (time < previousBest) headline = `<div class="num gap good">${formatGap(time - previousBest)}</div><div class="note">new personal best</div>`;
+    else headline = `<div class="num gap bad">${formatGap(time - previousBest)}</div><div class="note">vs your best</div>`;
+    const rows = [
+      previousBest !== null ? `<div class="row"><span>Your previous best</span><span class="num">${formatTime(previousBest)}</span></div>` : '',
+      `<div class="row"><span>Resets</span><span>${info.resets === 0 ? 'none' : `${info.resets} <span class="dim">· +${info.resets * 5} s</span>`}</span></div>`,
+    ].join('');
+    this.#finish.innerHTML = `
+      <div class="card panel">
+        <div class="lbl">${info.stageLabel}</div>
+        <div class="title">Stage complete</div>
+        <div class="result"><div class="num big">${formatTime(time)}</div>${headline}</div>
+        <div class="rows">${rows}</div>
+        <div class="buttons">
+          <span class="btn primary" data-action="retry">${prompt('confirm', info.device)}Retry</span>
+          <span class="btn" data-action="next">${prompt('next', info.device)}Next stage</span>
+          <span class="btn" data-action="menu">${prompt('back', info.device)}Menu</span>
+        </div>
+      </div>`;
+    this.#finish.hidden = false;
+    this.#split.hidden = true;
+  }
+
+  hideFinish(): void {
+    this.#finish.hidden = true;
+  }
+
+  /** A new run: clear everything left over. */
+  reset(): void {
+    this.hideFinish();
+    this.#split.hidden = true;
+    this.#penalty.hidden = true;
+    this.update(0, 0);
+  }
+}
+
+function el(tag: string, className: string): HTMLElement {
+  const e = document.createElement(tag);
+  e.className = className;
+  return e;
+}

@@ -3,7 +3,7 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import asphaltUrl from '../../assets/textures/clean_asphalt_diff.jpg?url';
 import asphaltRoughUrl from '../../assets/textures/clean_asphalt_rough.jpg?url';
-import type { Ground, Look } from '../sim/testGround.ts';
+import type { Ground, Look } from '../sim/ground.ts';
 
 /** The asphalt photo covers this many metres. */
 const ASPHALT_TILE = 5;
@@ -18,6 +18,7 @@ export function buildGroundView(ground: Ground, renderer: THREE.WebGLRenderer): 
     wall: new THREE.MeshStandardMaterial({ color: '#b9b4aa', roughness: 0.9 }),
     ramp: new THREE.MeshStandardMaterial({ color: '#a8a39a', roughness: 0.85, flatShading: true }),
     bump: new THREE.MeshStandardMaterial({ color: '#e0b020', roughness: 0.6 }),
+    road: new THREE.MeshStandardMaterial({ color: '#555' }),
   };
 
   for (const shape of ground.shapes) {
@@ -32,11 +33,11 @@ export function buildGroundView(ground: Ground, renderer: THREE.WebGLRenderer): 
       mesh.position.set(shape.centre.x, shape.centre.y, shape.centre.z);
     } else if (shape.kind === 'hull') {
       mesh = new THREE.Mesh(new ConvexGeometry(shape.points.map((p) => new THREE.Vector3(p.x, p.y, p.z))), materials[shape.look]);
-    } else {
+    } else if (shape.kind === 'bump') {
       mesh = new THREE.Mesh(new THREE.CapsuleGeometry(shape.radius, shape.halfLength * 2, 4, 24), materials[shape.look]);
       mesh.rotation.x = Math.PI / 2;
       mesh.position.set(shape.centre.x, shape.centre.y, shape.centre.z);
-    }
+    } else continue; // stage shapes: drawn by stageView.ts
     mesh.receiveShadow = true;
     mesh.castShadow = shape.look !== 'ground';
     group.add(mesh);

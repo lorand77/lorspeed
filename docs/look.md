@@ -82,4 +82,29 @@ Buttons show controller icons (A green, B red, X blue, Y yellow), or keys after 
 
 ## Menus
 
-Not designed yet: milestone 2 mocks them up and the user picks. Same style as the HUD.
+Chosen in milestone 2 from five main-menu and two stage-select mockups (`prototype/menus/`).
+Every menu sits over the **live 3D scene**: the car waiting at the start line of the current
+stage, the camera slowly circling it.
+
+**Main menu and pause: a full-height glass sidebar** on the left (`rgba(10,14,20,0.62)`, blur
+10 px, 380 px wide). Logo "LOR**SPEED**" (Barlow Semi Condensed 700, slanted, "SPEED" in the
+accent colour), items with a one-line note, the focused item filled with the accent colour.
+Items not available yet are dimmed with a "LATER" tag.
+
+![Main menu](images/menu-main.png)
+
+![Pause](images/menu-pause.png)
+
+**Stage select: a list and a large preview.** The scene is dimmed; on the left a card per stage
+(small road map, name, length, best), on the right the focused stage: a large road map (green
+dot start, white dots checkpoints, accent square finish) and its facts.
+
+![Stage select](images/menu-stages.png)
+
+**Settings and Credits follow the same pattern:** rows on the left (value with ‹ › and a bar),
+an explanation on the right; the dead-zone and sensitivity rows show a live stick tester.
+
+![Settings](images/menu-settings.png)
+
+Prompts at the bottom left, in the style of the finish screen: controller buttons as coloured
+circles (the d-pad as a grey ◂▸ pill) or key caps, after whichever device was used last.

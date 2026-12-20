@@ -3,16 +3,26 @@ import { startGame } from './game.ts';
 const debug = document.getElementById('debug')!;
 debug.textContent = 'Loading…';
 
-// URL options for screenshots: ?demo=4 (drive 4 s first), &steer=0.3, &cam=bonnet
+// URL options: ?stage=tuscany-2 (drive it straight away; test: milestone 1's test ground),
+// ?debug=1 (information line); for screenshots: ?menu=stages (main, stages, settings, credits;
+// pause with a stage), ?demo=20 (drive 20 s first; the autopilot on stages), &steer=0.3,
+// &cam=bonnet|orbit, &angle=0.7 (orbit angle, held), &hud=0
 const params = new URLSearchParams(location.search);
 const demo = Number(params.get('demo') ?? 0);
 const cam = params.get('cam');
+const menu = params.get('menu');
+const MENUS = ['main', 'stages', 'settings', 'credits', 'pause'] as const;
 
 try {
   await startGame(document.body, {
+    stage: params.get('stage') ?? undefined,
+    menu: MENUS.find((m) => m === menu),
+    debug: params.has('debug'),
     demoSeconds: demo > 0 ? demo : undefined,
     demoSteer: Number(params.get('steer') ?? 0),
-    camera: cam === 'bonnet' ? 'bonnet' : cam === 'chase' ? 'chase' : undefined,
+    camera: cam === 'bonnet' || cam === 'chase' || cam === 'orbit' ? cam : undefined,
+    orbitAngle: params.has('angle') ? Number(params.get('angle')) : undefined,
+    hideHud: params.get('hud') === '0',
   });
   // Tells tools/shot.py the page is ready to be photographed.
   document.documentElement.dataset.ready = '1';

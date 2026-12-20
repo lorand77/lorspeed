@@ -12,6 +12,8 @@ CC-BY assets must also appear on the in-game Credits page.
 | `textures/clean_asphalt_*.jpg` | Asphalt (1k diffuse, roughness) | Poly Haven | CC0 | https://polyhaven.com/a/clean_asphalt |
 | `textures/grass_ground_diff.jpg` | Grass ground (1k diffuse) | Poly Haven | CC0 | https://polyhaven.com/a/grass_ground |
 | `sounds/engine/*.mp3` | Engine loops, Mercedes-Benz 190E 2.3-16V on a dynamometer, on and off throttle at ~1000–6300 rpm, microphone 9 m in front of the car (Freesound HQ previews, 128 kbit/s) | Chippy569 (Track Time Audio dyno session) | CC0 | https://freesound.org/people/Chippy569/packs/9658/ (sounds 162505, 162508, 162511, 162514, 162517, 162520) |
+| `fonts/barlow-semi-condensed-*.woff2` | Barlow Semi Condensed 500/600/700, Latin (numbers, banners) | The Barlow Project Authors (Jeremy Tribby) | SIL OFL 1.1 (`fonts/OFL-barlow.txt`) | https://fonts.google.com/specimen/Barlow+Semi+Condensed |
+| `fonts/inter-400-700.woff2` | Inter, variable 400–700, Latin (text) | The Inter Project Authors (Rasmus Andersson) | SIL OFL 1.1 (`fonts/OFL-inter.txt`) | https://fonts.google.com/specimen/Inter |
 
 Notes:
 - Daniel Zhabotinsky's description adds: "I unconditionally give you permission to use this model
@@ -19,7 +21,5 @@ Notes:
 - `source/cars/asti-stradale-89.glb` is the Sketchfab GLB as downloaded (15.9 MB). The game uses
   `cars/asti-stradale-89.glb`, made from it by `npm run cars`: badges and number plates removed,
   textures shrunk (2.0 MB).
-- Planned: Kenney "Input Prompts" (CC0) for controller and keyboard icons; fonts Barlow Semi
-  Condensed and Inter (SIL Open Font License, Google Fonts).
 - Rejected during planning: Kenney's toy-style racing kit (style), Quaternius round bushes (look),
   American, modern and half-timbered houses (wrong region), Poly Haven plants (too heavy).

@@ -1,25 +1,4 @@
-import type { Surface } from './surfaces.ts';
-
-export type Vec = { x: number; y: number; z: number };
-
-/** What a shape looks like; the renderer picks a material for each. */
-export type Look = 'ground' | 'wall' | 'ramp' | 'bump';
-
-/** The test ground is made of these. The physics and the renderer build from the same list. */
-export type GroundShape =
-  | { kind: 'box'; centre: Vec; half: Vec; surface: Surface; look: Look }
-  /** A convex shape through these corner points (ramps). */
-  | { kind: 'hull'; points: Vec[]; surface: Surface; look: Look }
-  /** A rounded bar lying across the x direction, half sunk into the ground (speed bumps). */
-  | { kind: 'bump'; centre: Vec; radius: number; halfLength: number; surface: Surface; look: Look };
-
-export type Ground = {
-  shapes: GroundShape[];
-  /** Where the car starts, facing +x. */
-  start: Vec;
-  /** Half the width of the square ground, m. */
-  halfSize: number;
-};
+import type { Ground, GroundShape, Vec } from './ground.ts';
 
 /** A ramp across the x direction: a slice of the profile [x, height] pairs, `width` wide, centred on z. */
 function ramp(profile: [number, number][], z: number, width: number): GroundShape {

@@ -4,7 +4,7 @@ import { Car } from './car.ts';
 import type { CarInput } from './input.ts';
 import { GRAVITY, loadPhysics, TICK_SECONDS, type Rapier } from './physics.ts';
 import { SURFACES, type Surface } from './surfaces.ts';
-import type { Ground } from './testGround.ts';
+import type { Ground } from './ground.ts';
 import { CAR, type CarTuning } from './tuning.ts';
 
 /**
@@ -43,6 +43,17 @@ export class SimWorld {
       } else if (shape.kind === 'hull') {
         desc = rapier.ColliderDesc.convexHull(new Float32Array(shape.points.flatMap((p) => [p.x, p.y, p.z])));
         if (!desc) throw new Error('Bad ramp shape');
+      } else if (shape.kind === 'heightfield') {
+        // Rapier's heightfield is centred on its position, rows along z and columns along x, with
+        // the heights column by column; the stage stores them row by row, so transpose.
+        const { nx, nz, cell } = shape;
+        const heights = new Float32Array(nx * nz);
+        for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) heights[ix * nz + iz] = shape.heights[iz * nx + ix];
+        const size = { x: (nx - 1) * cell, y: 1, z: (nz - 1) * cell };
+        desc = rapier.ColliderDesc.heightfield(nz - 1, nx - 1, heights, size, rapier.HeightFieldFlags.FIX_INTERNAL_EDGES)
+          .setTranslation(shape.x0 + size.x / 2, 0, shape.z0 + size.z / 2);
+      } else if (shape.kind === 'mesh') {
+        desc = rapier.ColliderDesc.trimesh(shape.vertices, shape.indices, rapier.TriMeshFlags.FIX_INTERNAL_EDGES);
       } else {
         // Rapier's capsule stands along y; turn it a quarter turn about x to lie along z.
         desc = rapier.ColliderDesc.capsule(shape.halfLength, shape.radius)
@@ -55,6 +66,7 @@ export class SimWorld {
     }
 
     this.#startPosition = new Vector3(ground.start.x, ground.start.y, ground.start.z);
+    if (ground.startRotation) this.#startRotation.copy(ground.startRotation);
     this.car = new Car(rapier, this.world, tuning, this.#startPosition, this.#startRotation);
   }
 
@@ -75,6 +87,11 @@ export class SimWorld {
   restart(): void {
     this.car.place(this.#startPosition, this.#startRotation);
     this.ticks = 0;
+  }
+
+  /** Puts the car somewhere, standing still (a reset to the road). */
+  placeCar(pose: { position: Vector3; rotation: Quaternion }): void {
+    this.car.place(pose.position, pose.rotation);
   }
 
   /** Puts the car back on its wheels where it is. */

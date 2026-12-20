@@ -4,7 +4,7 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: milestone 1 done; milestone 2 next.**
+**Status: milestone 2 built; waiting for the user's controller-only test on a real device.**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md.
@@ -67,19 +67,26 @@ keyboard works as a backup.
 
 Goal: a complete run from start to finish.
 
-- [ ] `tools/` stage generator: a seed gives a road spline (limits on curve sharpness and slope),
+- [x] `tools/` stage generator: a seed gives a road spline (limits on curve sharpness and slope),
       terrain built around it and flattened under the road, checkpoints; saved as a file.
       Geometry checks reject bad seeds.
-- [ ] The game loads a stage file: road mesh with edges and lines, terrain heightfield (render and
+- [x] The game loads a stage file: road mesh with edges and lines, terrain heightfield (render and
       physics), start and finish, 4–5 checkpoints.
-- [ ] Timing: start countdown, stage time, checkpoint splits vs personal best (stored locally
+- [x] Timing: start countdown, stage time, checkpoint splits vs personal best (stored locally
       for now), finish.
-- [ ] Reset to road (X / Backspace) with a 5-second penalty; pause, restart.
-- [ ] HUD layout C2 and the finish screen as in look.md.
-- [ ] Menus (main menu, stage select, settings, pause) fully usable with the controller alone;
-      button prompts follow the last device (Kenney Input Prompts icons). Mock up the menus first
-      and let the user pick, like the look tests.
-- [ ] Vibration in Chrome/Edge with a setting; steering sensitivity and dead-zone sliders.
+- [x] Reset to road (X / Backspace) with a 5-second penalty; pause, restart.
+- [x] HUD layout C2 and the finish screen as in look.md.
+- [x] Menus (main menu, stage select, settings, pause) fully usable with the controller alone;
+      button prompts follow the last device (drawn in CSS like the finish screen mockups, not
+      Kenney icons). Mock up the menus first and let the user pick, like the look tests.
+- [x] Vibration in Chrome/Edge with a setting; steering sensitivity and dead-zone sliders.
+
+Notes: three stages so far (Val d'Orcia, Crete Senesi, Chianti; `tools/stage/stages.ts`),
+2.5 minutes each for the test autopilot (`src/sim/autopilot.ts`, also used by `?demo=`). The
+game opens on the main menu; `?stage=<id>` skips the menus and drives that stage, `?stage=test` is
+milestone 1's test ground, `?menu=stages` (or settings, credits; pause with a stage) opens a
+screen for screenshots. Stages load in place, without reloading the page. The land is plain grass for now (milestone 3 brings
+the Tuscan scenery); the finish screen leaves out medals, rank and replay until they exist.
 
 **Done when:** the user can pick a stage, drive it start to finish with the controller, see the
 splits and the finish screen, and never needs the mouse.

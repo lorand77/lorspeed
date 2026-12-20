@@ -1,0 +1,148 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Milestone 2 menu mockups (reference only). ?v=left|centre|tiles|sidebar|bottom (main menu),
+     stages-row|stages-split (stage select). Served by the Vite dev server: npm run shot -- "/prototype/menus/menus.html?v=left" -->
+<style>
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; src: url('/assets/fonts/barlow-semi-condensed-500.woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url('/assets/fonts/barlow-semi-condensed-600.woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url('/assets/fonts/barlow-semi-condensed-700.woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 400 700; src: url('/assets/fonts/inter-400-700.woff2'); }
+:root { --accent: #ffb020; --good: #39d98a; --panel: rgba(12,16,22,.45); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1280px; height: 720px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+#bg { position: absolute; inset: 0; background: url(bg.png) center/cover; }
+.abs { position: absolute; }
+.num, .title { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; }
+.panel { background: var(--panel); backdrop-filter: blur(8px); border-radius: 12px; }
+.lbl { font-size: 12px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; opacity: .75; }
+.shadow { text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.logo { font-family: 'Barlow Semi Condensed'; font-weight: 700; letter-spacing: 2px; transform: skewX(-10deg); display: inline-block; line-height: 1; }
+.logo b { color: var(--accent); font-weight: 700; }
+.pad { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 800; }
+.pa { background: #3fae49; } .pb { background: #d8403a; } .px { background: #2f6fd6; } .py { background: #e0b316; color: #222; }
+.prompts { display: flex; gap: 18px; font-size: 14px; font-weight: 600; align-items: center; }
+.prompts span.p { display: inline-flex; gap: 8px; align-items: center; }
+.soon { font-family: Inter; font-size: 11px; font-weight: 700; letter-spacing: 1px; padding: 2px 7px; border-radius: 10px; background: rgba(255,255,255,.16); vertical-align: middle; margin-left: 10px; transform: none; }
+.shade-left { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,12,18,.72) 0%, rgba(8,12,18,.35) 38%, rgba(8,12,18,0) 60%); }
+.shade-bottom { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(8,12,18,.75) 0%, rgba(8,12,18,.25) 35%, rgba(8,12,18,0) 55%); }
+.shade-all { position: absolute; inset: 0; background: rgba(8,12,18,.45); backdrop-filter: blur(2px); }
+.card { border-radius: 12px; background: rgba(12,16,22,.6); backdrop-filter: blur(8px); border: 2px solid transparent; }
+.card.sel { border-color: var(--accent); background: rgba(12,16,22,.75); }
+svg.map { display: block; }
+</style>
+</head>
+<body><div id="bg"></div><div id="ui"></div>
+<script type="module">
+const v = new URLSearchParams(location.search).get('v') || 'left';
+const ui = document.getElementById('ui');
+const ITEMS = [
+  ['Stages', 'Drive a stage of your choice against your best time'],
+  ['Daily Stage', 'One new stage a day for everyone', true],
+  ['Settings', 'Controls, vibration, sound, graphics'],
+  ['Credits', 'The people whose models, sounds and fonts are in the game'],
+];
+const prompts = (list) => `<div class="prompts shadow">${list.map(([b, t]) => `<span class="p"><span class="pad p${b.toLowerCase()}">${b}</span>${t}</span>`).join('')}</div>`;
+
+// Road maps from the real stage files.
+const stages = await Promise.all([1, 2, 3].map(async (n) => (await fetch(`/assets/stages/tuscany-${n}.json`)).json()));
+function roadMap(stage, w, h, pad = 14) {
+  const p = stage.road.points; const xs = [], zs = [];
+  for (let i = 0; i < p.length; i += 3) { xs.push(p[i]); zs.push(p[i + 2]); }
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const k = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (maxZ - minZ));
+  const ox = (w - (maxX - minX) * k) / 2, oz = (h - (maxZ - minZ) * k) / 2;
+  const pts = xs.map((x, i) => [ox + (x - minX) * k, oz + (zs[i] - minZ) * k]);
+  const d = pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1).map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  const s = pts[Math.round(stage.start / 2)], f = pts[Math.round(stage.checkpoints.at(-1) / 2)];
+  const cps = stage.checkpoints.slice(0, -1).map((c) => pts[Math.round(c / 2)]).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff" opacity=".8"/>`).join('');
+  return `<svg class="map" width="${w}" height="${h}"><path d="${d}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>${cps}<circle cx="${s[0]}" cy="${s[1]}" r="6" fill="#39d98a" stroke="#0c1016" stroke-width="2"/><rect x="${f[0] - 6}" y="${f[1] - 6}" width="12" height="12" fill="#ffb020" stroke="#0c1016" stroke-width="2"/></svg>`;
+}
+const km = (s) => ((s.road.points.length / 3 - 1) * s.road.spacing / 1000).toFixed(1);
+const climb = (s) => { const ys = []; for (let i = 1; i < s.road.points.length; i += 3) ys.push(s.road.points[i]); return Math.round(Math.max(...ys) - Math.min(...ys)); };
+const BEST = ['2:28.56', null, null];
+
+const V = {
+  // A: big list on the left, the scene on the right.
+  left: () => `<div class="shade-left"></div>
+    <div class="abs shadow" style="left:72px;top:64px"><div class="logo" style="font-size:56px">LOR<b>SPEED</b></div></div>
+    <div class="abs" style="left:72px;top:210px">
+      ${ITEMS.map(([t, d, soon], i) => `<div style="display:flex;align-items:center;gap:16px;margin:6px 0;${i === 0 ? '' : 'opacity:.55'}">
+        <div style="width:5px;height:46px;border-radius:3px;background:${i === 0 ? 'var(--accent)' : 'transparent'}"></div>
+        <div class="title shadow" style="font-size:44px;text-transform:uppercase;letter-spacing:1px">${t}${soon ? '<span class="soon">LATER</span>' : ''}</div></div>`).join('')}
+      <div class="shadow" style="margin:18px 0 0 21px;font-size:15px;opacity:.85;width:330px">${ITEMS[0][1]}</div>
+    </div>
+    <div class="abs" style="left:72px;bottom:44px">${prompts([['A', 'Select']])}</div>`,
+
+  // B: a compact panel in the middle.
+  centre: () => `<div class="shade-all" style="background:rgba(8,12,18,.3)"></div>
+    <div class="abs panel" style="left:50%;top:50%;transform:translate(-50%,-50%);width:380px;padding:30px 28px 22px;text-align:center;background:rgba(12,16,22,.62)">
+      <div class="logo" style="font-size:46px;margin-bottom:22px">LOR<b>SPEED</b></div>
+      ${ITEMS.map(([t, , soon], i) => `<div style="padding:12px;margin:8px 0;border-radius:8px;font-weight:600;font-size:18px;${i === 0 ? 'background:var(--accent);color:#1a1200' : 'background:rgba(255,255,255,.1)'};${soon ? 'opacity:.55' : ''}">${t}${soon ? '<span class="soon" style="color:#fff">LATER</span>' : ''}</div>`).join('')}
+      <div style="margin-top:16px;display:flex;justify-content:center">${prompts([['A', 'Select']])}</div>
+    </div>`,
+
+  // C: tiles along the bottom, like a console dashboard.
+  tiles: () => `<div class="shade-bottom"></div>
+    <div class="abs shadow" style="left:60px;top:48px"><div class="logo" style="font-size:52px">LOR<b>SPEED</b></div></div>
+    <div class="abs" style="left:60px;right:60px;bottom:86px;display:flex;gap:16px">
+      ${ITEMS.map(([t, d, soon], i) => `<div class="card ${i === 0 ? 'sel' : ''}" style="flex:1;height:150px;padding:18px;display:flex;flex-direction:column;justify-content:flex-end;${i === 0 ? 'transform:translateY(-10px)' : ''};${soon ? 'opacity:.6' : ''}">
+        <div class="title" style="font-size:30px;text-transform:uppercase">${t}</div><div style="font-size:13px;opacity:.8;margin-top:4px">${soon ? 'Later' : d}</div></div>`).join('')}
+    </div>
+    <div class="abs" style="right:60px;bottom:36px">${prompts([['A', 'Select']])}</div>`,
+
+  // D: a full-height glass sidebar.
+  sidebar: () => `
+    <div class="abs" style="left:0;top:0;bottom:0;width:380px;background:rgba(10,14,20,.62);backdrop-filter:blur(10px);padding:56px 0 0">
+      <div style="padding:0 40px 40px"><div class="logo" style="font-size:48px">LOR<b>SPEED</b></div><div class="lbl" style="margin-top:10px">Arcade rally</div></div>
+      ${ITEMS.map(([t, d, soon], i) => `<div style="padding:16px 40px;${i === 0 ? 'background:linear-gradient(90deg,rgba(255,176,32,.95),rgba(255,176,32,.75));color:#1a1200' : ''};${soon ? 'opacity:.5' : ''}">
+        <div style="font-size:20px;font-weight:700">${t}${soon ? '<span class="soon">LATER</span>' : ''}</div><div style="font-size:13px;opacity:.8;margin-top:3px">${d}</div></div>`).join('')}
+      <div class="abs" style="left:40px;bottom:40px">${prompts([['A', 'Select']])}</div>
+    </div>`,
+
+  // E: title screen: big logo, items in a row at the bottom.
+  bottom: () => `<div class="shade-bottom"></div>
+    <div class="abs shadow" style="left:0;right:0;top:56px;text-align:center"><div class="logo" style="font-size:84px">LOR<b>SPEED</b></div></div>
+    <div class="abs" style="left:0;right:0;bottom:70px;display:flex;justify-content:center;gap:54px">
+      ${ITEMS.map(([t, , soon], i) => `<div class="title shadow" style="font-size:30px;text-transform:uppercase;letter-spacing:1.5px;padding-bottom:8px;border-bottom:4px solid ${i === 0 ? 'var(--accent)' : 'transparent'};${i === 0 ? '' : 'opacity:.6'}">${t}</div>`).join('')}
+    </div>
+    <div class="abs shadow" style="left:0;right:0;bottom:36px;text-align:center;font-size:14px;opacity:.85">${ITEMS[0][1]}</div>
+    <div class="abs" style="right:48px;bottom:30px">${prompts([['A', 'Select']])}</div>`,
+
+  // Stage select 1: a row of cards, the selected one larger.
+  'stages-row': () => `<div class="shade-all"></div>
+    <div class="abs shadow" style="left:72px;top:56px"><div class="lbl">Tuscany</div><div class="title" style="font-size:44px;text-transform:uppercase">Stages</div></div>
+    <div class="abs" style="left:0;right:0;top:170px;display:flex;justify-content:center;align-items:center;gap:22px">
+      ${stages.map((s, i) => `<div class="card ${i === 0 ? 'sel' : ''}" style="width:${i === 0 ? 330 : 290}px;padding:16px">
+        <div style="background:rgba(0,0,0,.25);border-radius:8px">${roadMap(s, i === 0 ? 294 : 254, i === 0 ? 230 : 196)}</div>
+        <div class="title" style="font-size:${i === 0 ? 30 : 26}px;margin-top:12px">${s.name}</div>
+        <div style="display:flex;justify-content:space-between;font-size:14px;margin-top:6px;opacity:.85"><span>${km(s)} km · climbs ${climb(s)} m</span><span>${BEST[i] ? `Best <b class="num" style="font-size:16px">${BEST[i]}</b>` : 'Not driven yet'}</span></div>
+      </div>`).join('')}
+    </div>
+    <div class="abs" style="left:72px;bottom:40px">${prompts([['A', 'Drive'], ['B', 'Back']])}</div>`,
+
+  // Stage select 2: a list on the left, the selected stage large on the right.
+  'stages-split': () => `<div class="shade-all"></div>
+    <div class="abs shadow" style="left:72px;top:56px"><div class="lbl">Tuscany</div><div class="title" style="font-size:44px;text-transform:uppercase">Stages</div></div>
+    <div class="abs" style="left:72px;top:150px;width:340px">
+      ${stages.map((s, i) => `<div class="card ${i === 0 ? 'sel' : ''}" style="padding:14px 16px;margin-bottom:12px;display:flex;gap:14px;align-items:center">
+        <div style="background:rgba(0,0,0,.25);border-radius:6px">${roadMap(s, 70, 54, 6)}</div>
+        <div><div style="font-size:18px;font-weight:700">${s.name}</div><div style="font-size:13px;opacity:.8;margin-top:3px">${km(s)} km · ${BEST[i] ? `best ${BEST[i]}` : 'not driven yet'}</div></div></div>`).join('')}
+    </div>
+    <div class="abs panel" style="left:450px;right:72px;top:150px;bottom:110px;padding:22px 26px;background:rgba(12,16,22,.6);display:flex;gap:26px">
+      <div style="background:rgba(0,0,0,.25);border-radius:10px">${roadMap(stages[0], 420, 400, 24)}</div>
+      <div style="flex:1">
+        <div class="lbl">Stage 1</div><div class="title" style="font-size:38px;margin:2px 0 16px">${stages[0].name}</div>
+        ${[['Length', `${km(stages[0])} km`], ['Climbs', `${climb(stages[0])} m`], ['Checkpoints', '4 + finish'], ['Your best', BEST[0]]].map(([a, b]) => `<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:16px"><span style="opacity:.8">${a}</span><b class="${a === 'Your best' ? 'num' : ''}" style="${a === 'Your best' ? 'font-size:19px' : ''}">${b}</b></div>`).join('')}
+      </div>
+    </div>
+    <div class="abs" style="left:72px;bottom:40px">${prompts([['A', 'Drive'], ['B', 'Back']])}</div>`,
+};
+ui.innerHTML = V[v]();
+await document.fonts.ready;
+document.documentElement.dataset.ready = '1';
+</script>
+</body>
+</html>

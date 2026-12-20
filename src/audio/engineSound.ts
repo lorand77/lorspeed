@@ -36,6 +36,7 @@ const LAYERS: { url: string; rpm: number; on: boolean }[] = [
 const OFF_LEVEL = 0.4;
 /** How quickly the sound follows rpm and load changes, s. */
 const SMOOTH = 0.025;
+/** Master level at 100 % volume. */
 const VOLUME = 0.7;
 const IDLE = 900;
 const REDLINE = 7000;
@@ -46,6 +47,8 @@ export class EngineSound {
   readonly context = new AudioContext();
   readonly #master = this.context.createGain();
   #layers: Layer[] = [];
+  #volume = 1;
+  #muted = false;
 
   private constructor() {
     const compressor = this.context.createDynamicsCompressor();
@@ -108,7 +111,19 @@ export class EngineSound {
   }
 
   setMuted(muted: boolean): void {
-    this.#master.gain.setTargetAtTime(muted ? 0 : VOLUME, this.context.currentTime, 0.05);
+    if (muted === this.#muted) return;
+    this.#muted = muted;
+    this.#applyLevel();
+  }
+
+  /** Volume setting, 0..1. */
+  setVolume(volume: number): void {
+    this.#volume = volume;
+    this.#applyLevel();
+  }
+
+  #applyLevel(): void {
+    this.#master.gain.setTargetAtTime(this.#muted ? 0 : VOLUME * this.#volume, this.context.currentTime, 0.05);
   }
 }
 

@@ -85,6 +85,7 @@ npm run typecheck    # tsc --noEmit (TypeScript 7)
 npm run shot         # screenshot of / into shots/ (git-ignored); starts Vite if it isn't running
 npm run shot -- "/?a=1" --size 1920x1080 --out /tmp/x   # other pages, sizes, folders; full URLs too
 npm run cars         # web-ready car models: assets/source/cars/*.glb → assets/cars/
+npm run stages       # generate the fixed stages into assets/stages/ (tools/stage/stages.ts)
 npm run build        # Vite build into dist/
 npm start            # Express server (serves dist/, /health) on PORT, default 3000
 ```
@@ -99,25 +100,37 @@ Folders not created yet are marked *(later)*.
 
 ```
 index.html    the page Vite serves and builds; loads src/main.ts
-src/main.ts   entry point; reads URL options (?demo=4&steer=0.3&cam=bonnet: drive 4 s
-              instantly before the first frame, for screenshots)
-src/game.ts   glue: creates sim, views, controls; the frame loop (fixed ticks + drawing)
+src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2 drives it
+              straight away (test: the test ground), ?debug=1 (information line, I toggles
+              it); for screenshots ?menu=stages|settings|credits|pause, ?demo=20&cam=bonnet
+              (drive 20 s instantly before the first frame, the autopilot on stages)
+src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
+              controls, HUD, applies settings, vibration; the frame loop
+src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now)
 src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               tuning.ts (every handling number), car.ts (raycast vehicle + arcade helpers),
               drivetrain.ts (engine, automatic gearbox), world.ts (SimWorld: tick, restart,
-              reset), testGround.ts (flat ground, ramps, bumps), surfaces.ts (grip),
-              input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
+              reset), ground.ts (shapes the physics is built from), stage.ts (stage file,
+              road queries, terrain heights), stageIndex.ts (summaries for stage select),
+              run.ts (countdown, clock, checkpoints, resets), autopilot.ts (simple driver
+              for tests and demos), testGround.ts (flat ground, ramps, bumps), surfaces.ts
+              (grip), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
 src/render/   Three.js: environment.ts (renderer, sky, sun), carView.ts (model, wheels,
-              interpolation), cameras.ts (chase, bonnet), groundView.ts; later scenery
+              interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
+              start/finish), groundView.ts (test ground); later scenery
 src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
 src/audio/    engineSound.ts (pitch follows rpm, mix follows load); later tyres, wind, birds
-src/ui/       HUD, menus, finish screen (HTML/CSS)
+src/ui/       hud.ts (HUD, countdown, finish screen), menus.ts (main, stage select, settings,
+              credits, pause), prompts.ts (button prompts), credits.ts, style.css
 server/       Express (app.ts: routes; index.ts: listens), later accounts, saves, runs,
               leaderboards, daily stage
-tools/        shot.py (screenshots), prepare_cars.py (shrink car models, remove badges);
-              later stage generator, AI driver
-test/         node --test (car.test.ts drives the car headless)
-assets/       cars, models, textures, sky (see assets/CREDITS.md); source/: originals that
+tools/        shot.py (screenshots), prepare_cars.py (shrink car models, remove badges),
+              makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts);
+              later AI driver
+test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,
+              physics terrain, a full run with the autopilot)
+assets/       cars, models, textures, sky, sounds, fonts, stages (see assets/CREDITS.md);
+              source/: originals that
               a tool turns into the game's copies (never imported)
 prototype/    the look-test scene and HUD mockup from the planning phase (reference only)
 shots/        screenshots from npm run shot (git-ignored)

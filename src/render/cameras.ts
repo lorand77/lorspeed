@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 
-export type CameraMode = 'chase' | 'bonnet';
+/** orbit: circles the car slowly (behind the menus). */
+export type CameraMode = 'chase' | 'bonnet' | 'orbit';
 
 /** Chase camera, from docs/look.md: behind, up, looking a little ahead of the car. */
 const CHASE = { behind: 8.5, up: 3.6, lookAhead: 7, fov: 58 };
 /** How quickly the chase camera swings round behind the car (higher = stiffer), per second. */
 const CHASE_FOLLOW = 4;
 /** Bonnet camera: on the bonnet, just in front of the windscreen (car frame). */
+const ORBIT = { radius: 6.5, up: 1.6, lookUp: 0.7, fov: 45, speed: 0.08 };
 const BONNET = { at: new THREE.Vector3(0.95, 1.1, 0), backAt: new THREE.Vector3(-2.2, 1.05, 0), fov: 70 };
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -18,8 +20,11 @@ const Y = new THREE.Vector3(0, 1, 0);
  * corners and slides, which shows the car's angle.
  */
 export class CameraRig {
-  readonly camera = new THREE.PerspectiveCamera(CHASE.fov, 1, 0.1, 2000);
+  // Near plane 0.3 m: keeps depth precise far away (the road lies 5 cm above the terrain).
+  readonly camera = new THREE.PerspectiveCamera(CHASE.fov, 1, 0.3, 3000);
   mode: CameraMode = 'chase';
+  /** Ground height under a point, if known: the chase camera stays above it. */
+  ground: ((x: number, z: number) => number) | null = null;
   /** Direction the chase camera looks along (flat, unit length). */
   readonly #heading = new THREE.Vector3(1, 0, 0);
   readonly #tmp = new THREE.Vector3();
@@ -29,6 +34,9 @@ export class CameraRig {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
+
+  /** Orbit camera angle, radians (0 = in front of the car). */
+  orbitAngle = 0.7;
 
   toggle(): void {
     this.mode = this.mode === 'chase' ? 'bonnet' : 'chase';
@@ -42,6 +50,22 @@ export class CameraRig {
 
   update(position: THREE.Vector3, rotation: THREE.Quaternion, dt: number, lookBack: boolean): void {
     const cam = this.camera;
+    if (this.mode === 'orbit') {
+      if (cam.fov !== ORBIT.fov) {
+        cam.fov = ORBIT.fov;
+        cam.updateProjectionMatrix();
+      }
+      this.orbitAngle += ORBIT.speed * dt;
+      // Around the car in its own frame (+x forward), so angle 0 looks at its nose.
+      const offset = this.#tmp.set(Math.cos(this.orbitAngle) * ORBIT.radius, 0, Math.sin(this.orbitAngle) * ORBIT.radius);
+      offset.applyQuaternion(rotation).setY(0).setLength(ORBIT.radius);
+      cam.position.copy(position).add(offset);
+      cam.position.y += ORBIT.up;
+      if (this.ground) cam.position.y = Math.max(cam.position.y, this.ground(cam.position.x, cam.position.z) + 0.8);
+      cam.up.copy(Y);
+      cam.lookAt(this.#target.copy(position).setY(position.y + ORBIT.lookUp));
+      return;
+    }
     if (this.mode === 'bonnet') {
       const fov = BONNET.fov;
       if (cam.fov !== fov) {
@@ -71,6 +95,7 @@ export class CameraRig {
     cam.up.copy(Y);
     cam.position.copy(position).addScaledVector(dir, -CHASE.behind);
     cam.position.y += CHASE.up;
+    if (this.ground) cam.position.y = Math.max(cam.position.y, this.ground(cam.position.x, cam.position.z) + 1.5);
     cam.lookAt(this.#target.copy(position).addScaledVector(dir, CHASE.lookAhead));
   }
 }

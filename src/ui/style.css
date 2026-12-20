@@ -1,13 +1,309 @@
+/* Fonts: self-hosted (assets/fonts, SIL Open Font License), Latin letters only. */
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 500;
+  font-display: block;
+  src: url('../../assets/fonts/barlow-semi-condensed-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 600;
+  font-display: block;
+  src: url('../../assets/fonts/barlow-semi-condensed-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 700;
+  font-display: block;
+  src: url('../../assets/fonts/barlow-semi-condensed-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400 700;
+  font-display: block;
+  src: url('../../assets/fonts/inter-400-700.woff2') format('woff2');
+}
+
+/* look.md: white text, light panels, accent #ffb020, faster green, slower red. */
+:root {
+  --accent: #ffb020;
+  --good: #39d98a;
+  --bad: #ff5a5a;
+  --panel: rgba(12, 16, 22, 0.32);
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
   background: #000;
+  color: #fff;
+  font-family: Inter, system-ui, sans-serif;
 }
 
 canvas {
   display: block;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.num {
+  font-family: 'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+}
+
+.panel {
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+  border-radius: 10px;
+}
+
+.lbl {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.good {
+  color: var(--good);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+/* ---- Driving HUD (layout C2) ---- */
+
+.hud > * {
+  position: fixed;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 1px rgba(0, 0, 0, 0.8);
+}
+
+.hud-time {
+  left: 24px;
+  top: 24px;
+  padding: 12px 18px;
+}
+
+.hud-time .value {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.hud-penalty {
+  margin-top: 4px;
+  font-size: 22px;
+  color: var(--bad);
+}
+
+.hud-speed {
+  right: 24px;
+  bottom: 24px;
+  padding: 8px 18px;
+  text-align: right;
+}
+
+.hud-speed .value {
+  font-size: 72px;
+  line-height: 0.95;
+}
+
+.hud-speed .unit {
+  margin-left: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.hud-split {
+  left: 50%;
+  top: 24px;
+  transform: translateX(-50%);
+  min-width: 190px;
+  padding: 10px 16px;
+  text-align: center;
+  background: rgba(12, 16, 22, 0.38);
+}
+
+.hud-split .gap {
+  font-size: 34px;
+}
+
+.note {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.hud-countdown {
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  font-size: 140px;
+  line-height: 1;
+}
+
+.hud-countdown.pop {
+  animation: pop 0.9s ease-out both;
+}
+
+@keyframes pop {
+  from {
+    transform: translate(-50%, -50%) scale(1.5);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+
+/* ---- Finish screen ---- */
+
+.finish {
+  inset: 0;
+  background: linear-gradient(rgba(8, 12, 18, 0.35), rgba(8, 12, 18, 0.7));
+  backdrop-filter: blur(3px);
+}
+
+.finish .card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(640px, calc(100vw - 48px));
+  box-sizing: border-box;
+  padding: 28px 32px;
+  background: rgba(12, 16, 22, 0.78);
+  text-shadow: none;
+}
+
+.finish .title {
+  margin: 4px 0 14px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.finish .result {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.finish .big {
+  font-size: 64px;
+  line-height: 1;
+}
+
+.finish .gap {
+  font-size: 28px;
+}
+
+.finish .rows {
+  margin: 16px 0 18px;
+}
+
+.finish .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 17px;
+}
+
+.finish .row .num {
+  font-size: 19px;
+}
+
+.dim {
+  opacity: 0.7;
+}
+
+.buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background: var(--accent);
+  color: #1a1200;
+}
+
+/* Button prompts: controller buttons in their colours, or key caps. */
+.pad {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pad-a {
+  background: #3fae49;
+}
+.pad-b {
+  background: #d8403a;
+}
+.pad-x {
+  background: #2f6fd6;
+}
+.pad-y {
+  background: #e0b316;
+  color: #222;
+}
+
+.key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.btn.primary .key {
+  border-color: rgba(26, 18, 0, 0.6);
+}
+
+/* ---- Development helpers ---- */
+
+.no-hud .hud,
+.in-menu .hud,
+.in-menu #help,
+.no-hud #help,
+.no-hud #debug {
+  display: none;
 }
 
 #debug,
@@ -17,32 +313,390 @@ canvas {
   bottom: 12px;
   padding: 6px 10px;
   border-radius: 10px;
-  background: rgba(12, 16, 22, 0.32);
-  color: #fff;
+  background: var(--panel);
   font: 12px/1.4 system-ui, sans-serif;
   white-space: pre;
 }
 
 #help {
-  left: auto;
-  right: 12px;
-  bottom: auto;
-  top: 12px;
-  opacity: 0.85;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: 0.9;
 }
 
-#paused {
+#loading {
   position: fixed;
   inset: 0;
   display: grid;
   place-items: center;
   background: rgba(12, 16, 22, 0.38);
-  color: #fff;
-  font: 700 48px/1 system-ui, sans-serif;
+  font: 700 48px/1 'Barlow Semi Condensed', system-ui, sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-#paused[hidden] {
-  display: none;
+/* ---- Menus (look.md: main menu "sidebar", stage select "list + preview") ---- */
+
+.menus {
+  position: fixed;
+  inset: 0;
+  user-select: none;
+  cursor: default;
 }
+
+.menus .title {
+  font-family: 'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.menus .note {
+  font-size: 13px;
+  opacity: 0.8;
+  margin-top: 3px;
+}
+
+.prompts {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.prompt {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.prompt[data-back] {
+  cursor: pointer;
+}
+
+.pad-dir {
+  width: 34px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 12px;
+}
+
+/* Main and pause menus: a full-height glass sidebar over the live scene. */
+.sidebar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 380px;
+  padding-top: 56px;
+  box-sizing: border-box;
+  background: rgba(10, 14, 20, 0.62);
+  backdrop-filter: blur(10px);
+}
+
+.sidebar .head {
+  padding: 0 40px 40px;
+}
+
+.sidebar .head .lbl {
+  margin-top: 10px;
+}
+
+.sidebar .head .title {
+  font-size: 44px;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.logo {
+  display: inline-block;
+  font-family: 'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size: 48px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1;
+  transform: skewX(-10deg);
+}
+
+.logo b {
+  color: var(--accent);
+}
+
+.sidebar .item {
+  padding: 16px 40px;
+  cursor: pointer;
+}
+
+.sidebar .item .label {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.sidebar .item.focus {
+  background: linear-gradient(90deg, rgba(255, 176, 32, 0.95), rgba(255, 176, 32, 0.75));
+  color: #1a1200;
+}
+
+.sidebar .item.later {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.soon {
+  margin-left: 10px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  vertical-align: middle;
+}
+
+.menus .foot {
+  position: absolute;
+  left: 72px;
+  bottom: 40px;
+}
+
+.sidebar .foot {
+  left: 40px;
+}
+
+/* Stage select, settings, credits: a list on the left, details on the right. */
+.menus .shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 12, 18, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.menus .header {
+  position: absolute;
+  left: 72px;
+  top: 56px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.menus .header .title {
+  font-size: 44px;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.menus .list {
+  position: absolute;
+  left: 72px;
+  top: 150px;
+  width: 340px;
+}
+
+.menus .card,
+.menus .setting {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: rgba(12, 16, 22, 0.6);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.menus .card.focus,
+.menus .setting.focus {
+  border-color: var(--accent);
+  background: rgba(12, 16, 22, 0.75);
+}
+
+.menus .card .name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.menus .mini,
+.menus .map {
+  flex: none;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.menus svg {
+  display: block;
+}
+
+.menus .detail {
+  position: absolute;
+  left: 450px;
+  right: 72px;
+  top: 150px;
+  bottom: 110px;
+  display: flex;
+  gap: 26px;
+  padding: 22px 26px;
+  background: rgba(12, 16, 22, 0.6);
+  overflow: hidden;
+}
+
+.menus .facts {
+  flex: 1;
+  min-width: 200px;
+}
+
+.menus .detail .title {
+  font-size: 38px;
+  margin: 2px 0 16px;
+}
+
+.menus .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 16px;
+}
+
+.menus .row > span {
+  opacity: 0.8;
+}
+
+.menus .row .num {
+  font-size: 19px;
+}
+
+/* Settings rows: name, value with arrows, bar. */
+.menus .settings-list {
+  width: 400px;
+}
+
+.menus .setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 10px;
+}
+
+.menus .setting .label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.menus .setting .value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.menus .setting .v {
+  min-width: 56px;
+  text-align: center;
+}
+
+.menus .setting .arrow {
+  padding: 0 4px;
+  opacity: 0.35;
+  cursor: pointer;
+}
+
+.menus .setting.focus .arrow {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.menus .setting .bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.menus .setting .bar div {
+  height: 100%;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.menus .setting.focus .bar div {
+  background: var(--accent);
+}
+
+.menus .explain {
+  left: 510px;
+  flex-direction: column;
+  gap: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.menus .explain p {
+  max-width: 520px;
+  margin: 0 0 20px;
+  opacity: 0.9;
+}
+
+.menus .warn {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Stick tester: the square is the stick's travel, the circle the dead zone. */
+.menus .stick {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.menus .stick .zone {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(255, 176, 32, 0.3);
+}
+
+.menus .stick .dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.menus .stick .dot.active {
+  background: var(--accent);
+}
+
+.menus .stick + .note {
+  margin-top: 12px;
+}
+
+/* Credits: one panel with every asset. */
+.menus .credits {
+  position: absolute;
+  left: 72px;
+  right: 72px;
+  top: 150px;
+  max-width: 900px;
+  padding: 14px 26px;
+  background: rgba(12, 16, 22, 0.6);
+}
+
+.menus .credits .what {
+  font-weight: 700;
+}
+
