@@ -65,7 +65,7 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
 ## Checking your work
 
 - `npm test` (node --test, simulation and server) and `npm run typecheck` before calling anything done.
-- Python is only for development tools (`tools/shot.py`). Anything that runs on the production
+- Python is only for development tools (`tools/shot.py`, `tools/prepare_cars.py`). Anything that runs on the production
   server (Daily Stage job, stage generator, later replay checking) is TypeScript: production has
   no Python.
 - **Look at it.** For anything visual, take a screenshot (`npm run shot`; it uses the server's
@@ -84,6 +84,7 @@ npm test             # node --test: test/**/*.test.ts (simulation and server)
 npm run typecheck    # tsc --noEmit (TypeScript 7)
 npm run shot         # screenshot of / into shots/ (git-ignored); starts Vite if it isn't running
 npm run shot -- "/?a=1" --size 1920x1080 --out /tmp/x   # other pages, sizes, folders; full URLs too
+npm run cars         # web-ready car models: assets/source/cars/*.glb → assets/cars/
 npm run build        # Vite build into dist/
 npm start            # Express server (serves dist/, /health) on PORT, default 3000
 ```
@@ -113,9 +114,11 @@ src/audio/    engine and environment sounds   (later)
 src/ui/       HUD, menus, finish screen (HTML/CSS)
 server/       Express (app.ts: routes; index.ts: listens), later accounts, saves, runs,
               leaderboards, daily stage
-tools/        shot.py (screenshots); later stage generator, asset optimiser, AI driver
+tools/        shot.py (screenshots), prepare_cars.py (shrink car models, remove badges);
+              later stage generator, AI driver
 test/         node --test (car.test.ts drives the car headless)
-assets/       cars, models, textures, sky (see assets/CREDITS.md)
+assets/       cars, models, textures, sky (see assets/CREDITS.md); source/: originals that
+              a tool turns into the game's copies (never imported)
 prototype/    the look-test scene and HUD mockup from the planning phase (reference only)
 shots/        screenshots from npm run shot (git-ignored)
 ```

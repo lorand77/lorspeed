@@ -8,7 +8,6 @@ import { CAR } from '../sim/tuning.ts';
 export const DEFAULT_PAINT = '#1e5bd8';
 const PAINT_MATERIAL = 'APGRPA89_Bodymat';
 /** Parody badges and number plates: hidden until the asset tool removes them. */
-const HIDDEN_PARTS = /Badges|Numberplates/;
 
 /** What the renderer keeps of a tick, to draw in between two ticks. */
 type Snapshot = {
@@ -82,7 +81,6 @@ export class CarView {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = true;
       o.receiveShadow = true;
-      if (HIDDEN_PARTS.test(o.name)) o.visible = false;
       const material = o.material as THREE.MeshStandardMaterial;
       if (material.name === PAINT_MATERIAL) material.color.set(paint);
     });

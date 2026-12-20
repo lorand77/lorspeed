@@ -5,7 +5,7 @@ CC-BY assets must also appear on the in-game Credits page.
 
 | File | What | Author | Licence | Source |
 |---|---|---|---|---|
-| `cars/asti-stradale-89.glb` | Asti Stradale '89, low poly car | Daniel Zhabotinsky | **CC-BY 4.0** | https://sketchfab.com/3d-models/asti-stradale-89-low-poly-model-97b15b067111443ebe05840137b49c65 |
+| `cars/asti-stradale-89.glb` (source: `source/cars/`) | Asti Stradale '89, low poly car | Daniel Zhabotinsky | **CC-BY 4.0** | https://sketchfab.com/3d-models/asti-stradale-89-low-poly-model-97b15b067111443ebe05840137b49c65 |
 | `models/olive-tree.glb` | Olive tree | Poly by Google | **CC-BY 3.0** | https://poly.pizza/m/cKHksYy9jPk |
 | `models/grass-tuft.glb` | Tuft of grass | Poly by Google | **CC-BY 3.0** | https://poly.pizza/m/3tyh15Fbmsx |
 | `sky/kloofendal_48d_partly_cloudy_puresky.hdr` | Partly cloudy sky (2k) | Poly Haven | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
@@ -15,7 +15,9 @@ CC-BY assets must also appear on the in-game Credits page.
 Notes:
 - Daniel Zhabotinsky's description adds: "I unconditionally give you permission to use this model
   at your discretion, modify it or implement it into a digital product." Credit him anyway (CC-BY).
-- The car file is the Sketchfab GLB as downloaded (15.9 MB). Milestone 1 makes a web-ready copy.
+- `source/cars/asti-stradale-89.glb` is the Sketchfab GLB as downloaded (15.9 MB). The game uses
+  `cars/asti-stradale-89.glb`, made from it by `npm run cars`: badges and number plates removed,
+  textures shrunk (2.0 MB).
 - Planned: Kenney "Input Prompts" (CC0) for controller and keyboard icons; fonts Barlow Semi
   Condensed and Inter (SIL Open Font License, Google Fonts).
 - Rejected during planning: Kenney's toy-style racing kit (style), Quaternius round bushes (look),

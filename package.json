@@ -13,7 +13,8 @@
     "start": "node server/index.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
-    "shot": "python3 tools/shot.py"
+    "shot": "python3 tools/shot.py",
+    "cars": "python3 tools/prepare_cars.py"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

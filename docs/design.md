@@ -205,9 +205,10 @@ roads, cliffs and long views; water (sea, lakes) is the shared hard part of the 
 - **Car: Asti Stradale '89** by Daniel Zhabotinsky (CC-BY 4.0). Checked: the body paint is its own
   material (`APGRPA89_Bodymat`) with a plain colour, so recolouring is one line
   (`material.color.set(...)`); four separate wheels (`WheelStock_FL/FR/RL/RR`) plus calipers;
-  20,913 triangles. To do in milestone 1: shrink and compress its 13 textures (15.9 MB → a few MB),
-  remove the badge and number-plate parts (parody brands) or replace them with a LorSpeed badge,
-  simplify the underbody and interior. Its shape resembles a famous real Italian rally hatchback;
+  20,913 triangles. `npm run cars` (`tools/prepare_cars.py`, Python + Pillow) makes the game's copy
+  from the download in `assets/source/cars/`: badge and number-plate parts (parody brands) removed,
+  textures shrunk to 512–1024 px and re-encoded (JPEG; PNG where alpha is used), unused UV sets
+  dropped: 15.9 MB → 2.0 MB, 20,765 triangles. A LorSpeed badge can come later. Its shape resembles a famous real Italian rally hatchback;
   it has no real name or logo.
 - **Sky and textures:** Poly Haven (CC0): `kloofendal_48d_partly_cloudy_puresky`, `clean_asphalt`,
   `grass_ground`.

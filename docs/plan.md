@@ -4,7 +4,7 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: milestone 1 in progress (driving works; tuning by feel, car asset tool and engine sound to do).**
+**Status: milestone 1 in progress (driving feels good enough for now, car asset prepared; engine sound to do).**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md.
@@ -48,14 +48,16 @@ Goal: driving feels good with a controller.
       tuning numbers in one config file. Automatic gearbox.
 - [x] Surface grip value per surface (only asphalt used yet).
 - [x] Chase camera (high, behind) and bonnet camera; Y / C switches.
-- [ ] Car asset prepared: textures shrunk and compressed (target a few MB), badges and number plates
+- [x] Car asset prepared: textures shrunk and compressed (target a few MB), badges and number plates
       removed, paint colour set from code; a tool script does this so it can be redone.
 - [ ] Engine sound whose pitch follows RPM.
 - [x] Headless sim tests: the car accelerates, brakes, turns, stops; same inputs give the same result.
 
 Notes: the test ground (`src/sim/testGround.ts`) has two jumps, a tabletop, speed bumps, a
-washboard and a crest; the tuning is a first guess, checked headless (no rollovers, handbrake
-slides recover), to be tuned by feel. Keyboard B looks back too.
+washboard and a crest; the tuning was checked headless (no rollovers, handbrake slides recover)
+and the user found it good enough on the Xbox controller (USB; the Bluetooth layout on Windows
+is non-standard and not supported); fine tuning again on real roads in milestone 2.
+`npm run cars` makes the car's web copy (15.9 → 2.0 MB). Keyboard B looks back too.
 
 **Done when:** the user drives on the test ground with the Xbox controller and says it feels good;
 keyboard works as a backup.
