@@ -181,6 +181,8 @@ canvas {
   top: 50%;
   transform: translate(-50%, -50%);
   width: min(640px, calc(100vw - 48px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
   box-sizing: border-box;
   padding: 28px 32px;
   background: rgba(12, 16, 22, 0.78);
@@ -223,6 +225,18 @@ canvas {
 
 .finish .row .num {
   font-size: 19px;
+}
+
+/* Benchmark results: plain lines, small enough to fit a phone held sideways. */
+.finish .bench {
+  margin: 10px 0 16px;
+}
+
+.finish .bench .row {
+  display: block;
+  padding: 4px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .dim {

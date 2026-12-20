@@ -47,13 +47,8 @@ export class CarView {
   #prev: Snapshot;
   #curr: Snapshot;
 
-  /** A soft dark patch under the car, for when real shadows are off (Low graphics). */
-  readonly #blob: THREE.Mesh;
-
   private constructor(model: THREE.Object3D, state: CarState) {
     this.root.add(model);
-    this.#blob = blobShadow();
-    this.root.add(this.#blob);
     for (const w of CAR.wheels) {
       const wheel = model.getObjectByName(`AstiStradale89_WheelStock_${w.name}`);
       const caliper = model.getObjectByName(`AstiStradale89_CaliperStock_${w.name}`);
@@ -92,11 +87,6 @@ export class CarView {
     return new CarView(model, state);
   }
 
-  /** Show the blob shadow (when the sun's shadows are off). */
-  setBlobShadow(visible: boolean): void {
-    this.#blob.visible = visible;
-  }
-
   /** After each simulation tick. */
   push(state: CarState): void {
     const older = this.#prev;
@@ -126,24 +116,4 @@ export class CarView {
       rig.spin.rotation.z = -(wa.spin + (wb.spin - wa.spin) * alpha);
     });
   }
-}
-
-/** A dark rounded patch the size of the car, fading at its edges, just above the ground. */
-function blobShadow(): THREE.Mesh {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 64;
-  const g = c.getContext('2d')!;
-  const gradient = g.createRadialGradient(64, 32, 4, 64, 32, 64);
-  gradient.addColorStop(0, 'rgba(0,0,0,0.6)');
-  gradient.addColorStop(0.7, 'rgba(0,0,0,0.45)');
-  gradient.addColorStop(1, 'rgba(0,0,0,0)');
-  g.setTransform(1, 0, 0, 0.5, 0, 16); // squash the circle into an oval
-  g.fillStyle = gradient;
-  g.fillRect(0, -32, 128, 128);
-  const material = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 2.9).rotateX(-Math.PI / 2), material);
-  mesh.position.y = 0.04;
-  mesh.visible = false;
-  return mesh;
 }

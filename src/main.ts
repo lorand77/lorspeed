@@ -6,8 +6,10 @@ debug.textContent = 'Loading…';
 // URL options: ?stage=tuscany-2 (drive it straight away; test: milestone 1's test ground),
 // ?debug=1 (information line); for screenshots: ?menu=stages (main, stages, settings, credits;
 // pause with a stage), ?demo=20 (drive 20 s first; the autopilot on stages), &steer=0.3, &hb=3 (handbrake after 3 s),
-// &cam=bonnet|orbit, &angle=0.7 (orbit angle, held), &hud=0, &eye=x,y,z&at=x,y,z (fixed camera)
+// &cam=bonnet|orbit, &angle=0.7 (orbit angle, held), &hud=0, &eye=x,y,z&at=x,y,z (fixed camera);
+// ?bench=1 (or ?bench=tuscany-2): the autopilot drives the stage, fps results at the finish.
 const params = new URLSearchParams(location.search);
+const bench = params.get('bench');
 const demo = Number(params.get('demo') ?? 0);
 const cam = params.get('cam');
 const menu = params.get('menu');
@@ -20,7 +22,8 @@ const point = (text: string | null): [number, number, number] | undefined => {
 
 try {
   await startGame(document.body, {
-    stage: params.get('stage') ?? undefined,
+    stage: params.get('stage') ?? (bench && bench !== '1' ? bench : undefined),
+    bench: bench !== null,
     menu: MENUS.find((m) => m === menu),
     debug: params.has('debug'),
     demoSeconds: demo > 0 ? demo : undefined,

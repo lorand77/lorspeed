@@ -105,10 +105,12 @@ src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2
               it); for screenshots ?menu=stages|settings|credits|pause, ?demo=20&cam=bonnet
               (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
-              camera, for looking at scenery)
+              camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
+              drives the stage, fps results at the finish: the device benchmark)
 src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
               controls, HUD, applies settings, vibration; the frame loop
-src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now)
+src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now);
+src/bench.ts  the benchmark mode's measurements (?bench=1)
 src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               tuning.ts (every handling number), car.ts (raycast vehicle + arcade helpers),
               drivetrain.ts (engine, automatic gearbox), world.ts (SimWorld: tick, restart,

@@ -9,6 +9,8 @@ export type Quality = {
   pixelRatio: number;
   shadows: boolean;
   shadowMapSize: number;
+  /** Whether trees, houses, walls and posts cast shadows too, or only the car. */
+  sceneryShadows: boolean;
   /** Distance up to which olive trees and vine rows are drawn in full detail, m. */
   detailRange: number;
   /** Distance up to which grass tufts are drawn, m, and how many per road point and side. */
@@ -17,7 +19,7 @@ export type Quality = {
 };
 
 export const QUALITY: Record<QualityName, Quality> = {
-  low: { pixelRatio: 1, shadows: false, shadowMapSize: 1024, detailRange: 60, tuftRange: 80, tuftsPerSide: 2 },
-  medium: { pixelRatio: 1.5, shadows: true, shadowMapSize: 2048, detailRange: 120, tuftRange: 150, tuftsPerSide: 4 },
-  high: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, detailRange: 220, tuftRange: 260, tuftsPerSide: 6 },
+  low: { pixelRatio: 1, shadows: true, shadowMapSize: 1024, sceneryShadows: false, detailRange: 60, tuftRange: 80, tuftsPerSide: 2 },
+  medium: { pixelRatio: 1.5, shadows: true, shadowMapSize: 2048, sceneryShadows: true, detailRange: 120, tuftRange: 150, tuftsPerSide: 4 },
+  high: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, sceneryShadows: true, detailRange: 220, tuftRange: 260, tuftsPerSide: 6 },
 };

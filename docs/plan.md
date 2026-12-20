@@ -116,8 +116,11 @@ Notes: the generator places the scenery and saves it in the stage file (format 2
 buildings and vine rows simple colliders. Fields are a jittered grid of 64 m cells (crops,
 vineyards, olives, meadow), drawn as the terrain's colours. Vineyards and olive groves stay near
 the road, hill towns 220–420 m away on high ground. Graphics presets (`src/render/quality.ts`) set
-the pixel ratio, shadows and how far the details and grass tufts reach; Low draws a blob shadow
-under the car instead. Sounds: tyre squeal from the wheels' slip, wind with speed, gravel noise
+the pixel ratio, shadows and how far the details and grass tufts reach; on Low only the car casts a shadow.
+`?bench=1` measures a device: the autopilot drives the stage, the results show at the finish.
+First device results (car standing at the start, Medium): Windows PC, M4 MacBook and a new cheap
+Android 60 fps, an old iPhone 55, a very old Intel MacBook 35, a very old iPad 15; the Xbox shows a
+white screen when a stage starts (to investigate). Sounds: tyre squeal from the wheels' slip, wind with speed, gravel noise
 off the road, birds (also in the menus).
 
 **Done when:** the user approves the look on their own screen, and the performance targets are met.

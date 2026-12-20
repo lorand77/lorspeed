@@ -44,6 +44,8 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   group.add(road(stage, asphalt, anisotropy), posts(stage), ...lines(stage));
   const view = await scenery;
   group.add(view.root);
+  // Low graphics: only the car casts a shadow (the sun's shadow map is drawn with far less).
+  if (!quality.sceneryShadows) group.traverse((o) => (o.castShadow = false));
   return { root: group, update: (camera) => view.update(camera) };
 }
 

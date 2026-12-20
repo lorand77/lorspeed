@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import stageIndexUrl from '../assets/stages/index.json?url';
 import { EngineSound } from './audio/engineSound.ts';
+import { Benchmark } from './bench.ts';
 import { WorldSound } from './audio/worldSound.ts';
 import { Controls, type Device } from './input/controls.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
@@ -45,6 +46,8 @@ export type GameOptions = {
   hideHud?: boolean;
   /** Show the information line (speed, rpm, fps…); I toggles it. */
   debug?: boolean;
+  /** Benchmark: the autopilot drives the stage in real time, the results show at the finish. */
+  bench?: boolean;
 };
 
 const STAGE_FILES = import.meta.glob<string>(['../assets/stages/*.json', '!../assets/stages/index.json'], { query: '?url', import: 'default', eager: true });
@@ -126,6 +129,13 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   const rig = new CameraRig();
   rig.setAspect(window.innerWidth / window.innerHeight);
+  /**
+   * Prepares every shader of the scene now, while loading. The graphics card turns each material
+   * into a small program the first time it is drawn, which can take from tens of milliseconds to
+   * seconds; done lazily, the game would freeze the first time something new comes into view.
+   */
+  const prepare = () => renderer.compileAsync(scene, rig.camera);
+  await prepare();
   if (options.orbitAngle !== undefined) rig.orbitAngle = options.orbitAngle;
   const followGround = () => {
     const stage = session.stage;
@@ -154,7 +164,6 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const applySettings = () => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().pixelRatio));
     environment.setQuality(quality());
-    carView.setBlobShadow(!quality().shadows);
     if (settings.graphics !== drawnWith) void redraw();
     gamepad.deadZone = settings.deadZone / 100;
     gamepad.sensitivity = settings.steering;
@@ -178,6 +187,9 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let landing = 0;
   let offRoad = 0;
   let nextBuzz = 0;
+  // Benchmark mode: who drives and what is measured (both new for each run).
+  let autopilot: Autopilot | null = null;
+  let benchmark: Benchmark | null = null;
 
   const tick = (input: CarInput) => {
     const { sim } = session;
@@ -212,6 +224,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     events.length = 0;
     hud.reset();
     tyres.clear();
+    if (options.bench && session.stage) {
+      autopilot = new Autopilot(session.stage);
+      benchmark = new Benchmark();
+    }
     mode = 'driving';
     rig.mode = driveCamera;
     menus.close();
@@ -224,6 +240,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     for (let i = 0; i < SETTLE_SECONDS / TICK_SECONDS; i++) tick(HOLD);
     afterJump();
     run = null;
+    autopilot = benchmark = null;
     hud.reset();
     tyres.clear();
     rig.mode = 'orbit';
@@ -242,6 +259,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     disposeView(old.root);
     session.view = view;
     scene.add(view.root);
+    await prepare();
   };
 
   /** Loads another stage in place of the current one. */
@@ -256,6 +274,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       session = next;
       scene.add(session.view.root);
       followGround();
+      await prepare();
     } finally {
       loading.hidden = true;
     }
@@ -319,7 +338,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     },
   });
 
-  if (options.stage || options.demoSeconds) restart();
+  if (options.stage || options.demoSeconds || options.bench) restart();
   else toMenu(options.menu ?? 'main');
   if (options.camera === 'orbit') rig.mode = 'orbit';
 
@@ -341,6 +360,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let lastTime = -1;
 
   const frame = (time: number) => {
+    const workStart = performance.now();
+    const frameMs = lastTime < 0 ? 0 : time - lastTime;
     // Never negative: the browser's frame time can be a little earlier than the time the first
     // frame was drawn with (by hand, after a long start-up), which would swing the camera.
     const dt = lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, (time - lastTime) / 1000));
@@ -368,7 +389,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     if (controls.keyboard.wasPressed('KeyI')) info.hidden = !info.hidden;
 
     const frozen = mode === 'paused' || options.demoSeconds !== undefined || busy;
-    const alpha = frozen ? 1 : loop.advance(dt, () => tick(controls.carInput(TICK_SECONDS)));
+    const alpha = frozen ? 1 : loop.advance(dt, () => tick(autopilot ? autopilot.input(session.sim.car.state) : controls.carInput(TICK_SECONDS)));
     // After the ticks: the session may have changed (a stage loaded).
     const { stage } = session;
     const state = session.sim.car.state;
@@ -380,6 +401,9 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       else if (event.kind === 'checkpoint') {
         hud.checkpoint(event.index, stage.data.checkpoints.length, event.time, best?.splits[event.index] ?? null);
         vibrate(0.25, 0.35, 120);
+      } else if (event.kind === 'finish' && benchmark) {
+        finishedAt = performance.now();
+        hud.showBenchmark(`${stage.data.region} · ${stage.name}`, benchmark.report(deviceLines()), controls.device);
       } else if (event.kind === 'finish') {
         const previous = recordRun(stage.id, event.time, run.splits);
         finishedAt = performance.now();
@@ -426,6 +450,12 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     help.hidden = !(mode === 'driving' && (run?.phase === 'countdown' || !run));
     controls.endFrame();
 
+    // Benchmark: measure the frames of the run itself (not the countdown or the finish screen).
+    if (benchmark && run?.phase === 'running' && mode === 'driving' && frameMs > 0) {
+      const { calls, triangles } = renderer.info.render;
+      benchmark.frame(frameMs, performance.now() - workStart, run.progress, calls, triangles);
+    }
+
     frames++;
     if (time - fpsSince >= 500) {
       fps = (frames * 1000) / (time - fpsSince);
@@ -438,6 +468,20 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       help.textContent = HELP[controls.device] + (sound.running ? '' : '\nClick or press a key for sound');
     }
   };
+  /** For the benchmark's results: what was measured on. */
+  const deviceLines = () => {
+    const gl = renderer.getContext();
+    const named = gl.getExtension('WEBGL_debug_renderer_info');
+    // Some browsers name the graphics card only through the extension, others in RENDERER.
+    const gpu = String((named && gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER));
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    return [
+      `Graphics ${settings.graphics}: ${size.x} × ${size.y} pixels drawn (window ${window.innerWidth} × ${window.innerHeight}, × ${renderer.getPixelRatio()})`,
+      `Graphics card: ${gpu}`,
+      `Browser: ${navigator.userAgent}`,
+    ];
+  };
+
   frame(performance.now());
   renderer.setAnimationLoop(frame);
 

@@ -198,13 +198,21 @@ phones and weak laptops.
 | | Low | Medium | High |
 |---|---|---|---|
 | Resolution scale (pixel ratio, at most the screen's) | 1 | 1.5 | 2 |
-| Sun shadows (map size) | off: a blob shadow under the car | 2048 | 4096 |
+| Sun shadows (map size) | the car's only (1024) | everything (2048) | everything (4096) |
 | Full olive trees and vine rows up to | 60 m | 120 m | 220 m |
 | Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 |
 
 Beyond that, olive trees and vines are drawn as simple shapes; everything is instanced in
 160 m squares so whole squares outside the view are skipped. Skid marks (the last 6,000 pieces)
-and tyre smoke are on in every preset.
+and tyre smoke are on in every preset. Low first drew a soft blob under the car instead of
+shadows, but the user found it looked like a circle; the car's own shadow costs little.
+All shaders are prepared while a stage loads (`renderer.compileAsync`), so nothing freezes the
+first time it comes into view.
+
+**Benchmark** (`?bench=1`, or `?bench=<stage id>`): the autopilot drives the stage in real time
+and the finish screen shows the average fps, the slowest 1 % of frames, the worst frame and where
+it happened, the processor's work per frame, draw calls and triangles, and the device. Device
+results are compared from a photo of that screen (no data is sent anywhere).
 
 ## 5. Look
 

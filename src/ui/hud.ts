@@ -130,6 +130,27 @@ export class Hud {
     this.#split.hidden = true;
   }
 
+  /** The benchmark's results (?bench=1) in the finish screen's card, with its buttons. */
+  showBenchmark(stageLabel: string, lines: string[], device: Device): void {
+    this.#finish.innerHTML = `
+      <div class="card panel">
+        <div class="lbl"></div>
+        <div class="title">Benchmark</div>
+        <div class="bench"></div>
+        <div class="buttons">
+          <span class="btn primary" data-action="retry">${prompt('confirm', device)}Run again</span>
+          <span class="btn" data-action="next">${prompt('next', device)}Next stage</span>
+          <span class="btn" data-action="menu">${prompt('back', device)}Menu</span>
+        </div>
+      </div>`;
+    // As text, not HTML: the lines include the browser's and graphics card's names.
+    this.#finish.querySelector('.lbl')!.textContent = stageLabel;
+    const list = this.#finish.querySelector('.bench')!;
+    for (const line of lines) list.appendChild(el('div', 'row')).textContent = line;
+    this.#finish.hidden = false;
+    this.#split.hidden = true;
+  }
+
   hideFinish(): void {
     this.#finish.hidden = true;
   }
