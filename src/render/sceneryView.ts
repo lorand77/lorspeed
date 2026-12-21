@@ -7,6 +7,7 @@ import { Random } from '../sim/random.ts';
 import { buildingBase, pieceBlock, pieces, SIZES, STRIDE } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quality } from './quality.ts';
+import { OFF } from './switches.ts';
 
 /**
  * Draws a stage's scenery (src/sim/scenery.ts), as chosen in docs/look.md.
@@ -46,7 +47,7 @@ export class SceneryView {
       const [x, z, h] = s.cypresses.slice(i, i + 3);
       cypresses.push({ x, y: heightAt(x, z) - 0.3, z, turn: random.range(0, 6.28), scale: h / 12.6, colour: new THREE.Color('#2f4b2b').multiplyScalar(random.range(0.85, 1.15)) });
     }
-    view.#add(cypressGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }), cypresses, null, Infinity, true);
+    if (!OFF.has('cypresses')) view.#add('cypresses', cypressGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }), cypresses, null, Infinity, true);
 
     // Olive trees: the model near, a grey-green blob on a trunk further away.
     const olives: Instance[] = [];
@@ -54,7 +55,7 @@ export class SceneryView {
       const [x, z, turn, scale] = s.olives.slice(i, i + 4);
       olives.push({ x, y: heightAt(x, z) - 0.1, z, turn, scale });
     }
-    view.#add(olive.geometry, olive.material, olives, { geometry: oliveFar(), material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }) }, quality.detailRange, true);
+    if (!OFF.has('olives')) view.#add('olive trees', olive.geometry, olive.material, olives, { geometry: oliveFar(), material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }) }, quality.detailRange, true);
 
     // Vine rows: leafy cut-out rows near, plain boxes far.
     const vines: Instance[] = [];
@@ -67,7 +68,7 @@ export class SceneryView {
     }
     const vineMaterial = new THREE.MeshStandardMaterial({ map: vineTexture(random), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 });
     const vineFarMaterial = new THREE.MeshStandardMaterial({ color: '#56722b', vertexColors: true, roughness: 0.9 });
-    view.#add(vineGeometry(), vineMaterial, vines, { geometry: vineFar(), material: vineFarMaterial }, quality.detailRange, true);
+    if (!OFF.has('vines')) view.#add('vine rows', vineGeometry(), vineMaterial, vines, { geometry: vineFar(), material: vineFarMaterial }, quality.detailRange, true);
 
     // Dry grass tufts, dense along the road (not stored: scattered here from the stage's seed).
     const tufts: Instance[] = [];
@@ -85,9 +86,9 @@ export class SceneryView {
         }
       }
     }
-    view.#add(tuft.geometry, tuft.material, tufts, null, quality.tuftRange, false);
+    if (!OFF.has('tufts')) view.#add('grass tufts', tuft.geometry, tuft.material, tufts, null, quality.tuftRange, false);
 
-    view.root.add(buildings(stage, heightAt), walls(stage, heightAt), rails(stage, heightAt));
+    if (!OFF.has('buildings')) view.root.add(Object.assign(buildings(stage, heightAt), { name: 'buildings' }), Object.assign(walls(stage, heightAt), { name: 'walls' }), Object.assign(rails(stage, heightAt), { name: 'rails' }));
     return view;
   }
 
@@ -104,7 +105,7 @@ export class SceneryView {
   }
 
   /** Copies of a mesh in squares (and a far version per square). */
-  #add(geometry: THREE.BufferGeometry, material: THREE.Material, list: Instance[], far: { geometry: THREE.BufferGeometry; material: THREE.Material } | null, range: number, castShadow: boolean): void {
+  #add(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, list: Instance[], far: { geometry: THREE.BufferGeometry; material: THREE.Material } | null, range: number, castShadow: boolean): void {
     const squares = new Map<string, Instance[]>();
     for (const it of list) {
       const key = `${Math.floor(it.x / CHUNK)},${Math.floor(it.z / CHUNK)}`;
@@ -119,6 +120,7 @@ export class SceneryView {
     const m = new THREE.Matrix4();
     const make = (g: THREE.BufferGeometry, mat: THREE.Material, items: Instance[], shadow: boolean) => {
       const mesh = new THREE.InstancedMesh(g, mat, items.length);
+      mesh.name = name;
       items.forEach((it, i) => {
         if (it.matrix) m.copy(it.matrix);
         else m.compose(position.set(it.x, it.y, it.z), q.setFromAxisAngle(Y, it.turn ?? 0), scale.set(it.scale ?? 1, (it.scale ?? 1) * (it.scaleY ?? 1), it.scale ?? 1));

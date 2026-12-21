@@ -7,12 +7,13 @@ import { Controls, type Device } from './input/controls.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
 import { CarView } from './render/carView.ts';
-import { createRenderer, Environment } from './render/environment.ts';
+import { createRenderer, Environment, graphicsCardName } from './render/environment.ts';
 import { buildGroundView } from './render/groundView.ts';
-import { QUALITY } from './render/quality.ts';
+import { QUALITY, startingPreset, type QualityName } from './render/quality.ts';
+import { OFF } from './render/switches.ts';
 import { buildStageView, type GroundDrawing } from './render/stageView.ts';
 import { TyreEffects } from './render/tyreEffects.ts';
-import { loadSettings, saveSettings } from './settings.ts';
+import { GRAPHICS, loadSettings, saveSettings } from './settings.ts';
 import { Autopilot } from './sim/autopilot.ts';
 import { NO_INPUT, type CarInput } from './sim/input.ts';
 import { FixedStep } from './sim/loop.ts';
@@ -23,6 +24,7 @@ import type { StageSummary } from './sim/stageIndex.ts';
 import { testGround } from './sim/testGround.ts';
 import { CAR } from './sim/tuning.ts';
 import { SimWorld } from './sim/world.ts';
+import { setDeviceDescription, showError, showNotice } from './ui/errors.ts';
 import { Hud, type FinishButton } from './ui/hud.ts';
 import { Menus, type MenuScreen } from './ui/menus.ts';
 
@@ -56,6 +58,12 @@ const HELP: Record<Device, string> = {
   gamepad: 'RT gas · LT brake / reverse · A handbrake · X reset to road (+5 s) · Y camera · B look back · View restart · Menu pause',
   keyboard: 'W/↑ gas · S/↓ brake / reverse · A/D or ←/→ steer · Space handbrake · Backspace reset to road (+5 s) · C camera · B look back · R restart · Esc pause',
 };
+
+/** Set (in this tab only) while the page reloads one graphics preset lower; the next start says so. */
+const STEPPED_DOWN = 'lorspeed.steppedDown';
+/** When the graphics card last stopped drawing in this tab (Date.now()). */
+const LOST_AT = 'lorspeed.graphicsLostAt';
+const PRESET_NAMES: Record<QualityName, string> = { low: 'Low', medium: 'Medium', high: 'High' };
 
 /** How long "GO" stays on screen, ms. */
 const GO_SHOWN = 800;
@@ -107,10 +115,60 @@ function disposeView(view: THREE.Object3D): void {
 /** Sets up the game (renderer, car, sound, menus), opens the first screen and runs the frame loop. */
 export async function startGame(container: HTMLElement, options: GameOptions = {}): Promise<void> {
   const stages = (await (await fetch(stageIndexUrl)).json()) as StageSummary[];
-  const settings = loadSettings();
+  /** What the game runs on: picks the first preset (the Xbox starts on Low), and goes into the benchmark's results and the error panel. */
+  const gpu = graphicsCardName();
+  const settings = loadSettings(startingPreset(gpu));
 
   const quality = () => QUALITY[settings.graphics];
-  const renderer = createRenderer(container);
+  const renderer = createRenderer(container, quality().antialias);
+  const deviceLines = () => {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    return [
+      `Graphics ${settings.graphics}: ${size.x} × ${size.y} pixels drawn (window ${window.innerWidth} × ${window.innerHeight}, × ${renderer.getPixelRatio()})`,
+      `Graphics card: ${gpu}`,
+      `Browser: ${navigator.userAgent}`,
+    ];
+  };
+  setDeviceDescription(deviceLines);
+  /** Frames drawn so far: tells whether the first frame was already too much, or something later. */
+  let framesDrawn = 0;
+  /**
+   * The browser can take the 3D canvas away ("WebGL context lost"): graphics memory full (the
+   * Xbox's Edge on Medium), a driver reset, or a phone putting a hidden page away. Then start
+   * again, one preset lower if the page was on screen, once the browser gives the graphics back
+   * (it did within 8 s on the Xbox) or after 10 s. A reload rather than rebuilding in place: it
+   * also frees all memory. Already on Low: start again on Low, but a second loss within two
+   * minutes shows the error panel (something else is wrong).
+   */
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    // No more frames: once the graphics come back, drawing would need the shapes again, and their
+    // JavaScript copies are gone (src/render/stageView.ts).
+    renderer.setAnimationLoop(null);
+    const shown = document.visibilityState === 'visible';
+    const lower = GRAPHICS[GRAPHICS.indexOf(settings.graphics) - 1];
+    const lostRecently = Date.now() - Number(sessionStorage.getItem(LOST_AT) ?? 0) < 120_000;
+    sessionStorage.setItem(LOST_AT, String(Date.now()));
+    if (shown && !lower && lostRecently) {
+      const { memory } = renderer.info;
+      const when = `after ${framesDrawn} frames, ${(performance.now() / 1000).toFixed(1)} s after the page opened`;
+      showError(`The graphics card stopped drawing (WebGL context lost) ${when} · ${memory.geometries} geometries, ${memory.textures} textures on it`);
+      return;
+    }
+    if (shown && lower) {
+      settings.graphics = lower;
+      saveSettings(settings);
+      sessionStorage.setItem(STEPPED_DOWN, lower);
+      showNotice(`The graphics card stopped drawing. Starting again on ${PRESET_NAMES[lower]} graphics…`);
+    } else if (shown) showNotice('The graphics card stopped drawing. Starting again…');
+    let restarting = false;
+    const restart = () => {
+      if (restarting) return;
+      restarting = true;
+      location.reload();
+    };
+    renderer.domElement.addEventListener('webglcontextrestored', restart);
+    setTimeout(restart, 10_000);
+  });
   const scene = new THREE.Scene();
   await document.fonts.load('700 20px "Barlow Semi Condensed"'); // the banners are drawn with it
 
@@ -125,17 +183,72 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const [environment, carView, sound] = await Promise.all([Environment.load(scene), CarView.load(session.sim.car.state), EngineSound.load()]);
   const world = await WorldSound.load(sound.context, sound.master);
   const tyres = new TyreEffects();
-  scene.add(session.view.root, carView.root, tyres.root);
+  scene.add(session.view.root, carView.root);
+  if (!OFF.has('effects')) scene.add(tyres.root);
 
   const rig = new CameraRig();
   rig.setAspect(window.innerWidth / window.innerHeight);
   /**
-   * Prepares every shader of the scene now, while loading. The graphics card turns each material
-   * into a small program the first time it is drawn, which can take from tens of milliseconds to
+   * Prepares the shaders of `root` now, while loading. The graphics card turns each material into
+   * a small program (a shader) the first time it is drawn, which can take from milliseconds to
    * seconds; done lazily, the game would freeze the first time something new comes into view.
+   * One object per material at a time, with a pause between: compiling them all in one go can
+   * keep the graphics driver busy so long that the browser thinks it hung and resets it (on the
+   * Xbox, whose Edge compiles every shader again for Direct3D: "WebGL context lost").
    */
-  const prepare = () => renderer.compileAsync(scene, rig.camera);
-  await prepare();
+  const prepare = async (root: THREE.Object3D) => {
+    const seen = new Set<string>();
+    const objects: THREE.Object3D[] = [];
+    root.traverse((o) => {
+      const material = (o as THREE.Mesh).material;
+      if (!material) return;
+      // The same material makes a different shader on copies (instancing).
+      const key = [material].flat().map((m) => m.uuid).join() + ((o as THREE.InstancedMesh).isInstancedMesh ? 'i' : '');
+      if (seen.has(key)) return;
+      seen.add(key);
+      objects.push(o);
+    });
+    for (const o of objects) {
+      await renderer.compileAsync(o, rig.camera, scene);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  };
+  /** Debugging switches (src/render/switches.ts) that act on drawn objects. */
+  const applySwitches = (root: THREE.Object3D) =>
+    root.traverse((o) => {
+      if (OFF.has('casters')) o.castShadow = false;
+      if (OFF.has('receivers')) o.receiveShadow = false;
+    });
+  /**
+   * Sends a stage's shapes and pictures to the graphics card now, an eighth at a time over eight
+   * frames. Drawing would otherwise send each part the first time it comes into view: most of
+   * the stage in one frame (a burst the Xbox's Edge ran out of memory on when a stage loaded),
+   * the rest while driving (short freezes). Each eighth is drawn once with nothing hidden or
+   * skipped; the loading screen covers it.
+   */
+  const upload = async (root: THREE.Object3D) => {
+    const parts: THREE.Object3D[] = [];
+    root.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) parts.push(o);
+    });
+    const portion = Math.ceil(parts.length / 8);
+    for (let i = 0; i < parts.length; i += portion) {
+      const batch = parts.slice(i, i + portion).map((o) => ({ o, visible: o.visible, culled: o.frustumCulled }));
+      for (const { o } of batch) {
+        o.visible = true;
+        o.frustumCulled = false;
+      }
+      renderer.render(scene, rig.camera);
+      for (const { o, visible, culled } of batch) {
+        o.visible = visible;
+        o.frustumCulled = culled;
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  };
+  await prepare(scene);
+  applySwitches(scene);
+  await upload(session.view.root);
   if (options.orbitAngle !== undefined) rig.orbitAngle = options.orbitAngle;
   const followGround = () => {
     const stage = session.stage;
@@ -164,6 +277,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const applySettings = () => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().pixelRatio));
     environment.setQuality(quality());
+    tyres.setLight(quality().lightSmoke);
     if (settings.graphics !== drawnWith) void redraw();
     gamepad.deadZone = settings.deadZone / 100;
     gamepad.sensitivity = settings.steering;
@@ -248,36 +362,58 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   };
 
   /** Draws the current stage again (after the graphics preset changed). */
+  /** A stage's drawing is being replaced: the frame loop draws nothing, the loading screen shows. */
+  let replacing = false;
+  /**
+   * Replaces the stage's drawing (`build` makes the new one), the old one freed first: two
+   * stages at once is more than the Xbox's Edge holds.
+   */
+  const replaceDrawing = async (build: () => Promise<GroundDrawing>) => {
+    loading.hidden = false;
+    loading.classList.add('solid');
+    replacing = true;
+    try {
+      scene.remove(session.view.root);
+      disposeView(session.view.root);
+      const view = await build();
+      await prepare(view.root);
+      applySwitches(view.root);
+      scene.add(view.root);
+      session.view = view;
+      await upload(view.root);
+    } finally {
+      replacing = false;
+      loading.hidden = true;
+      loading.classList.remove('solid');
+    }
+  };
+
+  /** The graphics preset changed: draw the stage again with it. */
   const redraw = async () => {
     const { stage } = session;
+    if (busy) return;
     drawnWith = settings.graphics;
     if (!stage) return;
-    const old = session.view;
-    const view = await buildStageView(stage, renderer, quality());
-    if (session.stage !== stage) return disposeView(view.root); // the stage changed meanwhile
-    scene.remove(old.root);
-    disposeView(old.root);
-    session.view = view;
-    scene.add(view.root);
-    await prepare();
+    busy = true;
+    try {
+      await replaceDrawing(() => buildStageView(stage, renderer, quality()));
+    } finally {
+      busy = false;
+    }
   };
 
   /** Loads another stage in place of the current one. */
   const switchStage = async (id: string) => {
-    loading.hidden = false;
-    try {
-      const next = await openSession(id);
-      drawnWith = settings.graphics;
-      scene.remove(session.view.root);
-      disposeView(session.view.root);
-      session.sim.free();
-      session = next;
-      scene.add(session.view.root);
-      followGround();
-      await prepare();
-    } finally {
-      loading.hidden = true;
-    }
+    let next: Session | null = null;
+    await replaceDrawing(async () => {
+      next = await openSession(id);
+      return next.view;
+    });
+    if (!next) return;
+    drawnWith = settings.graphics;
+    session.sim.free();
+    session = next;
+    followGround();
   };
 
   const drive = async (id: string) => {
@@ -357,6 +493,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let frames = 0;
   let fps = 0;
   let fpsSince = performance.now();
+  // The slowest frame of the last 5 s (debug line): a short freeze hardly moves the fps.
+  let slowest = 0;
+  let slowestShown = 0;
+  let slowestSince = performance.now();
   let lastTime = -1;
 
   const frame = (time: number) => {
@@ -435,8 +575,11 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       rig.camera.lookAt(...options.at);
     }
     environment.follow(carView.root.position);
-    session.view.update(rig.camera.position);
-    renderer.render(scene, rig.camera);
+    if (!replacing) {
+      session.view.update(rig.camera.position);
+      renderer.render(scene, rig.camera);
+      framesDrawn++;
+    }
     sound.setMuted(mode !== 'driving' || busy);
     sound.update(state.rpm, state.load);
     world.setMuted(mode !== 'driving' || busy);
@@ -457,34 +600,34 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     }
 
     frames++;
+    slowest = Math.max(slowest, frameMs);
+    if (time - slowestSince >= 5000) {
+      slowestShown = slowest;
+      slowest = 0;
+      slowestSince = time;
+    }
     if (time - fpsSince >= 500) {
       fps = (frames * 1000) / (time - fpsSince);
       frames = 0;
       fpsSince = time;
       const gear = state.gear < 0 ? 'R' : String(state.gear);
-      info.textContent = `${Math.round(Math.abs(state.speed) * 3.6)} km/h · gear ${gear} · ${Math.round(state.rpm)} rpm · ${rig.mode} · ${controls.device} · ${Math.round(fps)} fps`;
+      info.textContent = `${Math.round(Math.abs(state.speed) * 3.6)} km/h · gear ${gear} · ${Math.round(state.rpm)} rpm · ${rig.mode} · ${controls.device} · ${Math.round(fps)} fps (slowest frame in 5 s: ${Math.round(Math.max(slowest, slowestShown))} ms)`;
       if (run && stage) info.textContent += `\n${stage.id} · ${run.progress.toFixed(0)} of ${stage.length.toFixed(0)} m`;
+      const { render: drawn, memory } = renderer.info;
+      info.textContent += `\ngraphics ${renderer.getContext().isContextLost() ? 'LOST' : 'ok'} · ${drawn.calls} draws · ${(drawn.triangles / 1e6).toFixed(2)} M triangles · ${memory.geometries} geometries · ${memory.textures} textures`;
       info.textContent += `\npad: ${gamepad.status}${gamepad.connected ? ` · steer ${gamepad.steer.toFixed(2)} gas ${gamepad.throttle.toFixed(2)} brake ${gamepad.brake.toFixed(2)}` : ''}`;
       help.textContent = HELP[controls.device] + (sound.running ? '' : '\nClick or press a key for sound');
     }
   };
-  /** For the benchmark's results: what was measured on. */
-  const deviceLines = () => {
-    const gl = renderer.getContext();
-    const named = gl.getExtension('WEBGL_debug_renderer_info');
-    // Some browsers name the graphics card only through the extension, others in RENDERER.
-    const gpu = String((named && gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER));
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    return [
-      `Graphics ${settings.graphics}: ${size.x} × ${size.y} pixels drawn (window ${window.innerWidth} × ${window.innerHeight}, × ${renderer.getPixelRatio()})`,
-      `Graphics card: ${gpu}`,
-      `Browser: ${navigator.userAgent}`,
-    ];
-  };
-
   frame(performance.now());
   renderer.setAnimationLoop(frame);
 
   // Wait for a drawn frame before reporting ready.
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  // Started again one preset lower after the graphics card gave up (above): say so, now it shows.
+  const steppedDown = GRAPHICS.find((g) => g === sessionStorage.getItem(STEPPED_DOWN));
+  if (steppedDown) {
+    sessionStorage.removeItem(STEPPED_DOWN);
+    showNotice(`The graphics card couldn't keep up, so the game now uses ${PRESET_NAMES[steppedDown]} graphics. Settings can change it.`, 10_000);
+  }
 }

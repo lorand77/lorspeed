@@ -72,7 +72,8 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
   Python Playwright, run with `python3`, not `python3 -I`), read the PNG and compare it with
   docs/look.md. It also prints the page's console errors. Headless screenshots use software rendering: they show the look, not the speed.
 - **Performance is judged on the Xbox Series S, the M4 MacBook and mid-range phones**, never on
-  the gaming PC (too strong). Targets: 60 fps on medium on Series S and MacBook; ≥ 30 fps on low
+  the gaming PC (too strong). Targets: 60 fps on medium on the MacBook; on the Xbox Series S, Low,
+  stable, 30–60 fps (Edge there gets little memory and part of the chip); ≥ 30 fps on low
   on phones.
 - The Linux VM's Firefox has no real GPU: use it only to check that things display correctly.
 
@@ -111,6 +112,8 @@ src/game.ts   glue: menus or driving; loads and swaps stages in place, creates s
               controls, HUD, applies settings, vibration; the frame loop
 src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now);
 src/bench.ts  the benchmark mode's measurements (?bench=1)
+diag.html + src/diag.ts  temporary Xbox diagnostics page (/diag.html: device facts, the game
+              piece by piece, memory and heavy-frame ladders; results kept in the browser)
 src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               tuning.ts (every handling number), car.ts (raycast vehicle + arcade helpers),
               drivetrain.ts (engine, automatic gearbox), world.ts (SimWorld: tick, restart,
@@ -124,12 +127,15 @@ src/render/   Three.js: environment.ts (renderer, sky, sun), carView.ts (model, 
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
               start/finish), sceneryView.ts (trees, vines, grass, houses, walls, rails:
               instanced, in squares, near/far versions), tyreEffects.ts (skid marks, smoke),
-              quality.ts (graphics presets), groundView.ts (test ground)
+              quality.ts (graphics presets), switches.ts (?off=… debugging switches),
+              groundView.ts (test ground)
 src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
 src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.ts (tyre squeal,
               wind, gravel, birds)
 src/ui/       hud.ts (HUD, countdown, finish screen), menus.ts (main, stage select, settings,
-              credits, pause), prompts.ts (button prompts), credits.ts, style.css
+              credits, pause), prompts.ts (button prompts), credits.ts, errors.ts (the error
+              panel: errors and a lost graphics context shown on screen; short notices),
+              style.css
 server/       Express (app.ts: routes; index.ts: listens), later accounts, saves, runs,
               leaderboards, daily stage
 tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges),

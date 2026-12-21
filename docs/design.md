@@ -192,8 +192,9 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
 
 ### Graphics presets
 
-Low / medium / high (`src/render/quality.ts`; Settings → Graphics, medium by default). Low is for
-phones and weak laptops.
+Low / medium / high (`src/render/quality.ts`; Settings → Graphics). Low is for phones, weak
+laptops and the Xbox. A device starts on Medium, except the Xbox, which starts on Low; the
+player's own choice is kept.
 
 | | Low | Medium | High |
 |---|---|---|---|
@@ -201,6 +202,8 @@ phones and weak laptops.
 | Sun shadows (map size) | the car's only (1024) | everything (2048) | everything (4096) |
 | Full olive trees and vine rows up to | 60 m | 120 m | 220 m |
 | Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 |
+| Smoothed edges (antialiasing, applied at the next start) | no | yes | yes |
+| Tyre smoke | half, puffs ≤ 160 px | full, puffs ≤ 512 px | full |
 
 Beyond that, olive trees and vines are drawn as simple shapes; everything is instanced in
 160 m squares so whole squares outside the view are skipped. Skid marks (the last 6,000 pieces)
@@ -213,6 +216,38 @@ first time it comes into view.
 and the finish screen shows the average fps, the slowest 1 % of frames, the worst frame and where
 it happened, the processor's work per frame, draw calls and triangles, and the device. Device
 results are compared from a photo of that screen (no data is sent anywhere).
+
+**Error panel** (`src/ui/errors.ts`): any uncaught error, failed promise or lost graphics context
+on Low (the browser taking the 3D canvas away, e.g. when graphics memory runs out; on Medium and
+High the game restarts one preset lower instead, see "The Xbox" below) shows a panel with
+the message, where it happened and the device, instead of a frozen or blank screen. Devices
+without developer tools (Xbox, phones) can only be debugged from a photo of it. `?debug=1` also
+shows whether the graphics context is alive and what is drawn and held on the GPU.
+**The Xbox** (Series S, Edge, measured with the diagnostics page `/diag.html`, `src/diag.ts`):
+Edge there is an app, not a game, so it gets a small share of the console. It loses the graphics
+context at about 350 MB of pictures on the graphics card, and graphics and JavaScript share one
+memory. Medium sits just under that: a resize (new window buffers before the old ones are freed),
+or the terrain arriving while shadows are prepared, tips it over. Low ran the whole test. Single
+frames of up to 5.5 s are fine (the limit is not time). Speed while driving: Medium about 15 fps,
+Low about 28 fps. Edge on the Xbox calls itself Windows; the graphics driver's name ("SraKmd") tells
+the Xbox, so it starts on Low (`startingPreset`). Whether a Series X differs is not known.
+**A lost graphics context** reloads the page one preset lower (remembered; a message says so on
+the next start), once the browser gives the graphics back (within 8 s on the Xbox) or after 10 s.
+A reload rather than rebuilding in place: simpler, and it frees all memory. On Low, or when the
+page was hidden (phones drop hidden pages' graphics), no step down: the page just reloads; a
+second loss within two minutes shows the error panel. **Loading another stage** (or redrawing for
+a new preset) frees the old stage's drawing first, then sends the new one to the graphics card in
+eight portions behind a solid loading screen: holding two stages and uploading one in a single
+frame made the Xbox lose the context (twice in about 8 stage loads on Low). The first stage is
+uploaded the same way at start, so nothing is sent while driving. `?debug=1` shows the slowest
+frame of the last few seconds (a short freeze hardly moves the fps). **Memory:** once shapes are on the graphics card, the stage's
+JavaScript copies are dropped (about 25 MB), and so are the sky's (17 MB) and the car's decoded
+pictures; nothing draws from them again (a new preset or stage builds anew, a loss reloads).
+**Debugging switches** (`src/render/switches.ts`): `?off=terrain,shadows,…` leaves parts of the
+drawing out and `?shadowtype=basic|vsm` changes how shadows are drawn, to find what breaks on a
+device by trying URLs. Shaders are compiled one material at a time with pauses in between, before
+a stage is shown: compiling them all at once can keep a slow graphics driver busy long enough for
+the browser to reset it.
 
 ## 5. Look
 
@@ -295,7 +330,7 @@ roads, cliffs and long views; water (sea, lakes) is the shared hard part of the 
 ## 7. Test devices
 
 Gaming PC (Windows, Brave: development; too strong to judge performance) · **M4 MacBook**
-(Safari) · **Xbox Series S** (Edge) · mid-range **iPhone**, **Android** phone and **iPad** ·
+(Safari) · **Xbox Series S** (Edge; Low, see "Graphics presets") · mid-range **iPhone**, **Android** phone and **iPad** ·
 Firefox in a Linux VM (no GPU: display checks only).
 Engines covered: Chromium (Brave, Xbox Edge, Android Chrome), WebKit (Safari, iPhone, iPad),
 Firefox.

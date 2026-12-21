@@ -26,3 +26,20 @@ test('settings: saved values are kept, broken or out-of-range ones fall back to 
   store.set('lorspeed.settings', 'not json');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
 });
+
+test('the Xbox starts on Low graphics, other devices on Medium; a saved choice wins', async () => {
+  const { startingPreset } = await import('../src/render/quality.ts');
+  assert.equal(startingPreset('ANGLE (Microsoft, SraKmd_arden (0x0000D000) Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'low'); // Series S, measured
+  assert.equal(startingPreset('ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 (0x00002786) Direct3D11 vs_5_0 ps_5_0, D3D11)'), 'medium');
+  assert.equal(startingPreset('Apple GPU'), 'medium');
+  assert.equal(startingPreset(''), 'medium');
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) },
+  });
+  const { loadSettings, saveSettings, DEFAULT_SETTINGS } = await import('../src/settings.ts');
+  assert.equal(loadSettings('low').graphics, 'low');
+  saveSettings({ ...DEFAULT_SETTINGS, graphics: 'medium' });
+  assert.equal(loadSettings('low').graphics, 'medium');
+});

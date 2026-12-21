@@ -25,3 +25,5 @@ item deletes it in the same commit; a new request takes the next free number.
 12. Phone as a steering wheel for the PC.
 13. Better roadside shrubs (the round Quaternius ones were rejected).
 14. A playable demo stage without an account, if too few visitors sign up.
+15. Delete the Xbox diagnostics page (diag.html, src/diag.ts, its line in vite.config.ts, the
+    CLAUDE.md layout line) once the Xbox runs the game.

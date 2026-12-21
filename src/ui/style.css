@@ -340,6 +340,40 @@ canvas {
   opacity: 0.9;
 }
 
+/* Something broke (src/ui/errors.ts): on top of everything, readable on a TV and a phone. */
+.notice {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  max-width: min(720px, calc(100vw - 48px));
+  padding: 12px 20px;
+  border: 2px solid #ffd166;
+  border-radius: 10px;
+  background: rgba(12, 16, 22, 0.92);
+  font-size: 18px;
+  text-align: center;
+}
+
+.notice[hidden] {
+  display: none;
+}
+
+.error-panel {
+  position: fixed;
+  inset: 24px;
+  z-index: 100;
+  overflow: auto;
+  padding: 20px 24px;
+  border: 2px solid #ff5a5a;
+  border-radius: 10px;
+  background: rgba(12, 16, 22, 0.94);
+  font: 15px/1.45 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 #loading {
   position: fixed;
   inset: 0;
@@ -349,6 +383,11 @@ canvas {
   font: 700 48px/1 'Barlow Semi Condensed', system-ui, sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* Loading another stage: the picture behind is being replaced, so hide it. */
+#loading.solid {
+  background: rgb(12, 16, 22);
 }
 
 /* ---- Menus (look.md: main menu "sidebar", stage select "list + preview") ---- */

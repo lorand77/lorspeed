@@ -2,15 +2,28 @@ import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import skyUrl from '../../assets/sky/kloofendal_48d_partly_cloudy_puresky.hdr?url';
 import type { Quality } from './quality.ts';
+import { OFF, SHADOW_TYPE } from './switches.ts';
+
+/**
+ * The graphics card's name, from a tiny canvas of its own (the game's canvas needs the preset
+ * first, and the preset can depend on the card). '' if there is no WebGL.
+ */
+export function graphicsCardName(): string {
+  const gl = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('webgl2');
+  if (!gl) return '';
+  // Some browsers name the card only through the extension, others in RENDERER.
+  const named = gl.getExtension('WEBGL_debug_renderer_info');
+  return String((named && gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER));
+}
 
 /** The renderer: draws the scene into a full-window canvas. */
-export function createRenderer(container: HTMLElement): THREE.WebGLRenderer {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+export function createRenderer(container: HTMLElement, antialias: boolean): THREE.WebGLRenderer {
+  const renderer = new THREE.WebGLRenderer({ antialias: antialias && !OFF.has('aa') });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = SHADOW_TYPE === 'basic' ? THREE.BasicShadowMap : SHADOW_TYPE === 'vsm' ? THREE.VSMShadowMap : THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
   return renderer;
 }
@@ -51,12 +64,15 @@ export class Environment {
   }
 
   static async load(scene: THREE.Scene): Promise<Environment> {
-    return new Environment(scene, await new HDRLoader().loadAsync(skyUrl));
+    const sky = await new HDRLoader().loadAsync(skyUrl);
+    // Once on the graphics card, the 17 MB JavaScript copy isn't needed (memory: the Xbox).
+    sky.onUpdate = () => ((sky.image as { data: unknown }).data = null);
+    return new Environment(scene, sky);
   }
 
   /** Shadows on or off, and how sharp. */
   setQuality(quality: Quality): void {
-    this.sun.castShadow = quality.shadows;
+    this.sun.castShadow = quality.shadows && !OFF.has('shadows');
     if (this.sun.shadow.mapSize.x !== quality.shadowMapSize) {
       this.sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
       this.sun.shadow.map?.dispose();

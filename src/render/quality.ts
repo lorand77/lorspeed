@@ -1,6 +1,6 @@
 /**
- * Graphics presets (docs/design.md, "Graphics presets"): low for phones and weak laptops,
- * medium for the Xbox Series S and the MacBook (60 fps target), high for strong PCs.
+ * Graphics presets (docs/design.md, "Graphics presets"): low for phones, weak laptops and the
+ * Xbox, medium for the MacBook and most PCs (60 fps target), high for strong PCs.
  */
 export type QualityName = 'low' | 'medium' | 'high';
 
@@ -16,10 +16,27 @@ export type Quality = {
   /** Distance up to which grass tufts are drawn, m, and how many per road point and side. */
   tuftRange: number;
   tuftsPerSide: number;
+  /**
+   * Smoothed edges (antialiasing: each pixel kept 4 times and averaged). Costs memory and time;
+   * set when the page starts (the browser decides it once), so a change applies after a reload.
+   */
+  antialias: boolean;
+  /** Half the tyre smoke, and smaller puffs close up (smoke covers many pixels). */
+  lightSmoke: boolean;
 };
 
 export const QUALITY: Record<QualityName, Quality> = {
-  low: { pixelRatio: 1, shadows: true, shadowMapSize: 1024, sceneryShadows: false, detailRange: 60, tuftRange: 80, tuftsPerSide: 2 },
-  medium: { pixelRatio: 1.5, shadows: true, shadowMapSize: 2048, sceneryShadows: true, detailRange: 120, tuftRange: 150, tuftsPerSide: 4 },
-  high: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, sceneryShadows: true, detailRange: 220, tuftRange: 260, tuftsPerSide: 6 },
+  low: { pixelRatio: 1, shadows: true, shadowMapSize: 1024, sceneryShadows: false, detailRange: 60, tuftRange: 80, tuftsPerSide: 2, antialias: false, lightSmoke: true },
+  medium: { pixelRatio: 1.5, shadows: true, shadowMapSize: 2048, sceneryShadows: true, detailRange: 120, tuftRange: 150, tuftsPerSide: 4, antialias: true, lightSmoke: false },
+  high: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, sceneryShadows: true, detailRange: 220, tuftRange: 260, tuftsPerSide: 6, antialias: true, lightSmoke: false },
 };
+
+/**
+ * The preset a device starts on, before the player picks one. Low on the Xbox: its Edge is an
+ * app with little memory and part of the graphics chip, and loses the 3D canvas on Medium
+ * (measured with diag.html). The Xbox is known by its graphics driver's name ("SraKmd"); its
+ * browser calls itself Windows.
+ */
+export function startingPreset(graphicsCard: string): QualityName {
+  return /SraKmd/i.test(graphicsCard) ? 'low' : 'medium';
+}

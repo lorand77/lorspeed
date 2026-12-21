@@ -105,7 +105,8 @@ Goal: the stage looks like look.md and runs well on the target devices.
 - [x] Simple colliders for trees and walls near the road.
 - [x] Skid marks, tyre smoke; tyre and environment sounds (wind, birds).
 - [x] Graphics presets low / medium / high.
-- [ ] Performance: 60 fps on medium on the Xbox Series S and the M4 MacBook.
+- [ ] Performance: 60 fps on medium on the M4 MacBook; on the Xbox Series S, Low runs stable at
+      30–60 fps.
 - [ ] **Phone test** (about 10 minutes): open the stage on the iPhone and the Android phone on
       low. ≥ 30 fps → milestone 6 goes ahead; otherwise phones get a "best on a computer, with a
       controller" message.
@@ -120,7 +121,10 @@ the pixel ratio, shadows and how far the details and grass tufts reach; on Low o
 `?bench=1` measures a device: the autopilot drives the stage, the results show at the finish.
 First device results (car standing at the start, Medium): Windows PC, M4 MacBook and a new cheap
 Android 60 fps, an old iPhone 55, a very old Intel MacBook 35, a very old iPad 15; the Xbox shows a
-white screen when a stage starts (to investigate). Sounds: tyre squeal from the wheels' slip, wind with speed, gravel noise
+white screen when a stage starts. Cause, measured with `/diag.html`: Edge on the Xbox loses the
+graphics context near its memory ceiling (about 350 MB), which Medium reaches; Low runs (about
+28 fps). So the Xbox starts on Low, a lost context restarts one preset lower, Low has no smoothed
+edges and lighter smoke, and stage shapes free their JavaScript copies. Sounds: tyre squeal from the wheels' slip, wind with speed, gravel noise
 off the road, birds (also in the menus).
 
 **Done when:** the user approves the look on their own screen, and the performance targets are met.

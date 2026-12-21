@@ -1,4 +1,7 @@
 import { startGame } from './game.ts';
+import { showError, watchErrors } from './ui/errors.ts';
+
+watchErrors();
 
 const debug = document.getElementById('debug')!;
 debug.textContent = 'Loading…';
@@ -38,7 +41,6 @@ try {
   // Tells tools/shot.py the page is ready to be photographed.
   document.documentElement.dataset.ready = '1';
 } catch (error) {
-  debug.textContent = `Failed to start: ${String(error)}`;
-  document.documentElement.dataset.ready = 'error';
-  throw error;
+  debug.textContent = '';
+  showError('The game failed to start', error);
 }

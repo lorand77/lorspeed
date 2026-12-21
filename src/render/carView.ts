@@ -83,6 +83,13 @@ export class CarView {
       o.receiveShadow = true;
       const material = o.material as THREE.MeshStandardMaterial;
       if (material.name === PAINT_MATERIAL) material.color.set(paint);
+      // Once a picture is on the graphics card, free the browser's decoded copy (memory: the Xbox).
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture && typeof ImageBitmap !== 'undefined' && value.image instanceof ImageBitmap) {
+          const bitmap = value.image;
+          value.onUpdate = () => bitmap.close();
+        }
+      }
     });
     return new CarView(model, state);
   }

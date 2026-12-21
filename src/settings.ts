@@ -31,8 +31,9 @@ export const SETTING_RANGES = {
 
 const KEY = 'lorspeed.settings';
 
-export function loadSettings(): Settings {
-  const settings = { ...DEFAULT_SETTINGS };
+/** `graphics`: the preset when none is saved yet (src/render/quality.ts, startingPreset). */
+export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics): Settings {
+  const settings = { ...DEFAULT_SETTINGS, graphics };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
     if (typeof saved.vibration === 'boolean') settings.vibration = saved.vibration;

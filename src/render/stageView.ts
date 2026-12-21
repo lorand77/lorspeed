@@ -4,6 +4,7 @@ import grassUrl from '../../assets/textures/grass_ground_diff.jpg?url';
 import { fieldAt } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quality } from './quality.ts';
+import { OFF } from './switches.ts';
 import { SceneryView } from './sceneryView.ts';
 
 /** Terrain is drawn in square pieces of this many cells, so the parts behind the camera are skipped. */
@@ -40,13 +41,43 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   // The grass photo is dark: brighten it (look.md: ×2.8) and tint it with vertex colours.
   const terrainMaterial = new THREE.MeshStandardMaterial({ map: grass, vertexColors: true, roughness: 0.95 });
   terrainMaterial.color.setScalar(2.8);
-  group.add(...terrainChunks(stage, terrainMaterial), landBeyond(stage));
-  group.add(road(stage, asphalt, anisotropy), posts(stage), ...lines(stage));
+  // Named parts: the diagnostics page (src/diag.ts) adds them one at a time.
+  const named = (name: string, objects: THREE.Object3D[]) => objects.map((o) => Object.assign(o, { name }));
+  if (!OFF.has('terrain')) group.add(...named('terrain', [...terrainChunks(stage, terrainMaterial), landBeyond(stage)]));
+  if (!OFF.has('road')) group.add(...named('road', [road(stage, asphalt, anisotropy), posts(stage), ...lines(stage)]));
   const view = await scenery;
-  group.add(view.root);
+  view.root.name = 'scenery';
+  if (!OFF.has('scenery')) group.add(view.root);
   // Low graphics: only the car casts a shadow (the sun's shadow map is drawn with far less).
   if (!quality.sceneryShadows) group.traverse((o) => (o.castShadow = false));
+  freeCopiesOnceDrawn(group);
   return { root: group, update: (camera) => view.update(camera) };
+}
+
+/**
+ * Shapes are built in JavaScript arrays and copied to the graphics card when first drawn; after
+ * that the arrays are only memory (about 25 MB for a stage). Let them go once copied: the Xbox's
+ * Edge has little memory, and phones gain too. Bounds are computed first (drawing skips what is
+ * out of view by them). Nothing draws a stage again from these arrays: a new graphics preset
+ * builds the stage anew, and a lost graphics card reloads the page (src/game.ts).
+ */
+function freeCopiesOnceDrawn(root: THREE.Object3D): void {
+  const free = function (this: { array: unknown }) {
+    this.array = null;
+  };
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const g = mesh.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    for (const a of [...Object.values(g.attributes), g.index]) if (a instanceof THREE.BufferAttribute && a.usage === THREE.StaticDrawUsage) a.onUpload(free);
+    const instanced = o as THREE.InstancedMesh;
+    if (instanced.isInstancedMesh) {
+      if (!instanced.boundingSphere) instanced.computeBoundingSphere();
+      instanced.instanceMatrix.onUpload(free);
+      instanced.instanceColor?.onUpload(free);
+    }
+  });
 }
 
 function terrainChunks(stage: Stage, material: THREE.Material): THREE.Mesh[] {

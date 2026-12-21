@@ -9,6 +9,9 @@ const ROAD_GRIP = 0.9;
 
 const MARK = { width: 0.22, step: 0.3, lift: 0.025, quads: 6000 };
 const SMOKE = { count: 400, life: [1.4, 2.6], size: [0.9, 3.6] };
+/** Largest puff on screen, pixels across (smoke is drawn over and over the same pixels: costly). */
+const PUFF_PIXELS = 512;
+const LIGHT_PUFF_PIXELS = 160;
 
 /**
  * Skid marks and tyre smoke, from each wheel's slip (src/sim/car.ts).
@@ -42,6 +45,11 @@ export class TyreEffects {
     this.#smoke.update(dt);
   }
 
+  /** Low graphics: half the smoke, smaller puffs close up. */
+  setLight(light: boolean): void {
+    this.#smoke.light = light;
+  }
+
   /** A new run: no old marks or smoke. */
   clear(): void {
     this.#marks.clear();
@@ -56,6 +64,8 @@ class SkidMarks {
   readonly #last: (THREE.Vector3 | null)[] = [null, null, null, null];
   readonly #lastSide: THREE.Vector3[] = [0, 1, 2, 3].map(() => new THREE.Vector3());
   #next = 0;
+  /** Quads written so far (up to MARK.quads): only these are drawn. */
+  #used = 0;
 
   constructor() {
     const n = MARK.quads;
@@ -72,6 +82,7 @@ class SkidMarks {
     this.mesh = new THREE.Mesh(g, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
+    this.mesh.visible = false; // until the first mark
   }
 
   /** A wheel's contact point this tick (null: not sliding, the mark ends). */
@@ -107,16 +118,23 @@ class SkidMarks {
     const [r, g, b] = onRoad ? [0.03, 0.03, 0.03] : [0.18, 0.13, 0.07];
     const alpha = (onRoad ? 0.25 : 0.35) + 0.45 * strength;
     for (let k = 0; k < 4; k++) this.#colours.set([r, g, b, alpha], q * 16 + k * 4);
-    const geometry = this.mesh.geometry;
-    geometry.attributes.position.needsUpdate = true;
-    geometry.attributes.color.needsUpdate = true;
+    // Send only the new quad to the graphics card, not the whole buffer; draw only the quads in use.
+    const { position, color } = this.mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
+    position.addUpdateRange(q * 12, 12);
+    position.needsUpdate = true;
+    color.addUpdateRange(q * 16, 16);
+    color.needsUpdate = true;
+    this.#used = Math.max(this.#used, q + 1);
+    this.mesh.geometry.setDrawRange(0, this.#used * 6);
+    this.mesh.visible = true;
     last.copy(at);
     this.#lastSide[i].copy(side);
   }
 
   clear(): void {
-    this.#colours.fill(0);
-    this.mesh.geometry.attributes.color.needsUpdate = true;
+    // Nothing to wipe: only quads in use are drawn, and new marks overwrite from the start.
+    this.#used = this.#next = 0;
+    this.mesh.visible = false;
     this.#last.fill(null);
   }
 }
@@ -132,6 +150,8 @@ class Smoke {
   readonly #colour: Float32Array;
   #next = 0;
   #carry = 0;
+  /** Half the puffs, and at most LIGHT_PUFF_PIXELS across (Low graphics). */
+  light = false;
 
   constructor() {
     const n = SMOKE.count;
@@ -151,12 +171,13 @@ class Smoke {
     // Points whose size (in metres) shrinks with distance like everything else, with a soft round
     // texture and fog. A tiny shader of our own, since the built-in point material has one size.
     const material = new THREE.ShaderMaterial({
-      uniforms: { map: { value: puffTexture() }, scale: { value: 1 }, ...THREE.UniformsLib.fog },
+      uniforms: { map: { value: puffTexture() }, scale: { value: 1 }, largest: { value: PUFF_PIXELS }, ...THREE.UniformsLib.fog },
       vertexShader: `
         attribute float size;
         attribute float alpha;
         attribute vec3 colour;
         uniform float scale;
+        uniform float largest;
         varying float vAlpha;
         varying vec3 vColour;
         #include <fog_pars_vertex>
@@ -164,7 +185,14 @@ class Smoke {
           vAlpha = alpha;
           vColour = colour;
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = size * scale / -mvPosition.z;
+          // Finished puffs, and puffs at or behind the camera, are not drawn: moved off screen.
+          if (alpha <= 0.0 || mvPosition.z > -0.5) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            gl_PointSize = 0.0;
+            return;
+          }
+          // Limited (pixels across): a puff right at the camera would cover the screen.
+          gl_PointSize = min(size * scale / -mvPosition.z, largest);
           // Drawn half its size nearer the camera, so the ground doesn't cut the puff in half.
           mvPosition.z = min(mvPosition.z + size * 0.5, -0.4);
           gl_Position = projectionMatrix * mvPosition;
@@ -188,17 +216,19 @@ class Smoke {
     this.points = new THREE.Points(g, material);
     this.points.frustumCulled = false;
     this.points.renderOrder = 2;
+    this.points.visible = false; // drawn only while a puff is alive
     // Point sizes are in pixels: scale by the drawing height so a puff keeps its size in metres.
     this.points.onBeforeRender = (renderer, _scene, camera) => {
       const height = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
       const fov = (camera as THREE.PerspectiveCamera).fov ?? 60;
       material.uniforms.scale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
+      material.uniforms.largest.value = this.light ? LIGHT_PUFF_PIXELS : PUFF_PIXELS;
     };
   }
 
   /** Puffs from a sliding tyre: `amount` 0.. (more slip, more smoke). */
   emit(at: THREE.Vector3, amount: number, onRoad: boolean, dt: number): void {
-    this.#carry += Math.min(1.5, 0.4 + amount) * 40 * dt;
+    this.#carry += Math.min(1.5, 0.4 + amount) * (this.light ? 20 : 40) * dt;
     while (this.#carry >= 1) {
       this.#carry -= 1;
       const i = this.#next;
@@ -214,6 +244,7 @@ class Smoke {
   }
 
   update(dt: number): void {
+    let alive = 0;
     for (let i = 0; i < SMOKE.count; i++) {
       const age = (this.#age[i] += dt);
       const t = age / this.#life[i];
@@ -221,11 +252,14 @@ class Smoke {
         this.#alpha[i] = 0;
         continue;
       }
+      alive++;
       for (let k = 0; k < 3; k++) this.#position[i * 3 + k] += this.#velocity[i * 3 + k] * dt;
       this.#velocity[i * 3 + 1] *= 1 - 0.6 * dt; // the rise slows
       this.#size[i] = SMOKE.size[0] + (SMOKE.size[1] - SMOKE.size[0]) * Math.sqrt(t);
       this.#alpha[i] = 0.45 * (1 - t) * Math.min(1, age * 8);
     }
+    this.points.visible = alive > 0;
+    if (alive === 0) return;
     const a = this.points.geometry.attributes;
     a.position.needsUpdate = a.size.needsUpdate = a.alpha.needsUpdate = a.colour.needsUpdate = true;
   }
@@ -234,6 +268,7 @@ class Smoke {
     this.#age.fill(1e9);
     this.#alpha.fill(0);
     this.points.geometry.attributes.alpha.needsUpdate = true;
+    this.points.visible = false;
   }
 }
 
