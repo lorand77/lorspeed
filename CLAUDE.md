@@ -71,10 +71,10 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
 - **Look at it.** For anything visual, take a screenshot (`npm run shot`; it uses the server's
   Python Playwright, run with `python3`, not `python3 -I`), read the PNG and compare it with
   docs/look.md. It also prints the page's console errors. Headless screenshots use software rendering: they show the look, not the speed.
-- **Performance is judged on the Xbox Series S, the M4 MacBook and mid-range phones**, never on
-  the gaming PC (too strong). Targets: 60 fps on medium on the MacBook; on the Xbox Series S, Low,
-  stable, 30–60 fps (Edge there gets little memory and part of the chip); ≥ 30 fps on low
-  on phones.
+- **Performance is judged on the benchmark set** (design.md §7, targets and results in
+  docs/benchmarks.md): Xbox Series S (Edge, Low), the old cheap Windows laptop (Brave and Firefox,
+  Medium), the old iPhone (Safari, Medium), the M4 MacBook (Safari, High). It runs `?bench=1` at
+  the end of every milestone, never after every change, and never on the gaming PC (too strong).
 - The Linux VM's Firefox has no real GPU: use it only to check that things display correctly.
 
 ## Commands

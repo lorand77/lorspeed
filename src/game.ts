@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import stageIndexUrl from '../assets/stages/index.json?url';
 import { EngineSound } from './audio/engineSound.ts';
-import { Benchmark } from './bench.ts';
+import { Benchmark, FRAME_PARTS, GraphicsTimer, type FramePart } from './bench.ts';
 import { WorldSound } from './audio/worldSound.ts';
 import { Controls, type Device } from './input/controls.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
@@ -63,6 +63,7 @@ const HELP: Record<Device, string> = {
 const STEPPED_DOWN = 'lorspeed.steppedDown';
 /** When the graphics card last stopped drawing in this tab (Date.now()). */
 const LOST_AT = 'lorspeed.graphicsLostAt';
+const CARD_TIME = new URLSearchParams(globalThis.location?.search ?? '').has('cardtime');
 const PRESET_NAMES: Record<QualityName, string> = { low: 'Low', medium: 'Medium', high: 'High' };
 
 /** How long "GO" stays on screen, ms. */
@@ -127,6 +128,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       `Graphics ${settings.graphics}: ${size.x} × ${size.y} pixels drawn (window ${window.innerWidth} × ${window.innerHeight}, × ${renderer.getPixelRatio()})`,
       `Graphics card: ${gpu}`,
       `Browser: ${navigator.userAgent}`,
+      // So a photo of the results says which switches (?off=…) the run had.
+      `Address: ${location.pathname}${location.search}`,
     ];
   };
   setDeviceDescription(deviceLines);
@@ -170,6 +173,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     setTimeout(restart, 10_000);
   });
   const scene = new THREE.Scene();
+  // ?debug=1: the scene for looking at from the browser console (or a test script).
+  if (options.debug) Object.assign(globalThis, { lorspeedScene: scene });
   await document.fonts.load('700 20px "Barlow Semi Condensed"'); // the banners are drawn with it
 
   const openSession = async (id: string): Promise<Session> => {
@@ -303,6 +308,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let nextBuzz = 0;
   // Benchmark mode: who drives and what is measured (both new for each run).
   let autopilot: Autopilot | null = null;
+  let graphicsTimer: GraphicsTimer | null = null;
   let benchmark: Benchmark | null = null;
 
   const tick = (input: CarInput) => {
@@ -341,6 +347,9 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     if (options.bench && session.stage) {
       autopilot = new Autopilot(session.stage);
       benchmark = new Benchmark();
+      // ?cardtime=1: also time the graphics card (crashed the benchmark on the Xbox, so not by default).
+      if (CARD_TIME) graphicsTimer ??= new GraphicsTimer(renderer.getContext() as WebGL2RenderingContext);
+      benchmark.cardTimed = graphicsTimer?.available ?? false;
     }
     mode = 'driving';
     rig.mode = driveCamera;
@@ -498,9 +507,20 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let slowestShown = 0;
   let slowestSince = performance.now();
   let lastTime = -1;
+  /** Benchmark: where this frame's work went (ms per part), and the physics ticks it ran. */
+  const parts: Record<FramePart, number> = { input: 0, physics: 0, car: 0, scenery: 0, drawing: 0, sound: 0, hud: 0 };
+  let partStart = 0;
+  const lap = (part: FramePart) => {
+    const now = performance.now();
+    parts[part] += now - partStart;
+    partStart = now;
+  };
+  let ticksThisFrame = 0;
 
   const frame = (time: number) => {
-    const workStart = performance.now();
+    const workStart = (partStart = performance.now());
+    for (const part of FRAME_PARTS) parts[part] = 0;
+    ticksThisFrame = 0;
     const frameMs = lastTime < 0 ? 0 : time - lastTime;
     // Never negative: the browser's frame time can be a little earlier than the time the first
     // frame was drawn with (by hand, after a long start-up), which would swing the camera.
@@ -508,6 +528,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     lastTime = time;
 
     controls.poll();
+    lap('input');
     if (busy) {
       // Loading a stage: nothing to press.
     } else if (mode !== 'driving') menus.update(controls.nav(time), controls.device);
@@ -527,9 +548,14 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       }
     }
     if (controls.keyboard.wasPressed('KeyI')) info.hidden = !info.hidden;
+    lap('input');
 
     const frozen = mode === 'paused' || options.demoSeconds !== undefined || busy;
-    const alpha = frozen ? 1 : loop.advance(dt, () => tick(autopilot ? autopilot.input(session.sim.car.state) : controls.carInput(TICK_SECONDS)));
+    const alpha = frozen ? 1 : loop.advance(dt, () => {
+      ticksThisFrame++;
+      tick(autopilot ? autopilot.input(session.sim.car.state) : controls.carInput(TICK_SECONDS));
+    });
+    lap('physics');
     // After the ticks: the session may have changed (a stage loaded).
     const { stage } = session;
     const state = session.sim.car.state;
@@ -575,15 +601,23 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       rig.camera.lookAt(...options.at);
     }
     environment.follow(carView.root.position);
+    lap('car');
     if (!replacing) {
       session.view.update(rig.camera.position);
+      lap('scenery');
+      if (benchmark) graphicsTimer?.begin();
       renderer.render(scene, rig.camera);
+      if (benchmark) graphicsTimer?.end();
+      lap('drawing');
       framesDrawn++;
     }
-    sound.setMuted(mode !== 'driving' || busy);
-    sound.update(state.rpm, state.load);
-    world.setMuted(mode !== 'driving' || busy);
-    world.update(state);
+    if (!OFF.has('sound')) {
+      sound.setMuted(mode !== 'driving' || busy);
+      sound.update(state.rpm, state.load);
+      world.setMuted(mode !== 'driving' || busy);
+      world.update(state);
+    }
+    lap('sound');
 
     container.classList.toggle('in-menu', mode !== 'driving');
     if (run) {
@@ -591,12 +625,15 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       hud.countdown(run.phase === 'countdown' ? String(Math.ceil(run.countdown)) : time < goUntil ? 'GO' : null);
     } else hud.update(0, state.speed * 3.6);
     help.hidden = !(mode === 'driving' && (run?.phase === 'countdown' || !run));
+    lap('hud');
     controls.endFrame();
+    lap('input');
 
     // Benchmark: measure the frames of the run itself (not the countdown or the finish screen).
     if (benchmark && run?.phase === 'running' && mode === 'driving' && frameMs > 0) {
       const { calls, triangles } = renderer.info.render;
-      benchmark.frame(frameMs, performance.now() - workStart, run.progress, calls, triangles);
+      benchmark.frame(frameMs, performance.now() - workStart, parts, ticksThisFrame, run.progress, calls, triangles);
+      if (graphicsTimer) benchmark.card(graphicsTimer.collect(), run.progress);
     }
 
     frames++;

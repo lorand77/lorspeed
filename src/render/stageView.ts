@@ -7,8 +7,12 @@ import type { Quality } from './quality.ts';
 import { OFF } from './switches.ts';
 import { SceneryView } from './sceneryView.ts';
 
-/** Terrain is drawn in square pieces of this many cells, so the parts behind the camera are skipped. */
-const CHUNK = 64;
+/**
+ * Terrain is drawn in square pieces of this many cells (512 m), so the parts behind the camera
+ * are skipped. Big ones: each piece costs a draw call, and handing those over is much of each
+ * frame on the Xbox (64-cell pieces made 43–81 draws, mostly far away under the fog).
+ */
+const CHUNK = 128;
 /** The grass photo covers this many metres (look.md: 8 m). */
 const GRASS_TILE = 8;
 /** One copy of the road texture covers this length of road, m (one dash and one gap). */

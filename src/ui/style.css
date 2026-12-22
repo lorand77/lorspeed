@@ -753,3 +753,8 @@ canvas {
   font-weight: 700;
 }
 
+
+/* ?off=blur (src/render/switches.ts): no blurred see-through backgrounds, to measure their cost. */
+.no-blur * {
+  backdrop-filter: none !important;
+}

@@ -1,7 +1,9 @@
 import { startGame } from './game.ts';
+import { OFF } from './render/switches.ts';
 import { showError, watchErrors } from './ui/errors.ts';
 
 watchErrors();
+if (OFF.has('blur')) document.documentElement.classList.add('no-blur');
 
 const debug = document.getElementById('debug')!;
 debug.textContent = 'Loading…';

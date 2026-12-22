@@ -4,11 +4,11 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: milestone 3 built; waiting for the user's look check and the tests on real devices
-(performance on the Series S and the MacBook, the phone test).**
+**Status: milestone 3 built and measured on real devices; waiting for the user's look check.**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
-anything visual compared with look.md.
+anything visual compared with look.md; the benchmark set run on the real devices and its results
+added to [benchmarks.md](benchmarks.md).
 
 ---
 
@@ -105,11 +105,11 @@ Goal: the stage looks like look.md and runs well on the target devices.
 - [x] Simple colliders for trees and walls near the road.
 - [x] Skid marks, tyre smoke; tyre and environment sounds (wind, birds).
 - [x] Graphics presets low / medium / high.
-- [ ] Performance: 60 fps on medium on the M4 MacBook; on the Xbox Series S, Low runs stable at
-      30–60 fps.
-- [ ] **Phone test** (about 10 minutes): open the stage on the iPhone and the Android phone on
+- [x] Performance: 60 fps on medium on the M4 MacBook; on the Xbox Series S, Low runs stable at
+      30–60 fps. (MacBook 60 on Medium and High; Xbox 42 on Low.)
+- [x] **Phone test** (about 10 minutes): open the stage on the iPhone and the Android phone on
       low. ≥ 30 fps → milestone 6 goes ahead; otherwise phones get a "best on a computer, with a
-      controller" message.
+      controller" message. (Passed even on Medium: iPhone 56, Android 60; milestone 6 goes ahead.)
 - [ ] Look check with the user: screenshot vs look.md, adjust.
 
 Notes: the generator places the scenery and saves it in the stage file (format 2,
@@ -118,7 +118,8 @@ buildings and vine rows simple colliders. Fields are a jittered grid of 64 m cel
 vineyards, olives, meadow), drawn as the terrain's colours. Vineyards and olive groves stay near
 the road, hill towns 220–420 m away on high ground. Graphics presets (`src/render/quality.ts`) set
 the pixel ratio, shadows and how far the details and grass tufts reach; on Low only the car casts a shadow.
-`?bench=1` measures a device: the autopilot drives the stage, the results show at the finish.
+`?bench=1` measures a device: the autopilot drives the stage, the results show at the finish
+(driving results of every device: [benchmarks.md](benchmarks.md)).
 First device results (car standing at the start, Medium): Windows PC, M4 MacBook and a new cheap
 Android 60 fps, an old iPhone 55, a very old Intel MacBook 35, a very old iPad 15; the Xbox shows a
 white screen when a stage starts. Cause, measured with `/diag.html`: Edge on the Xbox loses the
@@ -160,7 +161,8 @@ time and race a ghost, on PC and on Xbox.
       gold/silver/bronze times; medal gaps in the checkpoint panel and finish screen.
 - [ ] Paint colour picker.
 - [ ] Credits page (every CC-BY asset).
-- [ ] Polish pass with the user on all screens; test on every device in design.md §7.
+- [ ] Polish pass with the user on all screens; the benchmark set (design.md §7) plus a quick
+      play on the other devices.
 
 **Done when:** the user is happy to share the link: **LorSpeed 1.0**.
 

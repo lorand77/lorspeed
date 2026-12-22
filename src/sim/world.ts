@@ -1,4 +1,4 @@
-import type { Collider, World } from '@dimforge/rapier3d-compat';
+import type { Collider, ColliderDesc, World } from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import { Car } from './car.ts';
 import type { CarInput } from './input.ts';
@@ -6,6 +6,23 @@ import { GRAVITY, loadPhysics, TICK_SECONDS, type Rapier } from './physics.ts';
 import { SURFACES, type Surface } from './surfaces.ts';
 import type { Ground } from './ground.ts';
 import { CAR, type CarTuning } from './tuning.ts';
+
+/**
+ * Posts and blocks (tree trunks, road posts, walls, rails, buildings) are sorted into squares this
+ * many metres across, and only the squares around the car are in the physics world. Rapier spends
+ * a little time on every collider at every step, even on ones that never move: on Tuscany 1, its
+ * 7,174 colliders made a step cost 0.73 ms against 0.08 ms for the terrain and road alone
+ * (measured in Node), and about ten times that on the Xbox, where it was most of each frame.
+ */
+const SQUARE = 50;
+/** Squares on each side of the car's square that are in the world: all within 100 m of the car. */
+const NEAR = 2;
+/** Squares are taken out only this far away: a car driving along a square's edge would otherwise
+ * add and remove the same ones again and again. */
+const FAR = 3;
+
+/** One square's posts and blocks: how to make each collider, and the colliders while it's in. */
+type Square = { x: number; z: number; parts: { desc: ColliderDesc; surface: Surface }[]; colliders: Collider[] | null };
 
 /**
  * The whole simulation: the physics world, the ground and the car. One `tick()` is 1/60 s.
@@ -21,6 +38,9 @@ export class SimWorld {
   readonly #surfaces = new Map<number, Surface>();
   readonly #startPosition: Vector3;
   readonly #startRotation = new Quaternion();
+  readonly #squares = new Map<string, Square>();
+  /** The square the car was in when the squares were last brought up to date. */
+  #carSquare = '';
 
   static async create(ground: Ground, tuning: CarTuning = CAR): Promise<SimWorld> {
     return new SimWorld(await loadPhysics(), ground, tuning);
@@ -67,13 +87,49 @@ export class SimWorld {
           .setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 });
       }
       desc.setFriction(0.8);
-      const collider = this.world.createCollider(desc);
-      this.#surfaces.set(collider.handle, shape.surface);
+      if (shape.kind === 'post' || shape.kind === 'block') {
+        const x = Math.floor(shape.centre.x / SQUARE);
+        const z = Math.floor(shape.centre.z / SQUARE);
+        const key = `${x},${z}`;
+        let square = this.#squares.get(key);
+        if (!square) this.#squares.set(key, (square = { x, z, parts: [], colliders: null }));
+        square.parts.push({ desc, surface: shape.surface });
+        continue;
+      }
+      this.#add(desc, shape.surface);
     }
 
     this.#startPosition = new Vector3(ground.start.x, ground.start.y, ground.start.z);
     if (ground.startRotation) this.#startRotation.copy(ground.startRotation);
     this.car = new Car(rapier, this.world, tuning, this.#startPosition, this.#startRotation);
+    this.#updateSquares();
+  }
+
+  #add(desc: ColliderDesc, surface: Surface): Collider {
+    const collider = this.world.createCollider(desc);
+    this.#surfaces.set(collider.handle, surface);
+    return collider;
+  }
+
+  /** Puts the squares near the car into the world and takes the far ones out (see SQUARE). */
+  #updateSquares(): void {
+    const p = this.car.body.translation();
+    const x = Math.floor(p.x / SQUARE);
+    const z = Math.floor(p.z / SQUARE);
+    const key = `${x},${z}`;
+    if (key === this.#carSquare) return;
+    this.#carSquare = key;
+    for (const square of this.#squares.values()) {
+      const away = Math.max(Math.abs(square.x - x), Math.abs(square.z - z));
+      if (away <= NEAR && !square.colliders) square.colliders = square.parts.map(({ desc, surface }) => this.#add(desc, surface));
+      else if (away > FAR && square.colliders) {
+        for (const collider of square.colliders) {
+          this.#surfaces.delete(collider.handle);
+          this.world.removeCollider(collider, false);
+        }
+        square.colliders = null;
+      }
+    }
   }
 
   /** The grip of whatever a wheel is standing on (1 if unknown). */
@@ -83,6 +139,7 @@ export class SimWorld {
   };
 
   tick(input: CarInput): void {
+    this.#updateSquares(); // first: the car may have been moved (a reset, a restart)
     this.car.update(input, TICK_SECONDS, this.gripOf);
     this.world.step();
     this.car.readState();

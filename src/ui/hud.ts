@@ -1,4 +1,5 @@
 import type { Device } from '../input/controls.ts';
+import { OFF } from '../render/switches.ts';
 import { prompt } from './prompts.ts';
 
 /** 1:24.37 */
@@ -88,6 +89,7 @@ export class Hud {
 
   /** The checkpoint panel, top centre, for 3 seconds. */
   checkpoint(index: number, count: number, time: number, best: number | null): void {
+    if (OFF.has('split')) return;
     const gap = best === null ? '' : `<div class="num gap ${time - best < 0 ? 'good' : 'bad'}">${formatGap(time - best)}</div><div class="note">vs your best</div>`;
     const plain = best === null ? `<div class="num gap">${formatTime(time)}</div><div class="note">first run: no best yet</div>` : '';
     this.#split.innerHTML = `<div class="lbl">Checkpoint ${index + 1} of ${count}</div>${gap}${plain}`;

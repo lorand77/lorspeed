@@ -180,7 +180,10 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   spatial hash keeps everything apart and off the road. Saving it in the file means the
   renderer and the physics see exactly the same things and the browser does no placing.
   Colliders are simple: a cylinder per trunk, a box per building, wall, rail or vine-row piece;
-  olive crowns and grass have none.
+  olive crowns and grass have none. Only those within 100–150 m of the car are in the physics
+  world (squares of 50 m, `src/sim/world.ts`): Rapier spends time on every collider at every
+  step, even still ones, and a stage's ~7,000 made each step ten times dearer (most of each
+  frame on the Xbox). Runs come out identical to the tick.
 - **Runs** (`src/sim/run.ts`): 3-second countdown (the car is held), the clock in ticks, a
   checkpoint counts when the car passes its distance within 25 m of the road; the crossing
   moment is interpolated within the tick. Reset to road: back on the centre line where the car
@@ -329,8 +332,21 @@ roads, cliffs and long views; water (sea, lakes) is the shared hard part of the 
 
 ## 7. Test devices
 
-Gaming PC (Windows, Brave: development; too strong to judge performance) · **M4 MacBook**
-(Safari) · **Xbox Series S** (Edge; Low, see "Graphics presets") · mid-range **iPhone**, **Android** phone and **iPad** ·
-Firefox in a Linux VM (no GPU: display checks only).
-Engines covered: Chromium (Brave, Xbox Edge, Android Chrome), WebKit (Safari, iPhone, iPad),
-Firefox.
+**The benchmark set**, run with `?bench=1` at the end of every milestone (targets, how to run it
+and the results: [benchmarks.md](benchmarks.md)):
+
+| Device | Browser, preset | Why it is in the set |
+|---|---|---|
+| Xbox Series S | Edge, Low | the weakest device we target, and the only console |
+| Old cheap Windows laptop (Intel HD Graphics) | Brave and Firefox, Medium | the weak computer: its graphics chip is the limit on Medium, so extra drawing cost shows here first; the only Firefox |
+| Old iPhone | Safari, Medium | stands for phones; weaker than the Android phone, and Safari's engine is where browser differences show |
+| M4 MacBook, own screen | Safari, High | the strong end: the heaviest preset on a high-density screen (if High holds 60, Medium does) |
+
+That is four levels from weak to strong, three engines (Chromium, WebKit, Firefox) and three kinds
+of device, in five runs. Chosen on 2026-12-22 because testing every device after every change was
+too much work.
+
+Not in the set: the gaming PC (Windows, Brave: development; too strong to show problems), the
+Android phone (60 fps even on High, and a phone like the iPhone), the very old iPad (same engine
+as the iPhone; 24 fps on Low, not a target), the very old Intel MacBook (the cheap laptop does its
+job), the Steam Deck (no device). Firefox in the Linux VM (no GPU) is for display checks only.

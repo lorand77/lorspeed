@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import carUrl from '../../assets/cars/asti-stradale-89.glb?url';
 import type { CarState } from '../sim/car.ts';
 import { CAR } from '../sim/tuning.ts';
@@ -41,6 +42,42 @@ function snapshotOf(state: CarState, into?: Snapshot): Snapshot {
  * ("interpolation"): positions by straight-line blending, rotations with a quaternion blend
  * (slerp), which turns smoothly along the shortest way.
  */
+/**
+ * Joins the parts of the car that never move against each other (body panels, glass, lights,
+ * interior, underside) into one shape per material. The model has 29 parts and each costs a draw
+ * call, twice with the shadow: handing draw calls over to the graphics card is much of each frame
+ * on the Xbox. The wheels and brake calipers (under the `moving` pivots) stay separate.
+ */
+function mergeFixedParts(model: THREE.Object3D, moving: Set<THREE.Object3D>): void {
+  model.updateMatrixWorld(true);
+  const toModel = model.matrixWorld.clone().invert();
+  const groups = new Map<THREE.Material, THREE.Mesh[]>();
+  const visit = (o: THREE.Object3D) => {
+    if (moving.has(o)) return;
+    if (o instanceof THREE.Mesh && !Array.isArray(o.material)) {
+      const list = groups.get(o.material) ?? [];
+      list.push(o);
+      groups.set(o.material, list);
+    }
+    for (const child of o.children) visit(child);
+  };
+  visit(model);
+  for (const [material, meshes] of groups) {
+    if (meshes.length < 2) continue;
+    const geometries = meshes.map((m) => m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toModel, m.matrixWorld)));
+    const merged = mergeGeometries(geometries);
+    if (!merged) continue; // parts with different kinds of data: leave them as they are
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.name = `car: ${material.name}`;
+    mesh.castShadow = mesh.receiveShadow = true;
+    model.add(mesh);
+    for (const m of meshes) {
+      m.removeFromParent();
+      m.geometry.dispose();
+    }
+  }
+}
+
 export class CarView {
   readonly root = new THREE.Group();
   readonly #wheels: WheelRig[] = [];
@@ -65,6 +102,7 @@ export class CarView {
       caliper.position.set(0, 0, 0);
       this.#wheels.push({ steer, spin });
     }
+    mergeFixedParts(model, new Set(this.#wheels.map((w) => w.steer)));
     this.#prev = snapshotOf(state);
     this.#curr = snapshotOf(state);
     this.update(1);

@@ -1,0 +1,49 @@
+# LorSpeed: Benchmarks
+
+At the end of every milestone, the **benchmark set** (the devices and why: [design.md](design.md)
+§7) runs `?bench=1` on lorspeed.netlify.app: the autopilot drives Tuscany 1 and the finish screen
+shows the results. A photo or screenshot of that screen goes into `INBOX/`; the numbers go into a
+new table below, the newest milestone first.
+
+| Device | Browser | Preset | Target |
+|---|---|---|---|
+| Xbox Series S | Edge | Low | average ≥ 30 fps, no crash |
+| Old cheap Windows laptop (Intel HD Graphics) | Brave | Medium | average ≥ 30 fps |
+| Old cheap Windows laptop | Firefox | Medium | average ≥ 30 fps |
+| Old iPhone (375-point screen) | Safari | Medium | average ≥ 30 fps |
+| M4 MacBook, on its own screen | Safari | High | 60 fps |
+
+Each run is also compared with the previous milestone: an average more than about 10 % lower, or
+a new long frame, is explained before the milestone is done.
+
+How to run it:
+
+- Open `lorspeed.netlify.app/?bench=1` with the game set to the preset above (Settings), let it
+  drive to the finish, photograph the whole results panel (scroll on phones).
+- On the Xbox, quit Edge afterwards (Menu ≡ → Quit); pressing the Xbox button only suspends it,
+  and the next run can then fail with "Error creating WebGL context".
+- The run takes about 2½ minutes; don't touch the device (a notification or the screen dimming
+  shows up as a long frame).
+
+## Milestone 3 (2026-12-22): the baseline
+
+The set's devices plus everything else measured that day, strongest first. "Processor work" is
+the game's own work per frame (typical); when it is far below the frame time, the graphics chip
+is the limit.
+
+| Device | Browser | Preset | Pixels drawn | Average fps | Slowest 1 % | Processor work | Notes |
+|---|---|---|---|---|---|---|---|
+| Gaming PC (Radeon RX 6600) | Chrome 156 | Medium | 1672×779 | 60 | 58 | 2.1 ms | |
+| **M4 MacBook** | Safari | Medium | 1860×1081 ×1 | 60 | 56 | 2.0 ms | external screen (×1) |
+| **M4 MacBook** | Safari | High | 1860×1081 ×1 | 60 | 56 | 2.0 ms | external screen (×1); still to run on its own screen |
+| M4 MacBook | Brave | Medium | 1862×1044 ×1 | 60 | 56 | 3.1 ms | |
+| Android phone (new, cheap) | Brave | Medium | 751×298 ×1.5 | 60 | | 9–10 ms | landscape |
+| Android phone | Brave | High | 384×644 ×2 | 60 | | 8–9 ms | portrait |
+| Android phone | Brave | Medium | 576×966 | 60 | 60 | 7.8 ms | portrait |
+| **Old iPhone** | Safari | Medium | 375×512 ×1.5 | 56 | 48 | 3.0 ms | one 9.4 s frame at 2307 m (cause unknown) |
+| Old cheap Windows laptop | Brave | Low | 1522×728 ×1 | 60 | 58 | 7.7 ms | |
+| **Old cheap Windows laptop** | Brave | Medium | 1522×728 ×1.25 | 51 | 27 | 5.6 ms | graphics chip is the limit |
+| **Old cheap Windows laptop** | Firefox | Medium | 1479×722 ×1.25 | 51 | 30 | 5.0 ms | graphics chip is the limit |
+| **Xbox Series S** | Edge | Low | 1920×1080 | 42 | 15 | 11–27 ms | Edge's slow state; 0.8 s frame at the first checkpoint |
+| Very old iPad | Brave | Medium | 1620×1051 | 15 | | 14 ms | graphics chip is the limit |
+| Very old iPad | Brave | Low | 810×971 ×1 | 24 | 18 | 7 ms | graphics chip is the limit |

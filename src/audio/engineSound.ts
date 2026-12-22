@@ -17,6 +17,7 @@ import offMid from '../../assets/sounds/engine/off-2500-distant.mp3?url';
 import onHigh from '../../assets/sounds/engine/on-6500-distant.mp3?url';
 import onLow from '../../assets/sounds/engine/on-500-distant.mp3?url';
 import onMid from '../../assets/sounds/engine/on-2500-distant.mp3?url';
+import { OFF } from '../render/switches.ts';
 
 /**
  * The loops, with the rpm each was really recorded at. The file names carry the recordist's
@@ -58,6 +59,11 @@ export class EngineSound {
     this.master.gain.value = VOLUME;
     this.master.connect(compressor).connect(this.context.destination);
     this.#engine.connect(this.master);
+    // ?off=sound: no sound at all, the sound engine stopped (src/render/switches.ts).
+    if (OFF.has('sound')) {
+      void this.context.suspend();
+      return;
+    }
     // Browsers only start sound after a click or key press on the page.
     const resume = () => void this.context.resume();
     window.addEventListener('pointerdown', resume);
