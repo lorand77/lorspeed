@@ -2,7 +2,8 @@
  * Debugging switches from the URL: ?off=scenery,shadows,… leaves those parts out of the drawing.
  * For finding what breaks on a device without developer tools (the Xbox): try a few URLs, the
  * one that works names the culprit. Parts: terrain, road (with lines, posts, banners), scenery
- * (all of it) or cypresses, olives, vines, tufts, buildings (with walls and rails); shadows,
+ * (all of it) or cypresses, olives, vines, tufts, buildings (with walls and rails); baked (the
+ * scenery's baked shadows); shadows,
  * casters (shadows on, nothing casts one), receivers (shadows on, nothing shows them), effects
  * (skid marks, smoke), aa (smoothed edges); split (no checkpoint time box), blur (no blurred
  * see-through backgrounds behind the HUD and menus), sound (no sound, the

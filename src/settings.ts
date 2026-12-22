@@ -5,7 +5,7 @@
 
 import type { QualityName } from './render/quality.ts';
 
-export const GRAPHICS: QualityName[] = ['low', 'medium', 'high'];
+export const GRAPHICS: QualityName[] = ['low', 'medium', 'high', 'ultra'];
 
 export type Settings = {
   /** Graphics preset (src/render/quality.ts). */

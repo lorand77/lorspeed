@@ -45,7 +45,7 @@ export class SceneryView {
     const cypresses: Instance[] = [];
     for (let i = 0; i < s.cypresses.length; i += STRIDE.cypresses) {
       const [x, z, h] = s.cypresses.slice(i, i + 3);
-      cypresses.push({ x, y: heightAt(x, z) - 0.3, z, turn: random.range(0, 6.28), scale: h / 12.6, colour: new THREE.Color('#2f4b2b').multiplyScalar(random.range(0.85, 1.15)) });
+      cypresses.push({ x, y: heightAt(x, z) - 0.3, z, turn: random.range(0, 6.28), scale: h / CYPRESS_HEIGHT, colour: new THREE.Color('#2f4b2b').multiplyScalar(random.range(0.85, 1.15)) });
     }
     if (!OFF.has('cypresses')) view.#add('cypresses', cypressGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }), cypresses, null, Infinity, true);
 
@@ -138,7 +138,8 @@ export class SceneryView {
       for (const it of items) centre.add(position.set(it.x, it.y, it.z));
       lod.centres.push(centre.divideScalar(items.length));
       lod.near.push(make(geometry, material, items, castShadow));
-      lod.far.push(far ? make(far.geometry, far.material, items, false) : null);
+      // Ultra draws the full version everywhere: no far one.
+      lod.far.push(far && range < Infinity ? make(far.geometry, far.material, items, false) : null);
     }
     if (range < Infinity) this.#lods.push(lod);
   }
@@ -169,9 +170,13 @@ async function loadModel(url: string, height: number, tint?: string): Promise<{ 
   return { geometry, material: m };
 }
 
+/** A cypress's outline, [radius, height] from the ground up, m (12.6 m tall; scaled per tree). */
+export const CYPRESS_OUTLINE = [[0, 0], [0.75, 0.6], [1.15, 2.5], [1.15, 5], [0.9, 8], [0.5, 10.5], [0.12, 12.2], [0, 12.6]];
+export const CYPRESS_HEIGHT = 12.6;
+
 /** A cypress, 12.6 m tall: a lathe outline with a slightly uneven surface. */
 function cypressGeometry(): THREE.BufferGeometry {
-  const outline = [[0, 0], [0.75, 0.6], [1.15, 2.5], [1.15, 5], [0.9, 8], [0.5, 10.5], [0.12, 12.2], [0, 12.6]].map(([r, y]) => new THREE.Vector2(r, y));
+  const outline = CYPRESS_OUTLINE.map(([r, y]) => new THREE.Vector2(r, y));
   const g = new THREE.LatheGeometry(outline, 10);
   const p = g.attributes.position;
   const random = new Random(11);
@@ -202,8 +207,8 @@ function oliveFar(): THREE.BufferGeometry {
 /** Metres of vine row one repeat of the vine texture covers. */
 const VINE_TILE = 2;
 /** The vine texture's rows: the canopy covers heights 0.5–1.6 m, the bare trunks below it. */
-const VINE_TOP = 1.6;
-const VINE_CANOPY = 0.5;
+export const VINE_TOP = 1.6;
+export const VINE_CANOPY = 0.5;
 
 /**
  * A vine row 1 m long, centred on x = 0 (stretched to each piece's length, ~12 m, so the texture

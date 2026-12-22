@@ -123,11 +123,12 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               for tests and demos), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (grip), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
-src/render/   Three.js: environment.ts (renderer, sky, sun), carView.ts (model, wheels,
+src/render/   Three.js: environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
               start/finish), sceneryView.ts (trees, vines, grass, houses, walls, rails:
-              instanced, in squares, near/far versions), tyreEffects.ts (skid marks, smoke),
-              quality.ts (graphics presets), switches.ts (?off=… debugging switches),
+              instanced, in squares, near/far versions), bakedShadows.ts (the scenery's shadows
+              as shapes on the ground, made while loading), tyreEffects.ts (skid marks, smoke),
+              quality.ts (graphics presets: low, medium, high, ultra), switches.ts (?off=… debugging switches),
               groundView.ts (test ground)
 src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
 src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.ts (tyre squeal,

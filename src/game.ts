@@ -64,7 +64,7 @@ const STEPPED_DOWN = 'lorspeed.steppedDown';
 /** When the graphics card last stopped drawing in this tab (Date.now()). */
 const LOST_AT = 'lorspeed.graphicsLostAt';
 const CARD_TIME = new URLSearchParams(globalThis.location?.search ?? '').has('cardtime');
-const PRESET_NAMES: Record<QualityName, string> = { low: 'Low', medium: 'Medium', high: 'High' };
+const PRESET_NAMES: Record<QualityName, string> = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
 
 /** How long "GO" stays on screen, ms. */
 const GO_SHOWN = 800;
@@ -193,6 +193,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   const rig = new CameraRig();
   rig.setAspect(window.innerWidth / window.innerHeight);
+  environment.useCamera(rig.camera);
+  environment.setQuality(quality()); // before the shaders are prepared: Ultra's cascades change them
   /**
    * Prepares the shaders of `root` now, while loading. The graphics card turns each material into
    * a small program (a shader) the first time it is drawn, which can take from milliseconds to
@@ -202,6 +204,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
    * Xbox, whose Edge compiles every shader again for Direct3D: "WebGL context lost").
    */
   const prepare = async (root: THREE.Object3D) => {
+    environment.prepareMaterials(root);
     const seen = new Set<string>();
     const objects: THREE.Object3D[] = [];
     root.traverse((o) => {
@@ -282,6 +285,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const applySettings = () => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().pixelRatio));
     environment.setQuality(quality());
+    environment.prepareMaterials(scene);
     tyres.setLight(quality().lightSmoke);
     if (settings.graphics !== drawnWith) void redraw();
     gamepad.deadZone = settings.deadZone / 100;

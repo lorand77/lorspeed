@@ -5,6 +5,7 @@ import { fieldAt } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quality } from './quality.ts';
 import { OFF } from './switches.ts';
+import { bakedShadows } from './bakedShadows.ts';
 import { SceneryView } from './sceneryView.ts';
 
 /**
@@ -54,6 +55,8 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   if (!OFF.has('scenery')) group.add(view.root);
   // Low graphics: only the car casts a shadow (the sun's shadow map is drawn with far less).
   if (!quality.sceneryShadows) group.traverse((o) => (o.castShadow = false));
+  // Every preset: the scenery's shadows to the horizon, worked out once (bakedShadows.ts).
+  if (!OFF.has('scenery') && !OFF.has('baked')) group.add(bakedShadows(stage));
   freeCopiesOnceDrawn(group);
   return { root: group, update: (camera) => view.update(camera) };
 }

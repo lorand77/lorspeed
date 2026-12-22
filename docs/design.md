@@ -195,18 +195,19 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
 
 ### Graphics presets
 
-Low / medium / high (`src/render/quality.ts`; Settings → Graphics). Low is for phones, weak
-laptops and the Xbox. A device starts on Medium, except the Xbox, which starts on Low; the
-player's own choice is kept.
+Low / medium / high / ultra (`src/render/quality.ts`; Settings → Graphics). Low is for phones,
+weak laptops and the Xbox; Ultra for gaming PCs. A device starts on Medium, except the Xbox,
+which starts on Low; the player's own choice is kept.
 
-| | Low | Medium | High |
-|---|---|---|---|
-| Resolution scale (pixel ratio, at most the screen's) | 1 | 1.5 | 2 |
-| Sun shadows (map size) | the car's only (1024) | everything (2048) | everything (4096) |
-| Full olive trees and vine rows up to | 60 m | 120 m | 220 m |
-| Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 |
-| Smoothed edges (antialiasing, applied at the next start) | no | yes | yes |
-| Tyre smoke | half, puffs ≤ 160 px | full, puffs ≤ 512 px | full |
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| Resolution scale (pixel ratio, at most the screen's) | 1 | 1.5 | 2 | 2 |
+| Real sun shadows | the car's only, 48 m square (1024) | everything, 48 m square round the car (2048) | same, sharper (4096) | everything, **cascaded to 400 m** (4 × 4096) |
+| Baked scenery shadows | everywhere | beyond the square | beyond the square | beyond 400 m |
+| Full olive trees and vine rows up to | 60 m | 120 m | 220 m | 1,200 m |
+| Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 | 400 m / 6 |
+| Smoothed edges (antialiasing, applied at the next start) | no | yes | yes | yes |
+| Tyre smoke | half, puffs ≤ 160 px | full, puffs ≤ 512 px | full | full |
 
 Beyond that, olive trees and vines are drawn as simple shapes; everything is instanced in
 160 m squares so whole squares outside the view are skipped. Skid marks (the last 6,000 pieces)
@@ -214,6 +215,24 @@ and tyre smoke are on in every preset. Low first drew a soft blob under the car 
 shadows, but the user found it looked like a circle; the car's own shadow costs little.
 All shaders are prepared while a stage loads (`renderer.compileAsync`), so nothing freezes the
 first time it comes into view.
+
+**Shadows to the horizon** (chosen 2026-12-22). The real shadows come from a shadow map (the
+scene drawn from the sun into a hidden picture every frame), which covers only a 48 m square
+round the car; on its own, shadows appeared 20–25 m ahead. So, on every preset, **baked scenery
+shadows** (`src/render/bakedShadows.ts`): the sun never moves, so while the stage loads each
+tree, vine row, house and wall gets a flat, soft-edged dark shape on the ground where its shadow
+falls (the outline round its parts cast along the sun's direction). All of a stage's shapes are
+one mesh (one draw call, about 200,000 triangles, 5 MB), nothing is computed while driving.
+Where real shadows are drawn, the shapes fade out, so nothing is darkened twice. Their
+darkness matches the real ones (about 80 % of the sunlit brightness, measured). A first idea,
+painting them into the terrain's colours, was dropped: those colours are only stored every 4 m.
+**Ultra** adds **cascaded shadows** (Three.js's `CSM` add-on): four shadow maps, each drawn from
+the sun over a bigger area the further it reaches (to 20, 60, 160 and 400 m from the camera),
+sharp near and coarser far; they light the scene in place of the sun, and every lit material is
+wired into them. Ultra also draws the full trees and vine rows up to 1,200 m (the haze hides almost everything by 1,000 m). It is for the
+gaming PC (checked there with `?bench=1`), not in the benchmark set. Chosen over one bigger
+shadow square (blurrier near shadows) and over impostors or simplified middle models for far
+trees (more work; options if far trees should look better on the other presets too).
 
 **Benchmark** (`?bench=1`, or `?bench=<stage id>`): the autopilot drives the stage in real time
 and the finish screen shows the average fps, the slowest 1 % of frames, the worst frame and where
