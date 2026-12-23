@@ -80,7 +80,8 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
 ## Commands
 
 ```sh
-npm run dev          # Vite dev server, http://localhost:5173
+npm run dev          # Vite dev server, http://localhost:5173 (/api goes to npm start on 3000;
+                     # without it the game runs offline: no accounts, local bests)
 npm test             # node --test: test/**/*.test.ts (simulation and server)
 npm run typecheck    # tsc --noEmit (TypeScript 7)
 npm run shot         # screenshot of / into shots/ (git-ignored); starts Vite if it isn't running
@@ -103,7 +104,7 @@ Folders not created yet are marked *(later)*.
 index.html    the page Vite serves and builds; loads src/main.ts
 src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2 drives it
               straight away (test: the test ground), ?debug=1 (information line, I toggles
-              it); for screenshots ?menu=stages|settings|credits|pause, ?demo=20&cam=bonnet
+              it); for screenshots ?menu=stages|boards|account|settings|credits|pause, ?demo=20&cam=bonnet
               (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
@@ -134,16 +135,24 @@ src/render/   Three.js: environment.ts (renderer, sky, sun, Ultra's cascaded sha
 src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
 src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.ts (tyre squeal,
               wind, gravel, birds)
-src/ui/       hud.ts (HUD, countdown, finish screen), menus.ts (main, stage select, settings,
-              credits, pause), prompts.ts (button prompts), credits.ts, errors.ts (the error
+src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
+              logged in, guest or offline)
+src/ui/       hud.ts (HUD, countdown, finish screen), menus.ts (main with the account chip,
+              stage select, leaderboards, account, settings, credits, pause), board.ts (the
+              leaderboard table), prompts.ts (button prompts), credits.ts, errors.ts (the error
               panel: errors and a lost graphics context shown on screen; short notices),
               style.css
-server/       Express (app.ts: routes; index.ts: listens), later accounts, saves, runs,
-              leaderboards, daily stage
+server/       Express: app.ts (the app: security headers, /health, /api, the build), index.ts
+              (listens), config.ts (every setting from .env), db.ts (node:sqlite: schema and
+              statements), log.ts, health.ts, accounts.ts (the owner's account actions),
+              auth/ (sign-up and log-in routes, sessions, password hashing, throttles,
+              same-origin check, username policy; from LorConquest), runs.ts (posted
+              runs, plausibility check, leaderboards); later daily stage
 tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges),
               makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
-              scenery.ts places the scenery);
-              later AI driver
+              scenery.ts places the scenery); on the server: user.ts (accounts by hand),
+              backup.ts (a copy of the database); later AI driver
+scripts/      backup.sh (the nightly backup to B2, run by cron on the server)
 test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,
               physics terrain, a full run with the autopilot)
 assets/       cars, models, textures, sky, sounds, fonts, stages (see assets/CREDITS.md);

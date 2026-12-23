@@ -88,8 +88,9 @@ def main() -> int:
                 started = time.time()
                 page.goto(url, wait_until="load")
                 try:
-                    page.wait_for_function("document.documentElement.dataset.ready", timeout=args.timeout * 1000)
-                    state = page.evaluate("document.documentElement.dataset.ready")
+                    # A selector, not a script: the server's security rules (CSP) forbid evaluating strings.
+                    page.wait_for_selector("html[data-ready]", state="attached", timeout=args.timeout * 1000)
+                    state = page.get_attribute("html", "data-ready")
                 except PlaywrightTimeout:
                     state = "timeout"
 

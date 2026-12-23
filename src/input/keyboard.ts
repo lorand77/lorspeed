@@ -11,11 +11,15 @@ export class Keyboard {
   constructor(target: Window) {
     target.addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      // Typing into a text field (log-in, sign-up): only the keys that leave or submit it count;
+      // the others (W, S, Backspace, Space…) are the field's.
+      const field = e.target instanceof HTMLInputElement;
+      if (field && !FIELD_KEYS.has(e.code)) return;
       this.#down.add(e.code);
       this.#pressed.add(e.code);
       this.lastUsed = performance.now();
       // Keep the browser from scrolling or going back on game keys.
-      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      if (GAME_KEYS.has(e.code) && !field) e.preventDefault();
     });
     target.addEventListener('keyup', (e) => {
       this.#down.delete(e.code);
@@ -37,6 +41,9 @@ export class Keyboard {
     this.#pressed.clear();
   }
 }
+
+/** Keys the game still reads while a text field has focus: move between fields, submit, leave. */
+const FIELD_KEYS = new Set(['Enter', 'NumpadEnter', 'Escape', 'ArrowUp', 'ArrowDown', 'Tab']);
 
 const GAME_KEYS = new Set([
   'ArrowUp',

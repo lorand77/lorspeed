@@ -1,0 +1,264 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Milestone 4a mockups (reference only): the account chip, log-in/sign-up, leaderboards.
+     ?v=chip-top-out|chip-top-in|chip-bottom-out|chip-bottom-in, acc-sidebar|acc-card|acc-split,
+     st-under|st-tabs|st-column, lb-tabs|lb-list, fin-under|fin-wide.
+     Served by the Vite dev server: npm run shot -- "/prototype/accounts/accounts.html?v=acc-card" -->
+<style>
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; src: url('/assets/fonts/barlow-semi-condensed-500.woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url('/assets/fonts/barlow-semi-condensed-600.woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url('/assets/fonts/barlow-semi-condensed-700.woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 400 700; src: url('/assets/fonts/inter-400-700.woff2'); }
+:root { --accent: #ffb020; --good: #39d98a; --panel: rgba(12,16,22,.6); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1280px; height: 720px; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+#bg { position: absolute; inset: 0; background: url(../menus/bg.png) center/cover; }
+.abs { position: absolute; }
+.num, .title { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; }
+.panel { background: var(--panel); backdrop-filter: blur(8px); border-radius: 12px; }
+.lbl { font-size: 12px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; opacity: .75; }
+.shadow { text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.logo { font-family: 'Barlow Semi Condensed'; font-weight: 700; letter-spacing: 2px; transform: skewX(-10deg); display: inline-block; line-height: 1; }
+.logo b { color: var(--accent); font-weight: 700; }
+.pad { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-weight: 800; }
+.pa { background: #3fae49; } .pb { background: #d8403a; } .px { background: #2f6fd6; } .py { background: #e0b316; color: #222; }
+.plb, .prb { background: rgba(255,255,255,.85); color: #111; border-radius: 6px; width: 34px; font-size: 11px; }
+.prompts { display: flex; gap: 18px; font-size: 14px; font-weight: 600; align-items: center; }
+.prompts span.p { display: inline-flex; gap: 8px; align-items: center; }
+.soon { font-family: Inter; font-size: 11px; font-weight: 700; letter-spacing: 1px; padding: 2px 7px; border-radius: 10px; background: rgba(255,255,255,.16); vertical-align: middle; margin-left: 10px; }
+.shade-all { position: absolute; inset: 0; background: rgba(8,12,18,.45); backdrop-filter: blur(2px); }
+.card { border-radius: 12px; background: rgba(12,16,22,.6); backdrop-filter: blur(8px); border: 2px solid transparent; }
+.card.sel { border-color: var(--accent); background: rgba(12,16,22,.75); }
+.sidebar { left: 0; top: 0; bottom: 0; width: 380px; background: rgba(10,14,20,.62); backdrop-filter: blur(10px); }
+.item { padding: 16px 40px; }
+.item.sel { background: linear-gradient(90deg, rgba(255,176,32,.95), rgba(255,176,32,.75)); color: #1a1200; }
+.item .t { font-size: 20px; font-weight: 700; } .item .d { font-size: 13px; opacity: .8; margin-top: 3px; }
+.field { margin-bottom: 14px; }
+.field .k { font-size: 13px; font-weight: 600; opacity: .8; margin-bottom: 6px; }
+.field .box { height: 46px; border-radius: 8px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.14); padding: 0 14px; display: flex; align-items: center; font-size: 17px; }
+.field.focus .box { border-color: var(--accent); background: rgba(255,255,255,.12); }
+.btn { height: 46px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 18px; font-weight: 700; font-size: 16px; background: rgba(255,255,255,.1); }
+.btn.main { background: var(--accent); color: #1a1200; }
+.tabs { display: flex; gap: 6px; background: rgba(255,255,255,.07); border-radius: 10px; padding: 4px; }
+.tabs div { flex: 1; text-align: center; padding: 9px 0; border-radius: 7px; font-weight: 700; font-size: 15px; opacity: .65; }
+.tabs div.on { background: rgba(255,255,255,.16); opacity: 1; box-shadow: inset 0 -3px 0 var(--accent); }
+.hint { font-size: 12.5px; opacity: .65; margin-top: 4px; }
+.err { font-size: 13px; color: #ff8a7a; margin-top: 6px; }
+.board .row { display: grid; grid-template-columns: 34px 1fr 26px 74px 58px; align-items: center; height: 31px; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.board .row .r { opacity: .7; font-weight: 600; }
+.board .row .tm { text-align: right; font-family: 'Barlow Semi Condensed'; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; }
+.board .row .gap { text-align: right; font-size: 12px; opacity: .6; font-variant-numeric: tabular-nums; }
+.board .row.me { background: rgba(255,176,32,.18); border-radius: 6px; box-shadow: inset 3px 0 0 var(--accent); }
+.board .head { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; opacity: .55; height: 24px; border-bottom: 1px solid rgba(255,255,255,.14); }
+.board .gapline { text-align: center; opacity: .4; height: 16px; line-height: 10px; letter-spacing: 3px; }
+.dev { width: 18px; height: 18px; opacity: .75; }
+.chip { display: flex; align-items: center; gap: 12px; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 17px; background: rgba(255,255,255,.14); flex: none; }
+.avatar.in { background: var(--accent); color: #1a1200; }
+</style>
+</head>
+<body><div id="bg"></div><div id="ui"></div>
+<script type="module">
+const v = new URLSearchParams(location.search).get('v') || 'chip-top-out';
+const ui = document.getElementById('ui');
+const prompts = (list) => `<div class="prompts shadow">${list.map(([b, t]) => `<span class="p"><span class="pad p${b.toLowerCase()}">${b}</span>${t}</span>`).join('')}</div>`;
+const ITEMS = [
+  ['Stages', 'Drive a stage of your choice against your best time'],
+  ['Leaderboards', 'The fastest times on every stage'],
+  ['Daily Stage', 'One new stage a day for everyone', true],
+  ['Settings', 'Controls, vibration and sound'],
+  ['Credits', 'The people whose car, sounds and fonts are in the game'],
+];
+
+// Road maps from the real stage files.
+const stages = await Promise.all([1, 2, 3].map(async (n) => (await fetch(`/assets/stages/tuscany-${n}.json`)).json()));
+function roadMap(stage, w, h, pad = 14) {
+  const p = stage.road.points; const xs = [], zs = [];
+  for (let i = 0; i < p.length; i += 3) { xs.push(p[i]); zs.push(p[i + 2]); }
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const k = Math.min((w - 2 * pad) / (maxX - minX), (h - 2 * pad) / (maxZ - minZ));
+  const ox = (w - (maxX - minX) * k) / 2, oz = (h - (maxZ - minZ) * k) / 2;
+  const pts = xs.map((x, i) => [ox + (x - minX) * k, oz + (zs[i] - minZ) * k]);
+  const d = pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1).map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  const s = pts[Math.round(stage.start / 2)], f = pts[Math.round(stage.checkpoints.at(-1) / 2)];
+  const cps = stage.checkpoints.slice(0, -1).map((c) => pts[Math.round(c / 2)]).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff" opacity=".8"/>`).join('');
+  return `<svg width="${w}" height="${h}" style="display:block"><path d="${d}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>${cps}<circle cx="${s[0]}" cy="${s[1]}" r="6" fill="#39d98a" stroke="#0c1016" stroke-width="2"/><rect x="${f[0] - 6}" y="${f[1] - 6}" width="12" height="12" fill="#ffb020" stroke="#0c1016" stroke-width="2"/></svg>`;
+}
+const km = (s) => ((s.road.points.length / 3 - 1) * s.road.spacing / 1000).toFixed(1);
+
+// Device icons: controller and keyboard.
+const PAD = `<svg class="dev" viewBox="0 0 24 24" fill="#fff"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-1.2 4.2a2.4 2.4 0 0 1-4 1l-2.2-2.1h-4.8l-2.2 2.1a2.4 2.4 0 0 1-4-1l-1.2-4.2A5 5 0 0 1 7 7zm0 3v1.5H5.5v1.5H7v1.5h1.5V13H10v-1.5H8.5V10zm9.5.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>`;
+const KEYS = `<svg class="dev" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M6 13.5h1M17 13.5h1M9 14h6" stroke-linecap="round"/></svg>`;
+
+// A leaderboard: [rank, name, device, time, gap]; `me` marks the player's row.
+const BOARD = [
+  [1, 'Polvere_88', 'p', '2:21.07', ''], [2, 'Sabbia', 'k', '2:21.94', '+0.87'], [3, 'MonteRally', 'p', '2:22.40', '+1.33'],
+  [4, 'Tifosi', 'p', '2:23.15', '+2.08'], [5, 'Ari_V', 'k', '2:23.62', '+2.55'], [6, 'Kerb_Hopper', 'p', '2:24.08', '+3.01'],
+  [7, 'Chicane', 'p', '2:24.90', '+3.83'], [8, 'Nonna_Gas', 'k', '2:25.31', '+4.24'], [9, 'Crete_Lap', 'p', '2:25.77', '+4.70'],
+  [10, 'Strada', 'p', '2:26.12', '+5.05'],
+];
+const ME = [37, 'Vroom_7', 'p', '2:28.56', '+7.49'];
+const NEAR = [[35, 'Dust_Devil', 'k', '2:28.31', '+7.24'], [36, 'Pinocchio', 'p', '2:28.49', '+7.42'], ME, [38, 'Gravel', 'p', '2:28.70', '+7.63'], [39, 'Uliveto', 'k', '2:29.02', '+7.95']];
+const row = ([r, n, d, t, g], me) => `<div class="row${me ? ' me' : ''}"><span class="r">${r}</span><span style="font-weight:${me ? 700 : 500}">${n}</span>${d === 'p' ? PAD : KEYS}<span class="tm">${t}</span><span class="gap">${g}</span></div>`;
+const head = `<div class="row head"><span>#</span><span>Player</span><span></span><span style="text-align:right">Time</span><span style="text-align:right">Gap</span></div>`;
+function board(rows, { top = 10, withMe = true } = {}) {
+  return `<div class="board">${head}${rows.slice(0, top).map((r) => row(r)).join('')}${withMe ? `<div class="gapline">· · ·</div>${row(ME, true)}` : ''}</div>`;
+}
+
+// The main menu's sidebar, with the account chip at the top (under the logo) or the bottom.
+function sidebar(where, loggedIn) {
+  const chip = loggedIn
+    ? `<div class="chip"><div class="avatar in">V</div><div><div style="font-weight:700;font-size:16px">Vroom_7</div><div style="font-size:12.5px;opacity:.7">3 stages driven · best rank #37</div></div></div>`
+    : `<div class="chip"><div class="avatar"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z"/></svg></div><div><div style="font-weight:700;font-size:16px">Log in / Sign up</div><div style="font-size:12.5px;opacity:.7">Post your times on the leaderboards</div></div></div>`;
+  const top = where === 'top';
+  return `<div class="abs sidebar" style="padding:52px 0 0">
+    <div style="padding:0 40px ${top ? 18 : 34}px"><div class="logo" style="font-size:48px">LOR<b>SPEED</b></div><div class="lbl" style="margin-top:10px">Arcade rally</div></div>
+    ${top ? `<div style="margin:0 28px 18px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.07)">${chip}</div>` : ''}
+    ${ITEMS.map(([t, d, soon], i) => `<div class="item${i === 0 ? ' sel' : ''}" style="${soon ? 'opacity:.5' : ''};padding:${top ? 12 : 14}px 40px"><div class="t">${t}${soon ? '<span class="soon">LATER</span>' : ''}</div><div class="d">${d}</div></div>`).join('')}
+    ${top ? '' : `<div class="abs" style="left:0;right:0;bottom:88px;padding:14px 40px;border-top:1px solid rgba(255,255,255,.12)">${chip}</div>`}
+    <div class="abs" style="left:40px;bottom:36px">${prompts([['A', 'Select'], ...(top ? [] : [['Y', loggedIn ? 'Account' : 'Log in']])])}</div>
+  </div>`;
+}
+
+// The log-in / sign-up form, sign-up tab open.
+function form({ width = 360 } = {}) {
+  return `<div class="tabs" style="margin-bottom:22px"><div>Log in</div><div class="on">Sign up</div></div>
+    <div class="field focus"><div class="k">Username</div><div class="box">Vroom_7<span style="width:2px;height:22px;background:#fff;margin-left:2px"></span></div><div class="hint">3–20 letters, digits or _ · shown on the leaderboards</div></div>
+    <div class="field"><div class="k">Password</div><div class="box" style="letter-spacing:3px">••••••••</div><div class="hint">At least 6 characters · there's no email, so keep it safe</div></div>
+    <div class="btn main" style="width:100%;margin-top:8px"><span class="pad pa" style="width:22px;height:22px">A</span>Sign up</div>`;
+}
+
+const V = {
+  'chip-top-out': () => sidebar('top', false),
+  'chip-top-in': () => sidebar('top', true),
+  'chip-bottom-out': () => sidebar('bottom', false),
+  'chip-bottom-in': () => sidebar('bottom', true),
+
+  // A: the form takes over the sidebar; the car stays in view.
+  'acc-sidebar': () => `<div class="abs sidebar" style="padding:52px 40px 0">
+      <div class="lbl">Account</div><div class="title" style="font-size:40px;margin:2px 0 24px">SIGN UP</div>
+      ${form()}
+      <div style="font-size:13px;opacity:.7;margin-top:18px;line-height:1.5">With an account your times go on the leaderboards, and your bests follow you to every device.</div>
+      <div class="abs" style="left:40px;bottom:36px">${prompts([['LB', 'Log in'], ['RB', 'Sign up'], ['B', 'Back']])}</div>
+    </div>`,
+
+  // B: a card in the middle over the dimmed scene, like the finish screen.
+  'acc-card': () => `<div class="shade-all"></div>
+    <div class="abs panel" style="left:50%;top:50%;transform:translate(-50%,-50%);width:430px;padding:28px 34px 26px;background:rgba(12,16,22,.72)">
+      <div style="text-align:center;margin-bottom:20px"><div class="logo" style="font-size:34px">LOR<b>SPEED</b></div></div>
+      ${form()}
+    </div>
+    <div class="abs" style="left:50%;transform:translateX(-50%);bottom:40px">${prompts([['LB', 'Log in'], ['RB', 'Sign up'], ['B', 'Back']])}</div>`,
+
+  // C: the form on the left, what an account gives on the right.
+  'acc-split': () => `<div class="shade-all"></div>
+    <div class="abs shadow" style="left:72px;top:56px"><div class="lbl">Account</div><div class="title" style="font-size:44px;text-transform:uppercase">Sign up</div></div>
+    <div class="abs panel" style="left:72px;top:150px;width:420px;padding:26px 30px">${form()}</div>
+    <div class="abs panel" style="left:530px;right:72px;top:150px;padding:26px 30px;background:rgba(12,16,22,.45)">
+      <div class="lbl" style="margin-bottom:14px">With an account</div>
+      ${[['Every stage', 'Drive all the stages, not just today’s free run'], ['Leaderboards', 'Your best time on each stage, ranked against everyone'], ['Every device', 'Your bests follow you: PC, Xbox, phone'], ['Free', 'A username and a password. No email, nothing to pay']].map(([a, b]) => `<div style="display:flex;gap:14px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.1)"><div style="width:8px;height:8px;border-radius:50%;background:var(--accent);margin-top:7px;flex:none"></div><div><div style="font-weight:700;font-size:16px">${a}</div><div style="font-size:14px;opacity:.75;margin-top:2px">${b}</div></div></div>`).join('')}
+    </div>
+    <div class="abs" style="left:72px;bottom:40px">${prompts([['LB', 'Log in'], ['RB', 'Sign up'], ['B', 'Back']])}</div>`,
+
+  // Stage select A: the facts shrink to one line, the top 10 sits under them.
+  'st-under': () => stageSelect(`<div style="display:flex;gap:24px;height:100%">
+      <div style="background:rgba(0,0,0,.25);border-radius:10px;flex:none">${roadMap(stages[0], 300, 410, 22)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="lbl">Stage 1</div><div class="title" style="font-size:34px;margin:0 0 4px">${stages[0].name}</div>
+        <div style="font-size:13.5px;opacity:.8;margin-bottom:12px">${km(stages[0])} km · climbs 29 m · 4 checkpoints · your best <b class="num" style="font-size:15px">2:28.56</b></div>
+        ${board(BOARD, { top: 8 })}
+      </div></div>`),
+
+  // Stage select B: the right panel has two tabs, Stage and Leaderboard (LB/RB).
+  'st-tabs': () => stageSelect(`<div style="display:flex;gap:24px;height:100%">
+      <div style="background:rgba(0,0,0,.25);border-radius:10px;flex:none">${roadMap(stages[0], 300, 410, 22)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="lbl">Stage 1</div><div class="title" style="font-size:34px;margin:0 0 10px">${stages[0].name}</div>
+        <div class="tabs" style="margin-bottom:10px"><div>Stage</div><div class="on">Leaderboard</div></div>
+        ${board(BOARD, { top: 8 })}
+      </div></div>`, [['LB', ''], ['RB', 'Stage / Leaderboard']]),
+
+  // Stage select C: three columns: the list, the stage, its board.
+  'st-column': () => stageSelect(`<div style="display:flex;gap:20px;height:100%">
+      <div style="width:220px;flex:none">
+        <div style="background:rgba(0,0,0,.25);border-radius:10px">${roadMap(stages[0], 220, 250, 18)}</div>
+        <div class="lbl" style="margin-top:14px">Stage 1</div><div class="title" style="font-size:28px">${stages[0].name}</div>
+        ${[['Length', `${km(stages[0])} km`], ['Checkpoints', '4 + finish'], ['Your best', '2:28.56']].map(([a, b]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:14px"><span style="opacity:.8">${a}</span><b>${b}</b></div>`).join('')}
+      </div>
+      <div style="flex:1;min-width:0"><div class="lbl" style="margin-bottom:8px">Leaderboard · 412 drivers</div>${board(BOARD, { top: 10 })}</div></div>`, null, 300),
+
+  // Leaderboards A: stages as tabs along the top, one big board.
+  'lb-tabs': () => `<div class="shade-all"></div>
+    <div class="abs shadow" style="left:72px;top:48px"><div class="lbl">Tuscany</div><div class="title" style="font-size:44px;text-transform:uppercase">Leaderboards</div></div>
+    <div class="abs" style="left:72px;right:72px;top:132px;display:flex;gap:10px;align-items:center">
+      <span class="pad plb">LB</span>
+      ${stages.map((s, i) => `<div style="padding:9px 18px;border-radius:8px;font-weight:700;${i === 0 ? 'background:var(--accent);color:#1a1200' : 'background:rgba(12,16,22,.55)'}">${s.name}</div>`).join('')}
+      <span class="pad prb">RB</span>
+      <div style="margin-left:auto;font-size:14px;opacity:.8">412 drivers · your best <b class="num" style="font-size:16px">2:28.56</b></div>
+    </div>
+    <div class="abs panel" style="left:72px;right:72px;top:186px;bottom:96px;padding:14px 24px;display:grid;grid-template-columns:1fr 1fr;gap:0 40px">
+      <div>${board(BOARD, { top: 10, withMe: false })}</div>
+      <div><div class="board">${head}${[[11, 'Asfalto', 'p', '2:26.40', '+5.33'], [12, 'Via_Cassia', 'k', '2:26.58', '+5.51'], [13, 'Tornante', 'p', '2:26.91', '+5.84'], [14, 'Lupo_GT', 'p', '2:27.02', '+5.95'], [15, 'Siena_Kid', 'k', '2:27.30', '+6.23']].map((r) => row(r)).join('')}<div class="gapline">· · ·</div>${NEAR.map((r) => row(r, r === ME)).join('')}</div></div>
+    </div>
+    <div class="abs" style="left:72px;bottom:40px">${prompts([['A', 'Drive this stage'], ['B', 'Back']])}</div>`,
+
+  // Leaderboards B: the stage list on the left (as in stage select), the board on the right.
+  'lb-list': () => `<div class="shade-all"></div>
+    <div class="abs shadow" style="left:72px;top:56px"><div class="lbl">Tuscany</div><div class="title" style="font-size:44px;text-transform:uppercase">Leaderboards</div></div>
+    <div class="abs" style="left:72px;top:150px;width:300px">
+      ${stages.map((s, i) => `<div class="card ${i === 0 ? 'sel' : ''}" style="padding:14px 16px;margin-bottom:12px"><div style="font-size:18px;font-weight:700">${s.name}</div><div style="font-size:13px;opacity:.8;margin-top:3px">${['412 drivers · you #37', '230 drivers · you #12', '198 drivers · not driven'][i]}</div></div>`).join('')}
+    </div>
+    <div class="abs panel" style="left:410px;right:72px;top:150px;bottom:96px;padding:16px 26px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><div class="title" style="font-size:28px">${stages[0].name}</div><div style="font-size:13px;opacity:.75">Top 10 · and you</div></div>
+      ${board(BOARD, { top: 10 })}
+    </div>
+    <div class="abs" style="left:72px;bottom:40px">${prompts([['A', 'Drive this stage'], ['B', 'Back']])}</div>`,
+
+  // Finish A: the approved finish card, the board around your place under it.
+  'fin-under': () => `<div class="shade-all" style="background:rgba(8,12,18,.35)"></div>
+    <div class="abs panel" style="left:50%;top:50%;transform:translate(-50%,-50%);width:640px;padding:26px 32px;background:rgba(12,16,22,.72)">
+      <div class="lbl">Tuscany · Val d'Orcia</div><div style="font-size:24px;font-weight:700;margin:4px 0 6px">Stage complete</div>
+      <div style="display:flex;align-items:baseline;gap:16px"><div class="num" style="font-size:64px;line-height:1">2:28.56</div><div class="num" style="font-size:26px;color:var(--good)">−0.84</div><div style="opacity:.8">new personal best</div></div>
+      <div style="display:flex;justify-content:space-between;margin:14px 0 6px;font-size:15px"><span>Your place</span><span><b>#37</b> <span style="opacity:.7">of 412 · up from #44</span></span></div>
+      ${`<div class="board">${NEAR.map((r) => row(r, r === ME)).join('')}</div>`}
+      <div style="display:flex;gap:10px;margin-top:18px">
+        <div class="btn main"><span class="pad pa">A</span>Retry</div><div class="btn"><span class="pad py">Y</span>Leaderboard</div><div class="btn"><span class="pad pb">B</span>Menu</div></div>
+    </div>`,
+
+  // Finish B: a wider card, the run on the left, the board on the right.
+  'fin-wide': () => `<div class="shade-all" style="background:rgba(8,12,18,.35)"></div>
+    <div class="abs panel" style="left:50%;top:50%;transform:translate(-50%,-50%);width:900px;padding:26px 32px;background:rgba(12,16,22,.72);display:flex;gap:34px">
+      <div style="width:330px;flex:none">
+        <div class="lbl">Tuscany · Val d'Orcia</div><div style="font-size:24px;font-weight:700;margin:4px 0 6px">Stage complete</div>
+        <div class="num" style="font-size:64px;line-height:1">2:28.56</div>
+        <div style="margin-top:6px"><span class="num" style="font-size:24px;color:var(--good)">−0.84</span> <span style="opacity:.8">new personal best</span></div>
+        <div style="margin-top:18px;font-size:15px;display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,.12);padding-top:12px"><span>Your place</span><span><b>#37</b> <span style="opacity:.7">of 412</span></span></div>
+        <div style="margin-top:6px;font-size:13.5px;opacity:.75">Up from #44. 0.07 s to #36.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:20px"><div class="btn main"><span class="pad pa">A</span>Retry</div><div class="btn"><span class="pad pb">B</span>Menu</div></div>
+      </div>
+      <div style="flex:1;min-width:0"><div class="lbl" style="margin-bottom:8px">Leaderboard</div>${`<div class="board">${head}${BOARD.slice(0, 3).map((r) => row(r)).join('')}<div class="gapline">· · ·</div>${NEAR.map((r) => row(r, r === ME)).join('')}</div>`}</div>
+    </div>`,
+};
+
+// The stage select of milestone 2, with `right` in its big panel.
+function stageSelect(right, extraPrompts = null, listWidth = 340) {
+  return `<div class="shade-all"></div>
+    <div class="abs shadow" style="left:72px;top:56px"><div class="lbl">Tuscany</div><div class="title" style="font-size:44px;text-transform:uppercase">Stages</div></div>
+    <div class="abs" style="left:72px;top:150px;width:${listWidth}px">
+      ${stages.map((s, i) => `<div class="card ${i === 0 ? 'sel' : ''}" style="padding:14px 16px;margin-bottom:12px;display:flex;gap:14px;align-items:center">
+        <div style="background:rgba(0,0,0,.25);border-radius:6px">${roadMap(s, 70, 54, 6)}</div>
+        <div><div style="font-size:18px;font-weight:700">${s.name}</div><div style="font-size:13px;opacity:.8;margin-top:3px">${km(s)} km · ${['you #37 of 412', 'you #12 of 230', 'not driven yet'][i]}</div></div></div>`).join('')}
+    </div>
+    <div class="abs panel" style="left:${72 + listWidth + 38}px;right:72px;top:150px;bottom:96px;padding:20px 24px">${right}</div>
+    <div class="abs" style="left:72px;bottom:40px">${prompts([['A', 'Drive'], ...(extraPrompts ?? []), ['B', 'Back']])}</div>`;
+}
+
+ui.innerHTML = V[v]();
+await document.fonts.ready;
+document.documentElement.dataset.ready = '1';
+</script>
+</body>
+</html>

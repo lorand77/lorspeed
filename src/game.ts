@@ -4,6 +4,7 @@ import { EngineSound } from './audio/engineSound.ts';
 import { Benchmark, FRAME_PARTS, GraphicsTimer, type FramePart } from './bench.ts';
 import { WorldSound } from './audio/worldSound.ts';
 import { Controls, type Device } from './input/controls.ts';
+import { Account, type RunPost } from './net/account.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
 import { KeepAwake } from './wakeLock.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
@@ -26,8 +27,8 @@ import { testGround } from './sim/testGround.ts';
 import { CAR } from './sim/tuning.ts';
 import { SimWorld } from './sim/world.ts';
 import { setDeviceDescription, showError, showNotice } from './ui/errors.ts';
-import { Hud, type FinishButton } from './ui/hud.ts';
-import { Menus, type MenuScreen } from './ui/menus.ts';
+import { formatTime, Hud, type FinishButton, type FinishInfo } from './ui/hud.ts';
+import { Menus, type AccountTab, type MenuScreen } from './ui/menus.ts';
 
 export type GameOptions = {
   /** Drive this stage straight away, without the menus; 'test' = milestone 1's test ground. */
@@ -117,6 +118,9 @@ function disposeView(view: THREE.Object3D): void {
 /** Sets up the game (renderer, car, sound, menus), opens the first screen and runs the frame loop. */
 export async function startGame(container: HTMLElement, options: GameOptions = {}): Promise<void> {
   const stages = (await (await fetch(stageIndexUrl)).json()) as StageSummary[];
+  /** Who is playing (logged in, a guest, or no server): asked while the rest loads. */
+  const account = new Account();
+  const accountReady = account.start();
   /** What the game runs on: picks the first preset (the Xbox starts on Low), and goes into the benchmark's results and the error panel. */
   const gpu = graphicsCardName();
   const settings = loadSettings(startingPreset(gpu));
@@ -303,6 +307,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let mode: Mode = 'menu';
   let run: StageRun | null = null;
   let best: Best | null = null;
+  /** Whose finish screen is showing (its buttons differ). */
+  let finishWho: FinishInfo['who'] = 'offline';
   const events: RunEvent[] = [];
   let goUntil = 0;
   let finishedAt = 0;
@@ -347,7 +353,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     session.sim.restart();
     afterJump();
     run = session.stage ? new StageRun(session.stage) : null;
-    best = session.stage ? loadBest(session.stage.id) : null;
+    best = session.stage ? bestOf(session.stage.id) : null;
     events.length = 0;
     hud.reset();
     tyres.clear();
@@ -363,8 +369,15 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     menus.close();
   };
 
+  /** The personal best the checkpoint gaps compare with: the account's, or this browser's. */
+  const bestOf = (stageId: string): Best | null => {
+    if (!account.user) return loadBest(stageId);
+    const b = account.bests[stageId];
+    return b ? { time: b.time, splits: b.splits, date: '' } : null;
+  };
+
   /** Back to the menus: the car waits at the start line, the camera circles it. */
-  const toMenu = (screen: MenuScreen) => {
+  const toMenu = (screen: MenuScreen, tab?: AccountTab) => {
     mode = 'menu';
     session.sim.restart();
     for (let i = 0; i < SETTLE_SECONDS / TICK_SECONDS; i++) tick(HOLD);
@@ -374,7 +387,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     hud.reset();
     tyres.clear();
     rig.mode = 'orbit';
-    menus.open(screen, session.id);
+    menus.open(screen, session.id, tab);
   };
 
   /** Draws the current stage again (after the graphics preset changed). */
@@ -475,11 +488,35 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     else if (button === 'next') {
       const i = stages.findIndex((s) => s.id === session.id);
       void drive(stages[(i + 1) % stages.length].id);
-    } else toMenu('stages');
+    } else if (button === 'board') toMenu('boards');
+    else if (button === 'signup' || button === 'login') toMenu('account', button);
+    else toMenu('stages');
+  };
+
+  /** A run reached the finish: post it (logged in), keep it for after sign-up (a guest), or keep it here (no server). */
+  const finished = (stage: Stage, finishedRun: StageRun, time: number) => {
+    const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device };
+    finishWho = account.user ? 'player' : account.guest ? 'guest' : 'offline';
+    const previous = account.user ? (account.bests[stage.id]?.time ?? null) : (recordRun(stage.id, time, post.splits)?.time ?? null);
+    hud.showFinish({ stageLabel: `${stage.data.region} · ${stage.name}`, time, previousBest: previous, resets: finishedRun.resets, device: controls.device, who: finishWho });
+    if (finishWho === 'player') {
+      void account.post(post).then((r) => {
+        if (r.ok) hud.finishPlace({ kind: 'posted', rank: r.value.rank, total: r.value.total, previousRank: r.value.previousRank, near: r.value.near });
+        else {
+          hud.finishPlace({ kind: 'error', text: r.error });
+          // Not taken now (no connection): try again on the next start.
+          if (/reached|try again/i.test(r.error)) account.keepForLater(post);
+        }
+      });
+    } else if (finishWho === 'guest') {
+      account.useFreeRun();
+      account.keepForLater(post);
+      void account.wouldBe(stage.id, time).then((w) => hud.finishPlace(w ? { kind: 'would', ...w } : { kind: 'error', text: 'The leaderboard can’t be reached right now.' }));
+    }
   };
   hud.onFinishButton = finishButton;
 
-  const menus = new Menus(container, stages, settings, gamepad, {
+  const menus = new Menus(container, stages, settings, gamepad, account, {
     drive: (id) => void drive(id),
     resume,
     restart,
@@ -490,6 +527,14 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     },
   });
 
+  account.onChange = () => menus.refresh();
+  await accountReady;
+  // A run that couldn't be posted last time (no connection): post it now.
+  if (account.user && account.pending) {
+    void account.postPending().then((p) => {
+      if (p?.result.ok) showNotice(`Your ${formatTime(p.run.time)} from last time is posted: #${p.result.value.rank} of ${p.result.value.total}.`, 6000);
+    });
+  }
   if (options.stage || options.demoSeconds || options.bench) restart();
   else toMenu(options.menu ?? 'main');
   if (options.camera === 'orbit') rig.mode = 'orbit';
@@ -540,16 +585,24 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       // Loading a stage: nothing to press.
     } else if (mode !== 'driving') menus.update(controls.nav(time), controls.device);
     else {
-      const finished = run?.phase === 'finished';
-      if (finished) {
+      const done = run?.phase === 'finished';
+      const guest = finishWho === 'guest' && !benchmark;
+      if (done && guest) {
+        // The free run's finish: sign up, log in or back to the menu.
+        if (controls.menuPressed('confirm')) finishButton('signup');
+        else if (controls.menuPressed('login')) finishButton('login');
+        else if (controls.menuPressed('back')) finishButton('menu');
+      } else if (done) {
         if (controls.menuPressed('confirm')) finishButton('retry');
         else if (controls.menuPressed('next')) finishButton('next');
+        else if (controls.menuPressed('board') && finishWho === 'player') finishButton('board');
         else if (controls.menuPressed('back')) finishButton('menu');
       }
       for (const action of controls.actions()) {
         if ((mode as Mode) !== 'driving') break; // pause() changed it
-        if (action === 'pause' && !finished) pause();
+        if (action === 'pause' && !done) pause();
         else if (action === 'camera') driveCamera = rig.mode = rig.mode === 'chase' ? 'bonnet' : 'chase';
+        else if (action === 'restart' && done && guest) continue; // the free run is used
         else if (action === 'restart') restart();
         else if (action === 'reset' && !finished) resetToRoad();
       }
@@ -578,9 +631,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
         finishedAt = performance.now();
         hud.showBenchmark(`${stage.data.region} · ${stage.name}`, benchmark.report(deviceLines()), controls.device);
       } else if (event.kind === 'finish') {
-        const previous = recordRun(stage.id, event.time, run.splits);
         finishedAt = performance.now();
-        hud.showFinish({ stageLabel: `${stage.data.region} · ${stage.name}`, time: event.time, previousBest: previous?.time ?? null, resets: run.resets, device: controls.device });
+        finished(stage, run, event.time);
         vibrate(0.6, 0.6, 350);
       }
     }

@@ -1,0 +1,199 @@
+/**
+ * The player's account and the leaderboards, as the game sees them: talks to the server's /api
+ * (server/auth/routes.ts, server/runs.ts). Three states:
+ *  - logged in: times are posted, personal bests come from the server;
+ *  - a guest: one free run a day of the placeholder Daily Stage (design.md §3), the other stages
+ *    ask for an account; the free run's time waits in the browser until they sign up;
+ *  - offline (the server can't be reached, or there is none, as on a static copy of the game):
+ *    everything is open and bests stay in the browser, as before accounts.
+ */
+import type { Device } from '../input/controls.ts';
+
+/** Until the Daily Stage is generated (milestone 4b), this fixed stage stands in for it. */
+export const DAILY_STAND_IN = 'tuscany-1';
+
+export type User = { id: number; username: string; joined: string };
+export type BoardRow = { rank: number; username: string; device: string; time: number; me?: true };
+export type Board = { total: number; top: BoardRow[]; me: BoardRow | null; near: BoardRow[] };
+export type ServerBest = { time: number; splits: number[]; rank: number; total: number };
+/** A finished run, as posted. */
+export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: Device };
+export type Posted = {
+  improved: boolean;
+  best: { time: number; splits: number[] };
+  previousBest: number | null;
+  rank: number;
+  previousRank: number | null;
+  total: number;
+  near: BoardRow[];
+};
+/** An answer, or what went wrong in words for the player. */
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+/** The guest's free run: the UTC day it was used (the Daily Stage changes at midnight UTC). */
+const FREE_RUN = 'lorspeed.freeRun';
+/** A finished run not posted yet (a guest's, or one the server didn't take in time). */
+const PENDING = 'lorspeed.pendingRun';
+/** Boards are fetched again after this long, ms. */
+const BOARD_FRESH_MS = 20_000;
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function call<T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<Result<T>> {
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'same-origin',
+    });
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (res.ok) return { ok: true, value: data };
+    return { ok: false, error: data.error ?? `The server answered ${res.status}.` };
+  } catch {
+    return { ok: false, error: "The server can't be reached. Check the connection and try again." };
+  }
+}
+
+export class Account {
+  user: User | null = null;
+  /** The server answered: accounts and leaderboards work. */
+  online = false;
+  /** The player's bests on the server, by stage (logged in). */
+  bests: Record<string, ServerBest> = {};
+  /** Something changed (logged in or out, bests, a board arrived): the menus draw again. */
+  onChange: () => void = () => {};
+  /** Boards fetched or being fetched: `value` once it arrived (null: it couldn't be had). */
+  readonly #boards = new Map<string, { at: number; board: Promise<Board | null>; value?: Board | null }>();
+
+  /** Who is playing: asks the server once at the start. */
+  async start(): Promise<void> {
+    try {
+      const res = await fetch('/api/me', { credentials: 'same-origin', signal: AbortSignal.timeout(6000) });
+      // A static copy of the game (no server) answers the page itself, or 404.
+      const json = res.headers.get('content-type')?.includes('application/json');
+      this.online = json === true && res.ok;
+      this.user = this.online ? ((await res.json()) as User | null) : null;
+    } catch {
+      this.online = false;
+    }
+    if (this.user) await this.#loadBests();
+    this.onChange();
+  }
+
+  get guest(): boolean {
+    return this.online && !this.user;
+  }
+
+  /** Whether the player may start this stage now (a guest: only the free run, once a day). */
+  canDrive(stageId: string): boolean {
+    if (!this.guest) return true;
+    return stageId === DAILY_STAND_IN && !this.freeRunUsed;
+  }
+
+  get freeRunUsed(): boolean {
+    return localStorage.getItem(FREE_RUN) === today();
+  }
+
+  useFreeRun(): void {
+    localStorage.setItem(FREE_RUN, today());
+  }
+
+  async register(username: string, password: string): Promise<Result<User>> {
+    return this.#logIn(await call<User>('POST', '/api/register', { username, password }));
+  }
+
+  async login(username: string, password: string): Promise<Result<User>> {
+    return this.#logIn(await call<User>('POST', '/api/login', { username, password }));
+  }
+
+  async logout(): Promise<void> {
+    await call('POST', '/api/logout');
+    this.user = null;
+    this.bests = {};
+    this.#boards.clear();
+    this.onChange();
+  }
+
+  /** Posts a finished run (logged in); on success the bests and boards follow. */
+  async post(run: RunPost): Promise<Result<Posted>> {
+    const result = await call<Posted>('POST', '/api/runs', run);
+    if (result.ok) {
+      this.#boards.delete(run.stage);
+      await this.#loadBests();
+      this.onChange();
+    }
+    return result;
+  }
+
+  /** A guest's finished run, kept until they sign up or log in. */
+  keepForLater(run: RunPost): void {
+    localStorage.setItem(PENDING, JSON.stringify(run));
+  }
+
+  get pending(): RunPost | null {
+    try {
+      const run = JSON.parse(localStorage.getItem(PENDING) ?? 'null') as RunPost | null;
+      return run && typeof run.stage === 'string' && typeof run.time === 'number' ? run : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Posts the kept run, if any (after logging in). Null: nothing was waiting. */
+  async postPending(): Promise<{ run: RunPost; result: Result<Posted> } | null> {
+    const run = this.pending;
+    if (!run || !this.user) return null;
+    const result = await this.post(run);
+    // Posted, or refused for good (a 4xx other than "too soon"): either way it's done.
+    if (result.ok || !/try again/i.test(result.error)) localStorage.removeItem(PENDING);
+    return { run, result };
+  }
+
+  /** A stage's leaderboard (cached for a little while). Null when it can't be had. */
+  board(stageId: string): Promise<Board | null> {
+    const cached = this.#boards.get(stageId);
+    if (cached && performance.now() - cached.at < BOARD_FRESH_MS) return cached.board;
+    const entry: { at: number; board: Promise<Board | null>; value?: Board | null } = { at: performance.now(), board: Promise.resolve(null) };
+    entry.board = (this.online ? call<Board>('GET', `/api/boards/${encodeURIComponent(stageId)}`) : Promise.resolve(null)).then((r) => {
+      entry.value = r?.ok ? r.value : null;
+      if (this.#boards.get(stageId) === entry) this.onChange();
+      return entry.value;
+    });
+    this.#boards.set(stageId, entry);
+    return entry.board;
+  }
+
+  /**
+   * The board as far as it has arrived, for drawing: undefined while it's on its way (asked for
+   * now if needed), null if it can't be had.
+   */
+  boardNow(stageId: string): Board | null | undefined {
+    const cached = this.#boards.get(stageId);
+    if (!cached || performance.now() - cached.at >= BOARD_FRESH_MS) {
+      void this.board(stageId);
+      return this.#boards.get(stageId)?.value ?? cached?.value;
+    }
+    return cached.value;
+  }
+
+  /** Where a guest's time would rank: "That would be #N of M". */
+  async wouldBe(stageId: string, time: number): Promise<{ rank: number; total: number } | null> {
+    const r = await call<{ rank: number; total: number }>('GET', `/api/boards/${encodeURIComponent(stageId)}/rank?time=${time}`);
+    return r.ok ? r.value : null;
+  }
+
+  async #logIn(result: Result<User>): Promise<Result<User>> {
+    if (!result.ok) return result;
+    this.user = result.value;
+    this.#boards.clear();
+    await this.#loadBests();
+    this.onChange();
+    return result;
+  }
+
+  async #loadBests(): Promise<void> {
+    const r = await call<{ bests: Record<string, ServerBest> }>('GET', '/api/bests');
+    this.bests = r.ok ? r.value.bests : {};
+  }
+}

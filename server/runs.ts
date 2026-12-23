@@ -1,0 +1,172 @@
+/**
+ * Runs and leaderboards, under /api (design.md §3):
+ *
+ *   POST /api/runs  { stage, time, splits, resets, device }   (logged in)
+ *     -> { improved, best: { time, splits }, previousBest, rank, previousRank, total, near }
+ *   GET  /api/bests                                           (logged in)
+ *     -> { bests: { [stage]: { time, splits, rank, total } } }
+ *   GET  /api/boards/:stage        -> { total, top, me, near }   (me and near only when logged in)
+ *   GET  /api/boards/:stage/rank?time=…  -> { rank, total }      ("That would be #N of M", for guests)
+ *
+ * Times go over the wire in seconds and are kept in milliseconds. A board row is
+ * { rank, username, device, time, me? }. Equal times share a rank.
+ *
+ * Plausibility (no replays yet): the stage exists, every checkpoint is there in order, and no
+ * stretch between two checkpoints was driven faster on average than the car can go.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import type { Request, Response, Router } from 'express';
+import type { StageData } from '../src/sim/stage.ts';
+import type { StageSummary } from '../src/sim/stageIndex.ts';
+import type { BoardRow, Db } from './db.ts';
+import { requireAuth, userOf } from './auth/session.ts';
+import type { Logger } from './log.ts';
+
+/** What the server needs to know of a stage to check a run: where the start and checkpoints are, m. */
+export type StageFacts = { id: string; name: string; start: number; checkpoints: number[] };
+
+/** The car's top speed is about 58 m/s (210 km/h): no stretch is believable on average above this. */
+export const MAX_AVERAGE_SPEED = 65;
+/** No real run of a 3 km stage takes this long, s (a car left standing). */
+const MAX_TIME = 3600;
+/** One posted run per player every this many ms (a stage takes a minute or more). */
+const POST_EVERY_MS = 10_000;
+const DEVICES = new Set(['gamepad', 'keyboard']);
+/** Rows shown above and below the player's own. */
+const AROUND = 2;
+const TOP = 10;
+
+/** The fixed stages, from the files the game uses (assets/stages/). */
+export function loadStages(root: string): Map<string, StageFacts> {
+  const dir = path.join(root, 'assets', 'stages');
+  const index = JSON.parse(readFileSync(path.join(dir, 'index.json'), 'utf8')) as StageSummary[];
+  const stages = new Map<string, StageFacts>();
+  for (const { id } of index) {
+    const data = JSON.parse(readFileSync(path.join(dir, `${id}.json`), 'utf8')) as StageData;
+    stages.set(id, { id, name: data.name, start: data.start, checkpoints: data.checkpoints });
+  }
+  return stages;
+}
+
+export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: string };
+
+/** Why a posted run can't be accepted, or null. `body` is whatever the page sent. */
+export function runProblem(stages: Map<string, StageFacts>, body: unknown): string | null {
+  const r = (body ?? {}) as Partial<Record<keyof RunPost, unknown>>;
+  const stage = typeof r.stage === 'string' ? stages.get(r.stage) : undefined;
+  if (!stage) return 'unknown stage';
+  if (typeof r.time !== 'number' || !Number.isFinite(r.time) || r.time <= 0 || r.time > MAX_TIME) return 'bad time';
+  if (!Number.isInteger(r.resets) || (r.resets as number) < 0 || (r.resets as number) > 1000) return 'bad resets';
+  if (typeof r.device !== 'string' || !DEVICES.has(r.device)) return 'bad device';
+  const splits = r.splits;
+  if (!Array.isArray(splits) || splits.length !== stage.checkpoints.length || !splits.every((t) => typeof t === 'number' && Number.isFinite(t))) {
+    return 'bad splits';
+  }
+  if (Math.abs(splits[splits.length - 1] - r.time) > 0.002) return 'finish split is not the time';
+  let at = stage.start;
+  let when = 0;
+  for (let i = 0; i < splits.length; i++) {
+    const seconds = splits[i] - when;
+    if (seconds <= 0) return 'splits out of order';
+    if ((stage.checkpoints[i] - at) / seconds > MAX_AVERAGE_SPEED) return `too fast to checkpoint ${i + 1}`;
+    at = stage.checkpoints[i];
+    when = splits[i];
+  }
+  return null;
+}
+
+const ms = (seconds: number) => Math.round(seconds * 1000);
+const seconds = (milliseconds: number) => milliseconds / 1000;
+
+export function runRoutes({ db, stages }: { db: Db; stages: Map<string, StageFacts> }): Router {
+  const router = express.Router();
+  const lastPost = new Map<number, number>();
+  const toRow = (r: BoardRow, me: number | undefined) => ({
+    rank: r.rank,
+    username: r.username,
+    device: r.device,
+    time: seconds(r.time_ms),
+    ...(r.user_id === me ? { me: true } : {}),
+  });
+  const stageOf = (req: Request, res: Response) => {
+    const stage = stages.get(String(req.params.stage));
+    if (!stage) res.status(404).json({ error: 'No such stage.' });
+    return stage;
+  };
+
+  router.post('/runs', requireAuth, (req: Request, res: Response) => {
+    const log = res.locals.log as Logger;
+    const user = userOf(res)!;
+    const now = Date.now();
+    if (now - (lastPost.get(user.id) ?? 0) < POST_EVERY_MS) {
+      res.status(429).json({ error: 'Too many times posted. Try again in a moment.' });
+      return;
+    }
+    const problem = runProblem(stages, req.body);
+    if (problem) {
+      log.warn('run.refused', { user: user.id, problem });
+      res.status(400).json({ error: "This time can't be posted." });
+      return;
+    }
+    lastPost.set(user.id, now);
+    const run = req.body as RunPost;
+    const timeMs = ms(run.time);
+    const splits = run.splits.map((t) => ms(t) / 1000);
+    const result = db.tx(() => {
+      const before = db.bestOf(user.id, run.stage);
+      const previousRank = before ? db.rankOf(run.stage, before.time_ms) : null;
+      db.insertRun(user.id, run.stage, timeMs, splits, run.resets, run.device);
+      const improved = !before || timeMs < before.time_ms;
+      if (improved) db.setBest(user.id, run.stage, timeMs, splits, run.device);
+      const best = improved ? { time: seconds(timeMs), splits } : { time: seconds(before.time_ms), splits: JSON.parse(before.splits) as number[] };
+      return { improved, best, previousBest: before ? seconds(before.time_ms) : null, previousRank };
+    });
+    const bestMs = ms(result.best.time);
+    log.info('run.posted', { user: user.id, stage: run.stage, time_ms: timeMs, improved: result.improved });
+    res.json({
+      ...result,
+      rank: db.rankOf(run.stage, bestMs),
+      total: db.boardSize(run.stage),
+      near: db.boardAround(run.stage, user.id, AROUND).map((r) => toRow(r, user.id)),
+    });
+  });
+
+  router.get('/bests', requireAuth, (_req: Request, res: Response) => {
+    const user = userOf(res)!;
+    const bests: Record<string, { time: number; splits: number[]; rank: number; total: number }> = {};
+    for (const b of db.bestsOf(user.id)) {
+      if (!stages.has(b.stage)) continue;
+      bests[b.stage] = { time: seconds(b.time_ms), splits: JSON.parse(b.splits) as number[], rank: db.rankOf(b.stage, b.time_ms), total: db.boardSize(b.stage) };
+    }
+    res.json({ bests });
+  });
+
+  router.get('/boards/:stage', (req: Request, res: Response) => {
+    const stage = stageOf(req, res);
+    if (!stage) return;
+    const me = userOf(res)?.id;
+    const near = me === undefined ? [] : db.boardAround(stage.id, me, AROUND).map((r) => toRow(r, me));
+    res.json({
+      total: db.boardSize(stage.id),
+      top: db.boardTop(stage.id, TOP).map((r) => toRow(r, me)),
+      me: near.find((r) => r.me) ?? null,
+      near,
+    });
+  });
+
+  router.get('/boards/:stage/rank', (req: Request, res: Response) => {
+    const stage = stageOf(req, res);
+    if (!stage) return;
+    const time = Number(req.query.time);
+    if (!Number.isFinite(time) || time <= 0) {
+      res.status(400).json({ error: 'A time is needed.' });
+      return;
+    }
+    // Counting the guest's own run among the drivers.
+    res.json({ rank: db.rankOf(stage.id, ms(time)), total: db.boardSize(stage.id) + 1 });
+  });
+
+  return router;
+}

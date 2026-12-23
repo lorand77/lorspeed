@@ -1,12 +1,17 @@
 import type { Device, Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
+import { DAILY_STAND_IN, type Account } from '../net/account.ts';
 import { loadBest } from '../records.ts';
 import { GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts';
 import type { StageSummary } from '../sim/stageIndex.ts';
+import { boardTable, esc } from './board.ts';
 import { CREDITS } from './credits.ts';
+import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
 
-export type MenuScreen = 'main' | 'stages' | 'settings' | 'credits' | 'pause';
+export type MenuScreen = 'main' | 'stages' | 'boards' | 'account' | 'settings' | 'credits' | 'pause';
+/** The account screen's tabs (when logged out). */
+export type AccountTab = 'login' | 'signup';
 
 export type MenuActions = {
   /** Stage select: drive this stage. */
@@ -27,6 +32,7 @@ const CHANGE: Prompt = { pad: 'dir', key: '← →', label: 'Change' };
 
 const MAIN_ITEMS = [
   { id: 'stages', label: 'Stages', note: 'Drive a stage of your choice against your best time' },
+  { id: 'boards', label: 'Leaderboards', note: 'The fastest times on every stage' },
   { id: 'daily', label: 'Daily Stage', note: 'One new stage a day for everyone', later: true },
   { id: 'settings', label: 'Settings', note: 'Controls, vibration and sound' },
   { id: 'credits', label: 'Credits', note: 'The people whose car, sounds and fonts are in the game' },
@@ -38,6 +44,17 @@ const PAUSE_ITEMS = [
   { id: 'settings', label: 'Settings', note: 'Controls, vibration and sound' },
   { id: 'quit', label: 'Quit to menu', note: 'Leave this run' },
 ] as const;
+
+/** The account screen's rows when logged out: tabs, the two fields, the button. */
+const FORM_ROWS = ['tabs', 'username', 'password', 'submit'] as const;
+
+/** What an account gives (account screen, right-hand panel; mockup C). */
+const BENEFITS = [
+  ['Every stage', 'Drive all the stages, not just the free run'],
+  ['Leaderboards', 'Your best time on each stage, ranked against everyone'],
+  ['Every device', 'Your bests follow you: PC, Xbox, phone'],
+  ['Free', 'A username and a password. No email, nothing to pay'],
+];
 
 type SettingRow = { id: keyof Settings; label: string; note: string };
 const SETTING_ROWS: SettingRow[] = [
@@ -59,14 +76,17 @@ export class Menus {
   readonly #settings: Settings;
   readonly #actions: MenuActions;
   readonly #gamepad: Gamepad;
+  readonly #account: Account;
   #screen: MenuScreen | null = null;
   /** Screens to go back to. */
   #stack: MenuScreen[] = [];
-  #focus: Record<MenuScreen, number> = { main: 0, stages: 0, settings: 0, credits: 0, pause: 0 };
+  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, account: 1, settings: 0, credits: 0, pause: 0 };
   #device: Device = 'keyboard';
   #pauseLabel = '';
+  /** The log-in / sign-up form: what was typed, the answer, and whether it's being sent. */
+  readonly #form = { tab: 'signup' as AccountTab, username: '', password: '', error: '', busy: false };
 
-  constructor(container: HTMLElement, stages: StageSummary[], settings: Settings, gamepad: Gamepad, actions: MenuActions) {
+  constructor(container: HTMLElement, stages: StageSummary[], settings: Settings, gamepad: Gamepad, account: Account, actions: MenuActions) {
     this.#root = document.createElement('div');
     this.#root.className = 'menus';
     this.#root.hidden = true;
@@ -74,6 +94,7 @@ export class Menus {
     this.#stages = stages;
     this.#settings = settings;
     this.#gamepad = gamepad;
+    this.#account = account;
     this.#actions = actions;
     // Mouse: hovering a row focuses it, clicking activates it.
     this.#root.addEventListener('mousemove', (e) => {
@@ -88,8 +109,37 @@ export class Menus {
       const step = target.closest<HTMLElement>('[data-step]');
       if (step) return this.#change(Number(step.dataset.step));
       if (target.closest('[data-back]')) return this.#back();
+      const tab = target.closest<HTMLElement>('[data-tab]');
+      if (tab) return this.#setTab(tab.dataset.tab as AccountTab);
+      // A click into a text field is the field's (the browser focuses it).
+      if (target instanceof HTMLInputElement) return;
       if (target.closest('[data-i]')) this.#activate();
     });
+    // Typing: kept as it is typed, without drawing again (that would lose the cursor).
+    this.#root.addEventListener('input', (e) => {
+      const field = e.target as HTMLInputElement;
+      if (field.name === 'username') this.#form.username = field.value;
+      else if (field.name === 'password') this.#form.password = field.value;
+    });
+    this.#root.addEventListener('focusin', (e) => {
+      const field = e.target;
+      if (!(field instanceof HTMLInputElement) || this.#screen !== 'account') return;
+      const row = FORM_ROWS.indexOf(field.name as (typeof FORM_ROWS)[number]);
+      if (row >= 0 && row !== this.#focus.account) this.#setFocus(row);
+    });
+    // Enter in a field is read by the game (next field, or submit), not the browser's own submit.
+    this.#root.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+    });
+    this.#root.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void this.#submit();
+    });
+  }
+
+  /** Draws the open screen again (the account or a leaderboard changed). */
+  refresh(): void {
+    this.#render();
   }
 
   get screen(): MenuScreen | null {
@@ -97,10 +147,11 @@ export class Menus {
   }
 
   /** Opens a screen, forgetting where it came from (for top-level openings). */
-  open(screen: MenuScreen, focusStage?: string): void {
-    this.#stack = [];
+  open(screen: MenuScreen, focusStage?: string, tab?: AccountTab): void {
+    this.#stack = screen === 'account' || screen === 'boards' ? ['main'] : [];
     this.#show(screen);
-    if (focusStage) this.#focus.stages = Math.max(0, this.#stages.findIndex((s) => s.id === focusStage));
+    if (focusStage) this.#focus.stages = this.#focus.boards = Math.max(0, this.#stages.findIndex((s) => s.id === focusStage));
+    if (tab) this.#openForm(tab);
     this.#render();
   }
 
@@ -121,6 +172,8 @@ export class Menus {
       this.#device = device;
       this.#render();
     }
+    if (this.#screen === 'account' && this.#typing(nav)) return;
+    if (this.#screen === 'account' && (nav.prevTab || nav.nextTab)) return this.#setTab(nav.prevTab ? 'login' : 'signup');
     const count = this.#count();
     const f = this.#focus[this.#screen];
     if (nav.up && count > 0) this.#setFocus((f - 1 + count) % count);
@@ -147,6 +200,7 @@ export class Menus {
   #back(): void {
     const screen = this.#screen;
     if (screen === 'pause') return this.#actions.resume();
+    if (this.#form.busy) return;
     const previous = this.#stack.pop();
     if (previous) {
       this.#show(previous);
@@ -157,11 +211,14 @@ export class Menus {
   #count(): number {
     switch (this.#screen) {
       case 'main':
-        return MAIN_ITEMS.length;
+        return MAIN_ITEMS.length + 1; // the account chip first
       case 'pause':
         return PAUSE_ITEMS.length;
       case 'stages':
+      case 'boards':
         return this.#stages.length;
+      case 'account':
+        return this.#account.user ? 1 : this.#account.online ? FORM_ROWS.length : 0;
       case 'settings':
         return SETTING_ROWS.length;
       default:
@@ -179,10 +236,20 @@ export class Menus {
     const i = this.#screen ? this.#focus[this.#screen] : 0;
     switch (this.#screen) {
       case 'main': {
-        const item = MAIN_ITEMS[i];
+        if (i === 0) {
+          if (this.#account.online) {
+            if (!this.#account.user) this.#openForm(this.#form.tab);
+            this.#go('account');
+          }
+          return;
+        }
+        const item = MAIN_ITEMS[i - 1];
         if ('later' in item) return;
         if (item.id === 'stages') this.#go('stages');
-        else if (item.id === 'settings') this.#go('settings');
+        else if (item.id === 'boards') {
+          this.#focus.boards = this.#focus.stages;
+          this.#go('boards');
+        } else if (item.id === 'settings') this.#go('settings');
         else if (item.id === 'credits') this.#go('credits');
         return;
       }
@@ -195,7 +262,21 @@ export class Menus {
         return;
       }
       case 'stages':
-        this.#actions.drive(this.#stages[i].id);
+      case 'boards': {
+        const id = this.#stages[i].id;
+        if (this.#account.canDrive(id)) this.#actions.drive(id);
+        else {
+          // A guest: this stage needs an account (or the free run is used).
+          this.#openForm('signup');
+          this.#go('account');
+        }
+        return;
+      }
+      case 'account':
+        if (this.#account.user) void this.#logout();
+        else if (FORM_ROWS[i] === 'tabs') this.#setTab(this.#form.tab === 'login' ? 'signup' : 'login');
+        else if (FORM_ROWS[i] === 'submit') void this.#submit();
+        else this.#field(FORM_ROWS[i])?.focus();
         return;
       case 'settings':
         if (SETTING_ROWS[i].id === 'vibration') this.#change(1);
@@ -210,8 +291,9 @@ export class Menus {
     }
   }
 
-  /** Left/right on a setting. */
+  /** Left/right on a setting (and on the account screen's tabs). */
   #change(direction: number): void {
+    if (this.#screen === 'account' && FORM_ROWS[this.#focus.account] === 'tabs') return this.#setTab(direction < 0 ? 'login' : 'signup');
     if (this.#screen !== 'settings') return;
     const row = SETTING_ROWS[this.#focus.settings];
     const s = this.#settings;
@@ -238,56 +320,273 @@ export class Menus {
   #render(): void {
     const screen = this.#screen;
     if (!screen) return;
+    // A text field being typed in keeps its cursor through the redraw.
+    const active = document.activeElement;
+    const typing = active instanceof HTMLInputElement && this.#root.contains(active) ? { name: active.name, from: active.selectionStart, to: active.selectionEnd } : null;
     this.#root.className = `menus menus-${screen}`;
     if (screen === 'main' || screen === 'pause') this.#root.innerHTML = this.#sidebar(screen);
     else if (screen === 'stages') this.#root.innerHTML = this.#stageSelect();
+    else if (screen === 'boards') this.#root.innerHTML = this.#boards();
+    else if (screen === 'account') this.#root.innerHTML = this.#accountScreen();
     else if (screen === 'settings') this.#root.innerHTML = this.#settingsScreen();
     else this.#root.innerHTML = this.#credits();
+    // The password goes back into its field as a value, never into the HTML.
+    const password = this.#field('password');
+    if (password) password.value = this.#form.password;
+    if (typing) {
+      const field = this.#field(typing.name);
+      field?.focus();
+      if (field && typing.from !== null) field.setSelectionRange(typing.from, typing.to);
+    } else if (screen === 'account' && this.#device !== 'gamepad' && !this.#form.busy) {
+      // On a keyboard the highlighted field takes the typing straight away; on a controller A
+      // does it (that opens the console's on-screen keyboard only when the player asks).
+      this.#field(FORM_ROWS[this.#focus.account])?.focus();
+    }
   }
 
   #sidebar(screen: 'main' | 'pause'): string {
     const items = screen === 'main' ? MAIN_ITEMS : PAUSE_ITEMS;
     const focus = this.#focus[screen];
-    const head =
-      screen === 'main'
-        ? `<div class="logo">LOR<b>SPEED</b></div><div class="lbl">Arcade rally</div>`
-        : `<div class="title">Paused</div><div class="lbl">${this.#pauseLabel}</div>`;
+    const main = screen === 'main';
+    const head = main
+      ? `<div class="logo">LOR<b>SPEED</b></div><div class="lbl">Arcade rally</div>`
+      : `<div class="title">Paused</div><div class="lbl">${this.#pauseLabel}</div>`;
+    // The main menu's rows start after the account chip (row 0).
+    const first = main ? 1 : 0;
     const rows = items
-      .map((item, i) => {
+      .map((item, n) => {
+        const i = n + first;
         const later = 'later' in item;
         return `<div class="item${i === focus ? ' focus' : ''}${later ? ' later' : ''}" data-i="${i}">
           <div class="label">${item.label}${later ? '<span class="soon">LATER</span>' : ''}</div><div class="note">${item.note}</div></div>`;
       })
       .join('');
+    const chip = main ? this.#chip(focus === 0) : '';
     const prompts = screen === 'main' ? [SELECT] : [SELECT, { ...BACK, label: 'Resume' }];
-    return `<div class="sidebar"><div class="head">${head}</div>${rows}<div class="foot">${this.#prompts(prompts)}</div></div>`;
+    return `<div class="sidebar${main ? ' with-chip' : ''}"><div class="head">${head}</div>${chip}${rows}<div class="foot">${this.#prompts(prompts)}</div></div>`;
   }
 
+  /** The account chip under the logo (mockup A): log in / sign up, or who is logged in. */
+  #chip(focused: boolean): string {
+    const a = this.#account;
+    let face: string;
+    let name: string;
+    let note: string;
+    if (!a.online) {
+      face = PERSON;
+      name = 'Offline';
+      note = 'Times stay on this device';
+    } else if (!a.user) {
+      face = PERSON;
+      name = 'Log in / Sign up';
+      note = 'Post your times on the leaderboards';
+    } else {
+      const ranks = Object.values(a.bests).map((b) => b.rank);
+      const driven = ranks.length;
+      face = esc(a.user.username[0].toUpperCase());
+      name = esc(a.user.username);
+      note = driven ? `${driven} stage${driven > 1 ? 's' : ''} driven · best rank #${Math.min(...ranks)}` : 'No times posted yet';
+    }
+    return `<div class="chip${focused ? ' focus' : ''}${a.user ? ' in' : ''}${a.online ? '' : ' off'}" data-i="0">
+      <div class="avatar">${face}</div><div><div class="name">${name}</div><div class="note">${note}</div></div></div>`;
+  }
+
+  /** What a stage's card says under its name. */
+  #stageNote(s: StageSummary): string {
+    const a = this.#account;
+    const km = `${(s.length / 1000).toFixed(1)} km`;
+    if (a.guest) {
+      if (s.id !== DAILY_STAND_IN) return `${km} · ${LOCK}Sign up to drive`;
+      return `${km} · ${a.freeRunUsed ? 'free run used today' : '<span class="free">free run today</span>'}`;
+    }
+    if (a.user) {
+      const best = a.bests[s.id];
+      return `${km} · ${best ? `you #${best.rank} of ${best.total}` : 'not driven yet'}`;
+    }
+    const best = loadBest(s.id);
+    return `${km} · ${best ? `best ${formatTime(best.time)}` : 'not driven yet'}`;
+  }
+
+  /** A stage's leaderboard for a panel, or why there is none. */
+  #boardOf(s: StageSummary, top: number): string {
+    const a = this.#account;
+    if (!a.online) return '<div class="bnote">Leaderboards need the game’s server; your times stay on this device.</div>';
+    const board = a.boardNow(s.id);
+    if (board === undefined) return '<div class="bnote">Loading the leaderboard…</div>';
+    if (board === null) return '<div class="bnote">The leaderboard can’t be loaded right now.</div>';
+    return boardTable(board, top, { tail: a.guest ? '<div class="bnote">Sign up to post your times here.</div>' : '' });
+  }
+
+  /** "Drive", or why not (a guest). */
+  #drivePrompt(s: StageSummary, label = 'Drive'): Prompt {
+    return { ...SELECT, label: this.#account.canDrive(s.id) ? label : 'Sign up to drive' };
+  }
+
+  /** Stage select (mockup A): the list, and the focused stage's map, facts and leaderboard. */
   #stageSelect(): string {
     const focus = this.#focus.stages;
     const list = this.#stages
-      .map((s, i) => {
-        const best = loadBest(s.id);
-        return `<div class="card${i === focus ? ' focus' : ''}" data-i="${i}">
+      .map((s, i) => `<div class="card${i === focus ? ' focus' : ''}${this.#account.canDrive(s.id) ? '' : ' locked'}" data-i="${i}">
           <div class="mini">${roadMap(s, 70, 54, 6)}</div>
-          <div><div class="name">${s.name}</div><div class="note">${(s.length / 1000).toFixed(1)} km · ${best ? `best ${formatTime(best.time)}` : 'not driven yet'}</div></div></div>`;
+          <div><div class="name">${s.name}</div><div class="note">${this.#stageNote(s)}</div></div></div>`)
+      .join('');
+    const s = this.#stages[focus];
+    const a = this.#account;
+    const best = a.user ? a.bests[s.id] ?? null : a.online ? null : loadBest(s.id);
+    const facts = `${(s.length / 1000).toFixed(1)} km · climbs ${s.climb} m · ${s.checkpoints} checkpoints${best ? ` · your best <b class="num">${formatTime(best.time)}</b>` : ''}`;
+    return `${this.#header(s.region, 'Stages')}
+      <div class="list">${list}</div>
+      <div class="detail panel stage-detail"><div class="map">${roadMap(s, 300, 410, 22)}</div>
+        <div class="facts"><div class="lbl">Stage ${focus + 1}</div><div class="title">${s.name}</div><div class="factline">${facts}</div>${this.#boardOf(s, 8)}</div></div>
+      <div class="foot">${this.#prompts([this.#drivePrompt(s), BACK])}</div>`;
+  }
+
+  /** The Leaderboards screen (mockup B): the stages on the left, the focused one's board on the right. */
+  #boards(): string {
+    const focus = this.#focus.boards;
+    const a = this.#account;
+    const list = this.#stages
+      .map((s, i) => {
+        const board = a.boardNow(s.id);
+        const mine = a.bests[s.id];
+        let note = a.online ? 'loading…' : 'needs the server';
+        if (board) note = board.total === 0 ? 'no times yet' : `${board.total} driver${board.total > 1 ? 's' : ''}${mine ? ` · you #${mine.rank}` : ''}`;
+        else if (!a.online) {
+          const best = loadBest(s.id);
+          note = best ? `your best ${formatTime(best.time)} (this device)` : 'needs the server';
+        } else if (board === null) note = 'can’t be loaded now';
+        return `<div class="card${i === focus ? ' focus' : ''}" data-i="${i}"><div><div class="name">${s.name}</div><div class="note">${note}</div></div></div>`;
       })
       .join('');
     const s = this.#stages[focus];
-    const best = loadBest(s.id);
-    const facts = [
-      ['Length', `${(s.length / 1000).toFixed(1)} km`],
-      ['Climbs', `${s.climb} m`],
-      ['Checkpoints', `${s.checkpoints} + finish`],
-      ['Your best', best ? `<span class="num">${formatTime(best.time)}</span>` : '—'],
-    ]
-      .map(([a, b]) => `<div class="row"><span>${a}</span><b>${b}</b></div>`)
-      .join('');
-    return `${this.#header(s.region, 'Stages')}
-      <div class="list">${list}</div>
-      <div class="detail panel"><div class="map">${roadMap(s, 420, 400, 24)}</div>
-        <div class="facts"><div class="lbl">Stage ${focus + 1}</div><div class="title">${s.name}</div>${facts}</div></div>
-      <div class="foot">${this.#prompts([{ ...SELECT, label: 'Drive' }, BACK])}</div>`;
+    return `${this.#header(s.region, 'Leaderboards')}
+      <div class="list boards-list">${list}</div>
+      <div class="detail panel board-detail"><div class="board-head"><div class="title">${s.name}</div><div class="note">Top 10${a.user ? ' · and you' : ''}</div></div>${this.#boardOf(s, 10)}</div>
+      <div class="foot">${this.#prompts([this.#drivePrompt(s, 'Drive this stage'), BACK])}</div>`;
+  }
+
+  /** The account screen (mockup C): log in or sign up with what an account gives; or who is logged in. */
+  #accountScreen(): string {
+    const a = this.#account;
+    if (a.user) {
+      const focus = this.#focus.account;
+      const bests = this.#stages
+        .map((s) => {
+          const b = a.bests[s.id];
+          return `<div class="row"><span>${s.name}</span>${b ? `<span><b class="num">${formatTime(b.time)}</b> <span class="dim">#${b.rank} of ${b.total}</span></span>` : '<span class="dim">not driven yet</span>'}</div>`;
+        })
+        .join('');
+      return `${this.#header('Account', esc(a.user.username))}
+        <div class="panel account-form"><div class="lbl">Logged in</div><p class="since">As <b>${esc(a.user.username)}</b> since ${a.user.joined.slice(0, 10)}. You stay logged in on this device.</p>
+          <div class="btn wide${focus === 0 ? ' focus' : ''}" data-i="0">Log out</div></div>
+        <div class="panel account-side"><div class="lbl">Your bests</div>${bests}</div>
+        <div class="foot">${this.#prompts([{ ...SELECT, label: 'Log out' }, BACK])}</div>`;
+    }
+    const f = this.#form;
+    const focus = this.#focus.account;
+    const signup = f.tab === 'signup';
+    const row = (name: (typeof FORM_ROWS)[number]) => (FORM_ROWS[focus] === name ? ' focus' : '');
+    const benefits = BENEFITS.map(([t, d]) => `<div class="benefit"><i></i><div><b>${t}</b><div class="note">${d}</div></div></div>`).join('');
+    // Inputs carry what was typed (escaped); the password field's value is never drawn into HTML.
+    return `${this.#header('Account', signup ? 'Sign up' : 'Log in')}
+      <form class="panel account-form" autocomplete="on">
+        <div class="tabs${row('tabs')}" data-i="0"><div data-tab="login"${signup ? '' : ' class="on"'}>Log in</div><div data-tab="signup"${signup ? ' class="on"' : ''}>Sign up</div></div>
+        <label class="field${row('username')}" data-i="1"><div class="k">Username</div>
+          <input name="username" value="${esc(f.username)}" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
+          <div class="hint">${signup ? '3–20 letters, digits or _ · shown on the leaderboards' : '&nbsp;'}</div></label>
+        <label class="field${row('password')}" data-i="2"><div class="k">Password</div>
+          <input name="password" type="password" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}">
+          <div class="hint">${signup ? 'At least 6 characters · there’s no email, so keep it safe' : '&nbsp;'}</div></label>
+        <div class="err">${esc(f.error)}</div>
+        <button type="submit" class="btn primary wide${row('submit')}" data-i="3"${f.busy ? ' disabled' : ''}>${f.busy ? (signup ? 'Signing up…' : 'Logging in…') : signup ? 'Sign up' : 'Log in'}</button>
+      </form>
+      <div class="panel account-side"><div class="lbl">With an account</div>${benefits}</div>
+      <div class="foot">${this.#prompts([...(this.#device === 'gamepad' ? [{ pad: 'lb', key: '', label: 'Log in' }, { pad: 'rb', key: '', label: 'Sign up' }] : []), SELECT, BACK])}</div>`;
+  }
+
+  /** The account form's text field `name`, if it is on screen. */
+  #field(name: string): HTMLInputElement | null {
+    return this.#root.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+  }
+
+  /** Opens the form on a tab, the cursor on the username (or the button, if it's filled in). */
+  #openForm(tab: AccountTab): void {
+    this.#form.tab = tab;
+    this.#form.error = '';
+    this.#focus.account = this.#form.username ? 2 : 1;
+  }
+
+  #setTab(tab: AccountTab): void {
+    if (this.#screen !== 'account' || this.#account.user || this.#form.busy || tab === this.#form.tab) return;
+    this.#form.tab = tab;
+    this.#form.error = '';
+    this.#render();
+  }
+
+  /**
+   * While a text field has the cursor: up/down leave it, Enter (or A) moves on or submits, Esc
+   * (or B) leaves it. Returns true if the field had the cursor.
+   */
+  #typing(nav: Nav): boolean {
+    const field = document.activeElement;
+    if (!(field instanceof HTMLInputElement) || !this.#root.contains(field)) return false;
+    if (nav.up || nav.down) {
+      field.blur();
+      const row = FORM_ROWS.indexOf(field.name as (typeof FORM_ROWS)[number]);
+      this.#setFocus(Math.max(0, Math.min(FORM_ROWS.length - 1, row + (nav.up ? -1 : 1))));
+    } else if (nav.back) {
+      field.blur();
+      // A keyboard player's field always has the cursor: Esc leaves the screen.
+      if (this.#device !== 'gamepad') this.#back();
+    }
+    else if (nav.confirm) {
+      if (field.name === 'username') this.#field('password')?.focus();
+      else {
+        field.blur();
+        void this.#submit();
+      }
+    }
+    return true;
+  }
+
+  /** Logs in or signs up with the form; then posts a run that was waiting (a guest's free run). */
+  async #submit(): Promise<void> {
+    const f = this.#form;
+    if (f.busy) return;
+    // A password manager fills the fields without typing.
+    f.username = (this.#field('username')?.value ?? f.username).trim();
+    f.password = this.#field('password')?.value ?? f.password;
+    if (!f.username || !f.password) {
+      f.error = 'Enter a username and a password.';
+      this.#focus.account = f.username ? 2 : 1;
+      return this.#render();
+    }
+    f.busy = true;
+    f.error = '';
+    this.#render();
+    const result = f.tab === 'signup' ? await this.#account.register(f.username, f.password) : await this.#account.login(f.username, f.password);
+    f.busy = false;
+    if (!result.ok) {
+      f.error = result.error;
+      return this.#render();
+    }
+    f.password = '';
+    this.#focus.account = 0;
+    const posted = await this.#account.postPending();
+    const welcome = `Welcome${f.tab === 'signup' ? '' : ' back'}, ${result.value.username}.`;
+    if (!posted) showNotice(welcome, 3000);
+    else if (posted.result.ok) {
+      const stage = this.#stages.find((s) => s.id === posted.run.stage);
+      showNotice(`${welcome} Your ${formatTime(posted.run.time)} on ${stage?.name ?? posted.run.stage} is posted: #${posted.result.value.rank} of ${posted.result.value.total}.`, 8000);
+    } else showNotice(`${welcome} Your free run couldn’t be posted: ${posted.result.error}`, 8000);
+    if (this.#screen === 'account') this.#back();
+  }
+
+  async #logout(): Promise<void> {
+    await this.#account.logout();
+    this.#form.username = '';
+    this.#openForm('login');
+    if (this.#screen === 'account') this.#back();
   }
 
   #settingsScreen(): string {
@@ -345,6 +644,11 @@ export class Menus {
     return `<div class="shade"></div><div class="header"><div class="lbl">${small}</div><div class="title">${big}</div></div>`;
   }
 }
+
+/** A person (the account chip, logged out). */
+const PERSON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z"/></svg>';
+/** A padlock (stages a guest can't drive). */
+const LOCK = '<svg class="lock" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
 
 /** The road from above as an SVG: white line, green start, accent finish, dots for checkpoints. */
 function roadMap(s: StageSummary, w: number, h: number, pad: number): string {

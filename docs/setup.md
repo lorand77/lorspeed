@@ -151,6 +151,11 @@ npm run build            # Vite build into dist/
 npm start                # Express server: serves dist/ and /health on PORT (default 3000)
 ```
 
+Accounts and leaderboards need the Express server: run `npm start` beside `npm run dev` (Vite
+passes `/api` on to port 3000). For a throwaway database, start it as
+`DB_PATH=/tmp/lorspeed-dev.sqlite npm start`. Without it the game runs offline, as a static copy
+would: every stage open, bests kept in the browser.
+
 The VMware shared folder doesn't report file changes, so `vite.config.ts` makes the dev server
 poll for them (every 300 ms); without it, Vite keeps serving the old code after an edit.
 
@@ -262,11 +267,35 @@ only what changed.
 Check: `https://lorspeed.lorand77.dev/health` answers `{"ok":true}`, and the game loads and
 drives, on PC and on the Xbox.
 
+### The database
+
+`data/lorspeed.sqlite` (git-ignored), made by the server on its first start: accounts, sessions
+and, later, runs. Nothing to set up; `sqlite3` isn't needed (Node has SQLite built in).
+
 ### Monitoring
 
-A Better Stack monitor on `https://lorspeed.lorand77.dev/health`, every 3 minutes.
+- A Better Stack monitor on `https://lorspeed.lorand77.dev/health`, every 3 minutes. It answers
+  503 when the database can't be read or the disk is more than 90 % full.
+- A Better Stack heartbeat, daily with 2 hours' grace, pinged by the nightly backup (below). Keep
+  its address out of the repo.
 
-### Still to come in milestone 4a
+### Backups
 
-The database (`data/`, `node:sqlite`) with the accounts, its nightly backup to B2 (an rclone
-`b2` remote for this user, bucket `lorspeed-backups`) and a heartbeat on that job.
+rclone is installed on the machine, but its settings are per user. Make a bucket
+`lorspeed-backups` in Backblaze B2 (and an application key for it), then as `lorspeed`:
+
+```sh
+mkdir -p ~/backups
+rclone config                      # a remote named b2, with the bucket's key
+node tools/backup.ts ~/backups     # a first copy by hand: prints the file
+rclone copy ~/backups b2:lorspeed-backups/ && rclone ls b2:lorspeed-backups/
+```
+
+Then the nightly job: `crontab -e` and add one line (`scripts/backup.sh` makes the copy, keeps 7
+days in `~/backups`, sends it to B2 and keeps 90 days there):
+
+```
+0 3 * * * /home/lorspeed/lorspeed/scripts/backup.sh >> /home/lorspeed/backups/backup.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null <heartbeat URL>
+```
+
+Restoring is in [operations.md](operations.md).

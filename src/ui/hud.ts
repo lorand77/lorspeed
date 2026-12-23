@@ -1,5 +1,7 @@
 import type { Device } from '../input/controls.ts';
+import type { BoardRow } from '../net/account.ts';
 import { OFF } from '../render/switches.ts';
+import { esc, nearTable } from './board.ts';
 import { prompt } from './prompts.ts';
 
 /** 1:24.37 */
@@ -19,7 +21,7 @@ export function formatGap(seconds: number): string {
 
 const SPLIT_SHOW_MS = 3000;
 
-export type FinishButton = 'retry' | 'next' | 'menu';
+export type FinishButton = 'retry' | 'next' | 'board' | 'menu' | 'signup' | 'login';
 
 export type FinishInfo = {
   stageLabel: string;
@@ -27,7 +29,18 @@ export type FinishInfo = {
   previousBest: number | null;
   resets: number;
   device: Device;
+  /**
+   * player: logged in, the time is being posted (finishPlace fills in the place); guest: the
+   * free run, "That would be #N" and sign up; offline: no server, as before accounts.
+   */
+  who: 'player' | 'guest' | 'offline';
 };
+
+/** The leaderboard part of the finish screen, once the server answered. */
+export type FinishPlace =
+  | { kind: 'posted'; rank: number; total: number; previousRank: number | null; near: BoardRow[] }
+  | { kind: 'would'; rank: number; total: number }
+  | { kind: 'error'; text: string };
 
 /** The driving HUD (look.md layout C2) and the finish screen: plain HTML over the canvas. */
 export class Hud {
@@ -107,6 +120,7 @@ export class Hud {
   }
 
   showFinish(info: FinishInfo): void {
+    if (info.who === 'guest') return this.#showGuestFinish(info);
     const { time, previousBest } = info;
     let headline: string;
     if (previousBest === null) headline = '<div class="note">first finish: your personal best</div>';
@@ -116,20 +130,54 @@ export class Hud {
       previousBest !== null ? `<div class="row"><span>Your previous best</span><span class="num">${formatTime(previousBest)}</span></div>` : '',
       `<div class="row"><span>Resets</span><span>${info.resets === 0 ? 'none' : `${info.resets} <span class="dim">· +${info.resets * 5} s</span>`}</span></div>`,
     ].join('');
+    const player = info.who === 'player';
     this.#finish.innerHTML = `
       <div class="card panel">
         <div class="lbl">${info.stageLabel}</div>
         <div class="title">Stage complete</div>
         <div class="result"><div class="num big">${formatTime(time)}</div>${headline}</div>
         <div class="rows">${rows}</div>
+        ${player ? '<div class="place"><div class="row"><span>Your place</span><span class="dim">posting your time…</span></div></div>' : ''}
         <div class="buttons">
           <span class="btn primary" data-action="retry">${prompt('confirm', info.device)}Retry</span>
           <span class="btn" data-action="next">${prompt('next', info.device)}Next stage</span>
+          ${player ? `<span class="btn" data-action="board">${prompt('board', info.device)}Leaderboard</span>` : ''}
           <span class="btn" data-action="menu">${prompt('back', info.device)}Menu</span>
         </div>
       </div>`;
     this.#finish.hidden = false;
     this.#split.hidden = true;
+  }
+
+  /** The guest's free run (look.md, finish screen for guests): where it would rank, and sign up. */
+  #showGuestFinish(info: FinishInfo): void {
+    this.#finish.innerHTML = `
+      <div class="card panel guest">
+        <div class="lbl">${info.stageLabel} · free run</div>
+        <div class="title">Nice drive!</div>
+        <div class="num big">${formatTime(info.time)}</div>
+        <div class="place"><div class="would dim">Checking the leaderboard…</div></div>
+        <p class="pitch">Create a free account to post this time, keep racing and unlock every stage.</p>
+        <div class="buttons">
+          <span class="btn primary" data-action="signup">${prompt('confirm', info.device)}Sign up &amp; post my time</span>
+          <span class="btn" data-action="login">${prompt('login', info.device)}Log in</span>
+          <span class="btn" data-action="menu">${prompt('back', info.device)}Menu</span>
+        </div>
+      </div>`;
+    this.#finish.hidden = false;
+    this.#split.hidden = true;
+  }
+
+  /** Fills in the finish screen's place once the server answered. */
+  finishPlace(place: FinishPlace): void {
+    const box = this.#finish.querySelector<HTMLElement>('.place');
+    if (!box) return;
+    if (place.kind === 'error') box.innerHTML = `<div class="row"><span>Your place</span><span class="bad-text">${esc(place.text)}</span></div>`;
+    else if (place.kind === 'would') box.innerHTML = `<div class="would">That would be <b>#${place.rank} of ${place.total}</b></div>`;
+    else {
+      const moved = place.previousRank !== null && place.previousRank > place.rank ? ` · up from #${place.previousRank}` : '';
+      box.innerHTML = `<div class="row"><span>Your place</span><span><b>#${place.rank}</b> <span class="dim">of ${place.total}${moved}</span></span></div>${nearTable(place.near)}`;
+    }
   }
 
   /** The benchmark's results (?bench=1) in the finish screen's card, with its buttons. */

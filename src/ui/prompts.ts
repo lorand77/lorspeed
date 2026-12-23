@@ -4,6 +4,8 @@ import type { Device } from '../input/controls.ts';
 const PROMPTS = {
   confirm: { pad: 'A', key: 'Enter' },
   next: { pad: 'X', key: 'N' },
+  board: { pad: 'Y', key: 'L' },
+  login: { pad: 'X', key: 'L' },
   back: { pad: 'B', key: 'Esc' },
 } as const;
 

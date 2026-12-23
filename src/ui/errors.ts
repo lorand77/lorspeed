@@ -44,7 +44,11 @@ export function watchErrors(): void {
 }
 
 /** A short message at the top of the screen (over the menus too), hidden after `ms` if given. */
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
 export function showNotice(text: string, ms?: number): void {
+  // A new notice replaces the one on screen, and the old one's timer no longer hides it.
+  clearTimeout(noticeTimer);
   let notice = document.querySelector<HTMLDivElement>('.notice');
   if (!notice) {
     notice = document.createElement('div');
@@ -53,5 +57,5 @@ export function showNotice(text: string, ms?: number): void {
   }
   notice.textContent = text;
   notice.hidden = false;
-  if (ms) setTimeout(() => (notice.hidden = true), ms);
+  if (ms) noticeTimer = setTimeout(() => (notice.hidden = true), ms);
 }

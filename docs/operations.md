@@ -16,8 +16,8 @@ Never `npm install`, `npm update` or `npm audit fix` on the server: change depen
 server, test, commit the lockfile, deploy.
 
 The build empties `dist/` first, so for its few seconds the site can't load; a player already
-driving is not affected (the game is in their browser). Nothing is kept on the server between
-runs yet, so a restart loses nothing.
+driving is not affected (the game is in their browser). A restart loses nothing: accounts and
+sessions are in the database, and players stay logged in.
 
 **If the build fails,** `dist/` may be left empty or half-written, and the site with no game:
 go back to the last good commit and build that, then fix it on the dev server.
@@ -43,12 +43,50 @@ pm2 monit                       # live CPU, memory, logs
 Node and the global pm2 are shared with the other apps on the machine; update them as in
 LorChess's `docs/operations.md`. Afterwards, as `lorspeed`: `pm2 update`, then `pm2 list`.
 
+## Accounts
+
+There is no email, so a player who forgot their password asks you. All of these are safe while
+the server runs; names are matched whatever their case.
+
+```sh
+node tools/user.ts password <name>      # asks for the new password twice, hidden; they stay logged in
+node tools/user.ts deactivate <name>    # no log-in, logged out, shown nowhere; nothing deleted
+node tools/user.ts reactivate <name>    # back as it was
+node tools/user.ts delete <name>        # the account and its times, for good; asks for the name typed back
+```
+
+Delete only when the request comes from the account's owner: ask them to prove it from inside
+the account (for example, to post a time on a stage you name).
+
 ## Monitoring
 
-`/health` answers `{"ok":true}` while the app runs. A Better Stack alert means the app, Caddy or
-the machine is down: start with `pm2 list` and `pm2 logs lorspeed`.
+`/health` answers `{"ok":true}` when the app runs, the database reads and the disk has more than
+10 % free; otherwise 503, with the reason in `pm2 logs lorspeed` (`health.failed`: `disk_low` or
+`error`).
+
+- Better Stack monitor alert: the app, Caddy or the machine is down, or `/health` failed. Start
+  with `pm2 list` and `pm2 logs lorspeed`.
+- Heartbeat alert: the nightly backup failed or didn't run; see `~/backups/backup.log`.
 
 ## Backups
 
-None needed yet: nothing is stored on the server. They come with the database (accounts, runs) in
-milestone 4a.
+`scripts/backup.sh` runs every night at 03:00 (setup.md, "Backups"): 7 days in `~/backups/`, 90 in
+B2. By hand, any time:
+
+```sh
+scripts/backup.sh                       # the same as the nightly job
+node tools/backup.ts ~/backups          # a local copy only
+```
+
+### Restoring
+
+```sh
+ls ~/backups                                                     # or: rclone ls b2:lorspeed-backups/
+rclone copy b2:lorspeed-backups/lorspeed-backup-DATE.sqlite ~/backups/   # only if it isn't in ~/backups
+pm2 stop lorspeed
+cp ~/backups/lorspeed-backup-DATE.sqlite data/lorspeed.sqlite
+rm -f data/lorspeed.sqlite-wal data/lorspeed.sqlite-shm
+pm2 start lorspeed
+```
+
+If the whole machine is gone: set up a new one from setup.md, "Putting it online", then restore.

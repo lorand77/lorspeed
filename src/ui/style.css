@@ -754,6 +754,396 @@ canvas {
 }
 
 
+/* ---- Accounts and leaderboards (milestone 4a; mockups in prototype/accounts/) ---- */
+
+/* The account chip under the logo (mockup A). */
+.sidebar.with-chip .head {
+  padding-bottom: 18px;
+}
+
+.sidebar.with-chip .item {
+  padding: 12px 40px;
+}
+
+.chip {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0 28px 18px;
+  padding: 8px 10px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+}
+
+.chip.focus {
+  border-color: var(--accent);
+  background: rgba(255, 176, 32, 0.12);
+}
+
+.chip.off {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chip .avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.chip.in .avatar {
+  background: var(--accent);
+  color: #1a1200;
+}
+
+.chip .name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.chip .note {
+  margin-top: 1px;
+}
+
+/* Button prompts for LB and RB. */
+.pad-lb,
+.pad-rb {
+  width: 34px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #111;
+  font-size: 11px;
+}
+
+/* Stage cards a guest can't drive; the free run. */
+.menus .lock {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.menus .card.locked .note {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.menus .free {
+  color: var(--good);
+  font-weight: 600;
+}
+
+/* Stage select (mockup A): smaller map, the facts on one line, the board under them. */
+.menus .stage-detail .title {
+  font-size: 34px;
+  margin: 0 0 4px;
+}
+
+.menus .factline {
+  margin-bottom: 12px;
+  font-size: 13.5px;
+  opacity: 0.85;
+}
+
+.menus .factline .num {
+  font-size: 15px;
+}
+
+/* A leaderboard table: rank, player, device, time, gap. */
+.board .brow {
+  display: grid;
+  grid-template-columns: 34px 1fr 26px 74px 58px;
+  align-items: center;
+  height: 31px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 14px;
+}
+
+.board .brow .r {
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.board .brow .who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board .brow .tm {
+  text-align: right;
+  font-size: 17px;
+}
+
+.board .brow .gap {
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.board .brow.head {
+  height: 24px;
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.board .brow.head .tm {
+  font-size: 11px;
+}
+
+.board .brow.me {
+  border-radius: 6px;
+  background: rgba(255, 176, 32, 0.18);
+  box-shadow: inset 3px 0 0 var(--accent);
+  font-weight: 700;
+}
+
+.board .brow.me .r {
+  padding-left: 8px;
+}
+
+.board .dev {
+  width: 18px;
+  height: 18px;
+  opacity: 0.75;
+}
+
+.board .bgap {
+  height: 16px;
+  line-height: 10px;
+  text-align: center;
+  letter-spacing: 3px;
+  opacity: 0.4;
+}
+
+.bnote {
+  padding: 10px 0;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+/* The Leaderboards screen (mockup B): the stages on the left, the board on the right. */
+.menus .boards-list {
+  width: 300px;
+}
+
+.menus .board-detail {
+  left: 410px;
+  display: block;
+  padding: 16px 26px;
+}
+
+.menus .board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.menus .board-detail .board-head .title {
+  margin: 0;
+  font-size: 28px;
+}
+
+/* The account screen (mockup C): the form on the left, what an account gives on the right. */
+.menus .account-form,
+.menus .account-side {
+  position: absolute;
+  top: 150px;
+  padding: 26px 30px;
+  box-sizing: border-box;
+}
+
+.menus .account-form {
+  left: 72px;
+  width: 420px;
+  background: rgba(12, 16, 22, 0.6);
+}
+
+.menus .account-side {
+  left: 530px;
+  right: 72px;
+  max-width: 680px;
+  background: rgba(12, 16, 22, 0.45);
+}
+
+.menus .account-side .lbl {
+  margin-bottom: 8px;
+}
+
+.menus .benefit {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 16px;
+}
+
+.menus .benefit i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.menus .tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.menus .tabs.focus {
+  border-color: var(--accent);
+}
+
+.menus .tabs div {
+  flex: 1;
+  padding: 9px 0;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+.menus .tabs div.on {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 -3px 0 var(--accent);
+  opacity: 1;
+}
+
+.menus .field {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.menus .field .k {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.menus .field input {
+  width: 100%;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  user-select: text;
+}
+
+.menus .field.focus input,
+.menus .field input:focus {
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.menus .hint {
+  margin-top: 4px;
+  font-size: 12.5px;
+  opacity: 0.65;
+}
+
+.menus .err {
+  min-height: 18px;
+  margin: 2px 0 8px;
+  color: #ff8a7a;
+  font-size: 13.5px;
+}
+
+.menus .since {
+  margin: 8px 0 20px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+button.btn {
+  border: none;
+  color: inherit;
+  font-family: inherit;
+}
+
+.btn.wide {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  justify-content: center;
+}
+
+.menus .btn.focus {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
+}
+
+.btn[disabled] {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* The finish screen's place: the rows around the player, or (a guest) where it would rank. */
+.finish .place {
+  margin: -6px 0 18px;
+}
+
+.finish .place .board {
+  margin-top: 6px;
+}
+
+.finish .guest {
+  text-align: center;
+}
+
+.finish .guest .big {
+  font-size: 84px;
+}
+
+.finish .guest .buttons {
+  justify-content: center;
+}
+
+.finish .would {
+  margin: 10px 0 4px;
+  font-size: 20px;
+}
+
+.finish .would b {
+  color: var(--accent);
+}
+
+.finish .pitch {
+  margin: 4px 0 20px;
+  opacity: 0.85;
+}
+
+.bad-text {
+  color: #ff8a7a;
+}
+
 /* ?off=blur (src/render/switches.ts): no blurred see-through backgrounds, to measure their cost. */
 .no-blur * {
   backdrop-filter: none !important;

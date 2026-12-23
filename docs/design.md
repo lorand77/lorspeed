@@ -111,7 +111,13 @@ of Kenney's Input Prompts icons: they match the approved pictures and need no as
   background (a static picture on weak devices), with the **public, read-only leaderboards** and one
   button: sign up. Nothing to record or edit when the game changes.
 - **Sign-up:** username and password only, no email, as in LorChess and LorConquest. Reuse their
-  account code (scrypt, session cookie, throttling, username policy).
+  account code (scrypt, session cookie, throttling, username policy): ported from LorConquest to
+  TypeScript in `server/auth/`, no new packages. A log-in lasts a year. Usernames are 3–20
+  letters, digits or underscores, unique whatever their case; nothing with "lor", nothing that
+  passes for staff or a game label (guest, ghost, you…), no profanity. A forgotten password is
+  reset by the owner (`tools/user.ts`), as there is no email. Every page is served with a
+  content security policy: scripts only from the site's own files (and WebAssembly, for the
+  physics), so a script slipped in somewhere can't run.
 - **Xbox / TV:** a **QR code** opens sign-up or log-in on the phone; the console is then logged in.
   Players stay logged in.
 - "Sign in with Google/Microsoft": maybe later, as an extra.
@@ -121,6 +127,15 @@ of Kenney's Input Prompts icons: they match the approved pictures and need no as
   Daily Stage run" won as the closest to "account for everything" that still lets people try it.
 - **Leaderboards:** one per stage and one per Daily Stage. Each time shows a **device icon**
   (controller, keyboard, later touch/tilt) with a filter. One board, not split by device.
+  A player's place on a board is their best time; equal times share a rank.
+- **Where accounts show in the game (milestone 4a, chosen from mockups 2026-12-23,
+  `prototype/accounts/`; pictures in look.md):** an account chip at the top of the main menu's
+  sidebar; one Account screen with Log in | Sign up tabs and what an account gives beside the
+  form; each stage's top 8 in stage select; a Leaderboards item in the main menu (stages on the
+  left, the top 10 on the right); and the finish screen's place with the rows around it.
+  Without the server (a static copy of the game, or no connection at the start) the game works
+  as before accounts: every stage open, bests kept in the browser. A run that couldn't be posted
+  for lack of a connection is kept and posted at the next start.
 - **Checking times:** at first the server checks **plausibility** (time vs stage length,
   checkpoints in order, top speed). Each run also stores its **input log**, so full **replay
   checking** (the server replays the run headless) can be switched on if cheating appears.
@@ -379,7 +394,7 @@ That is four levels from weak to strong, three engines (Chromium, WebKit, Firefo
 of device, in five runs. Chosen on 2026-12-22 because testing every device after every change was
 too much work.
 
-The Xbox slows the browser to about a third of its speed after some 45 s without controller
+The Xbox slows the browser to about a third of its speed after some 10–15 s without controller
 input (found 2026-12-23: 46 fps untouched, 60 with a button tapped now and then). Players are
 always pressing something, so the benchmark taps LB on the Xbox. A screen wake lock (Screen Wake
 Lock API, `src/wakeLock.ts`) doesn't prevent it: granted, and the run was still slow. The game

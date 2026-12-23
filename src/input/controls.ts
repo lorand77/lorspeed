@@ -13,8 +13,8 @@ const REPEAT_EVERY = 110;
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
-/** Menu input for one frame. */
-export type Nav = Record<Direction | 'confirm' | 'back', boolean>;
+/** Menu input for one frame; prevTab/nextTab: LB/RB (tabs, as on the log-in screen). */
+export type Nav = Record<Direction | 'confirm' | 'back' | 'prevTab' | 'nextTab', boolean>;
 
 /** Keyboard steering: how fast the steering builds up and returns, in full-locks per second. */
 const KEY_STEER_RATE = 2.2;
@@ -70,7 +70,7 @@ export class Controls {
       left: k.isDown('ArrowLeft', 'KeyA') || g.isDown('Left') || g.stickX < -0.5,
       right: k.isDown('ArrowRight', 'KeyD') || g.isDown('Right') || g.stickX > 0.5,
     };
-    const nav: Nav = { up: false, down: false, left: false, right: false, confirm: false, back: false };
+    const nav: Nav = { up: false, down: false, left: false, right: false, confirm: false, back: false, prevTab: false, nextTab: false };
     for (const d of DIRECTIONS) {
       if (!held[d]) this.#nextRepeat[d] = -1;
       else if (this.#nextRepeat[d] < 0) {
@@ -91,15 +91,19 @@ export class Controls {
     for (const d of DIRECTIONS) if (tapped[d] && !held[d]) nav[d] = true;
     nav.confirm = g.wasPressed('A') || k.wasPressed('Enter', 'NumpadEnter', 'Space');
     nav.back = g.wasPressed('B') || k.wasPressed('Escape', 'Backspace');
+    nav.prevTab = g.wasPressed('LB');
+    nav.nextTab = g.wasPressed('RB');
     return nav;
   }
 
   /** Screen buttons (finish screen), pressed this frame. */
-  menuPressed(name: 'confirm' | 'next' | 'back'): boolean {
+  menuPressed(name: 'confirm' | 'next' | 'board' | 'login' | 'back'): boolean {
     const k = this.keyboard;
     const g = this.gamepad;
     if (name === 'confirm') return g.wasPressed('A') || k.wasPressed('Enter', 'NumpadEnter');
     if (name === 'next') return g.wasPressed('X') || k.wasPressed('KeyN');
+    if (name === 'board') return g.wasPressed('Y') || k.wasPressed('KeyL');
+    if (name === 'login') return g.wasPressed('X') || k.wasPressed('KeyL');
     return g.wasPressed('B') || k.wasPressed('Escape');
   }
 

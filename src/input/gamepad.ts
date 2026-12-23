@@ -7,6 +7,8 @@ export const BUTTON = {
   B: 1,
   X: 2,
   Y: 3,
+  LB: 4,
+  RB: 5,
   LT: 6,
   RT: 7,
   View: 8,

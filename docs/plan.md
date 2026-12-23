@@ -140,21 +140,23 @@ Goal: the game runs in production at `lorspeed.lorand77.dev` as early as possibl
 fewest features that make an account worth having. Val d'Orcia (tuscany-1) stands in for the
 Daily Stage until 4b (design.md §3).
 
-- [ ] Deploy: EC2, pm2, Caddy (already installed from apt). Install with
+- [x] Deploy: EC2, pm2, Caddy (already installed from apt). Install with
       `npm ci --ignore-scripts` from the committed lockfile; global tools pinned or under
       `min-release-age=7`. The Vite build runs on the server (decided, see design.md §4):
       `git pull`, `npm ci --ignore-scripts`, `npm run build`, `pm2 restart`. `docs/operations.md`
       written like LorChess's.
-- [ ] Database (`node:sqlite`) with a nightly backup.
-- [ ] Accounts reused from LorConquest (username + password, scrypt, session cookie, throttling,
+- [ ] Database (`node:sqlite`) with a nightly backup. (Built: `server/db.ts`, `tools/backup.ts`,
+      `scripts/backup.sh`; on the server still: the B2 remote, the cron job, the heartbeat.)
+- [x] Accounts reused from LorConquest (username + password, scrypt, session cookie, throttling,
       username policy); sign-up, log-in and log-out screens that work with a controller alone
-      (mockups first).
-- [ ] Runs posted at the finish (time, splits, device); personal bests come from the server when
+      (mockups first). (`server/auth/`, `tools/user.ts`, `src/net/account.ts`, the Account
+      screen in `src/ui/menus.ts`; still to try with the Xbox controller and on-screen keyboard.)
+- [x] Runs posted at the finish (time, splits, device); personal bests come from the server when
       logged in, from the browser otherwise.
-- [ ] One leaderboard per stage: the top times and your own place, with device icons (mockups
+- [x] One leaderboard per stage: the top times and your own place, with device icons (mockups
       first).
-- [ ] Plausibility checks on posted times (time vs stage length, checkpoints in order).
-- [ ] Guests: one free run a day of the placeholder Daily Stage (Val d'Orcia); the other stages
+- [x] Plausibility checks on posted times (time vs stage length, checkpoints in order).
+- [x] Guests: one free run a day of the placeholder Daily Stage (Val d'Orcia); the other stages
       say "Sign up to drive"; the finish shows "That would be #N", and signing up posts that time.
 - [ ] Netlify sends visitors to the new address.
 

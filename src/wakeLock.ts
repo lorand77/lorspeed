@@ -1,6 +1,6 @@
 /**
  * Keeps the screen awake while driving (the Screen Wake Lock API): phones dim the screen when it
- * isn't touched, as with tilt steering. (Tried against the Xbox slowing the browser after 45 s
+ * isn't touched, as with tilt steering. (Tried against the Xbox slowing the browser after 10–15 s
  * without controller input: granted there, but it doesn't help; benchmarks.md.)
  *
  * The browser drops the lock when the page is hidden, so it is asked for again when the page
