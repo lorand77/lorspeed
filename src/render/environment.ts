@@ -31,8 +31,12 @@ export function createRenderer(container: HTMLElement, antialias: boolean): THRE
 
 /** Where the sun sits relative to the car (high, a little behind and to the left). */
 export const SUN_OFFSET = new THREE.Vector3(-60, 160, 90);
-/** Half-size of the area round the car where shadows are drawn, m. */
+/**
+ * Half-size of the area round the car where shadows are drawn, m: 24 when the scenery casts
+ * them, 8 when only the car does (Low; the same map, three times sharper).
+ */
 const SHADOW_HALF = 24;
+const CAR_SHADOW_HALF = 8;
 const SUN_COLOUR = '#fff0d6';
 const SUN_INTENSITY = 2.4;
 /**
@@ -116,10 +120,11 @@ export class Environment {
 
   /**
    * Shadows on or off, and how sharp; Ultra's cascades. Materials made before the cascades were
-   * switched on need `prepareMaterials` afterwards.
+   * switched on need `prepareMaterials` afterwards. `shadows` false: no real shadows at all
+   * (diag.html's steps).
    */
-  setQuality(quality: Quality): void {
-    const shadows = quality.shadows && !OFF.has('shadows');
+  setQuality(quality: Quality, shadows = true): void {
+    shadows &&= !OFF.has('shadows');
     const cascades = shadows && quality.cascades && this.#camera !== null;
     if (cascades && !this.#cascades) this.#startCascades(quality.shadowMapSize);
     if (!cascades && this.#cascades) {
@@ -134,6 +139,12 @@ export class Environment {
       this.sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
+    }
+    const half = quality.sceneryShadows ? SHADOW_HALF : CAR_SHADOW_HALF;
+    const box = this.sun.shadow.camera;
+    if (box.right !== half) {
+      Object.assign(box, { left: -half, right: half, top: half, bottom: -half });
+      box.updateProjectionMatrix();
     }
     SHADOW_FADE.useBox.value = this.sun.castShadow && quality.sceneryShadows && !OFF.has('casters') ? 1 : 0;
     SHADOW_FADE.beyond.value = cascades && !OFF.has('casters') ? CASCADES_REACH : 0;

@@ -195,22 +195,28 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
 
 ### Graphics presets
 
-Low / medium / high / ultra (`src/render/quality.ts`; Settings → Graphics). Low is for phones,
-weak laptops and the Xbox; Ultra for gaming PCs. A device starts on Medium, except the Xbox,
+Low / medium / high / ultra (`src/render/quality.ts`; Settings → Graphics). Low is for the Xbox,
+old tablets and weak laptops (phones run Medium: the old iPhone 56 fps, the Android phone even
+High at 60); Ultra for gaming PCs. A device starts on Medium, except the Xbox,
 which starts on Low; the player's own choice is kept.
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
 | Resolution scale (pixel ratio, at most the screen's) | 1 | 1.5 | 2 | 2 |
-| Real sun shadows | the car's only, 48 m square (1024) | everything, 48 m square round the car (2048) | same, sharper (4096) | everything, **cascaded to 400 m** (4 × 4096) |
+| Real sun shadows | the car's only, 16 m square (1024) | everything, 48 m square round the car (2048) | same, sharper (4096) | everything, **cascaded to 400 m** (4 × 4096) |
 | Baked scenery shadows | everywhere | beyond the square | beyond the square | beyond 400 m |
 | Full olive trees and vine rows up to | 60 m | 120 m | 440 m | 1,200 m |
-| Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 | 400 m / 6 |
+| Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 | 260 m / 6 |
 | Smoothed edges (antialiasing, applied at the next start) | no | yes | yes | yes |
 | Tyre smoke | half, puffs ≤ 160 px | full, puffs ≤ 512 px | full | full |
 
 Beyond that, olive trees and vines are drawn as simple shapes; everything is instanced in
-160 m squares so whole squares outside the view are skipped. Skid marks (the last 6,000 pieces)
+160 m squares so whole squares outside the view are skipped. A whole square switches at once
+(near when its centre is within the distance + 112 m), so the distances are "at least": full
+trees on Low, for example, reach somewhere between 60 and about 285 m. Grass stops at 260 m even
+on Ultra: further out a 0.7 m tuft is one or two pixels and only shimmers. On Low only the car
+casts a real shadow, so the shadow square shrinks to 16 m round it (the same map, three times
+sharper). Skid marks (the last 6,000 pieces)
 and tyre smoke are on in every preset. Low first drew a soft blob under the car instead of
 shadows, but the user found it looked like a circle; the car's own shadow costs little.
 All shaders are prepared while a stage loads (`renderer.compileAsync`), so nothing freezes the

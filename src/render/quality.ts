@@ -1,16 +1,18 @@
 /**
- * Graphics presets (docs/design.md, "Graphics presets"): low for phones, weak laptops and the
- * Xbox, medium for the MacBook and most PCs (60 fps target), high for strong PCs, ultra for
- * gaming PCs.
+ * Graphics presets (docs/design.md, "Graphics presets"): low for the Xbox, old tablets and weak
+ * laptops, medium for phones, the MacBook and most PCs, high for strong PCs, ultra for gaming
+ * PCs.
  */
 export type QualityName = 'low' | 'medium' | 'high' | 'ultra';
 
 export type Quality = {
   /** Highest device-pixel ratio drawn (sharpness on high-density screens costs a lot). */
   pixelRatio: number;
-  shadows: boolean;
   shadowMapSize: number;
-  /** Whether trees, houses, walls and posts cast shadows too, or only the car. */
+  /**
+   * Whether trees, houses, walls and posts cast real shadows too, or only the car (whose shadow
+   * box is then smaller, so the same map draws it sharper).
+   */
   sceneryShadows: boolean;
   /**
    * Cascaded shadows to 400 m (environment.ts) instead of the one square round the car; the
@@ -32,10 +34,10 @@ export type Quality = {
 };
 
 export const QUALITY: Record<QualityName, Quality> = {
-  low: { pixelRatio: 1, shadows: true, shadowMapSize: 1024, sceneryShadows: false, cascades: false, detailRange: 60, tuftRange: 80, tuftsPerSide: 2, antialias: false, lightSmoke: true },
-  medium: { pixelRatio: 1.5, shadows: true, shadowMapSize: 2048, sceneryShadows: true, cascades: false, detailRange: 120, tuftRange: 150, tuftsPerSide: 4, antialias: true, lightSmoke: false },
-  high: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, sceneryShadows: true, cascades: false, detailRange: 440, tuftRange: 260, tuftsPerSide: 6, antialias: true, lightSmoke: false },
-  ultra: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, sceneryShadows: true, cascades: true, detailRange: 1200, tuftRange: 400, tuftsPerSide: 6, antialias: true, lightSmoke: false },
+  low: { pixelRatio: 1, shadowMapSize: 1024, sceneryShadows: false, cascades: false, detailRange: 60, tuftRange: 80, tuftsPerSide: 2, antialias: false, lightSmoke: true },
+  medium: { pixelRatio: 1.5, shadowMapSize: 2048, sceneryShadows: true, cascades: false, detailRange: 120, tuftRange: 150, tuftsPerSide: 4, antialias: true, lightSmoke: false },
+  high: { pixelRatio: 2, shadowMapSize: 4096, sceneryShadows: true, cascades: false, detailRange: 440, tuftRange: 260, tuftsPerSide: 6, antialias: true, lightSmoke: false },
+  ultra: { pixelRatio: 2, shadowMapSize: 4096, sceneryShadows: true, cascades: true, detailRange: 1200, tuftRange: 260, tuftsPerSide: 6, antialias: true, lightSmoke: false },
 };
 
 /**

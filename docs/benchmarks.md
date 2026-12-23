@@ -25,6 +25,12 @@ How to run it:
 - The run takes about 2½ minutes; don't touch the device (a notification or the screen dimming
   shows up as a long frame).
 
+## Checks between milestones
+
+| Date | Device | Browser | Preset | Pixels drawn | Average fps | Slowest 1 % | Processor work | Notes |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-23 | Gaming PC (Radeon RX 6600) | Chrome 159 | Ultra | 1863×935 ×1 | 60 | 59 | 3.8 ms | first Ultra run: worst frame 17 ms, 0 % below 50 fps; 457 draw calls, 5.5 M triangles; graphics card's time not measured |
+
 ## Milestone 3 (2026-12-22): the baseline
 
 The set's devices plus everything else measured that day, strongest first. "Processor work" is

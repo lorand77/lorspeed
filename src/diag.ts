@@ -396,7 +396,7 @@ async function gameTest(qualityName: QualityName, shadowsFirst: boolean): Promis
   await step('Empty scene', () => {});
   await step('Sky and sun, no shadows', async () => {
     environment = await Environment.load(scene);
-    environment.setQuality({ ...quality, shadows: false });
+    environment.setQuality(quality, false);
     environment.follow(state.position);
   });
   const shadows = () => step(`Sun shadows (${quality.shadowMapSize} map${quality.sceneryShadows ? '' : ', only the car casts one'})`, () => environment!.setQuality(quality));
