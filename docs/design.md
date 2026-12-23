@@ -379,6 +379,12 @@ That is four levels from weak to strong, three engines (Chromium, WebKit, Firefo
 of device, in five runs. Chosen on 2026-12-22 because testing every device after every change was
 too much work.
 
+The Xbox slows the browser to about a third of its speed after some 45 s without controller
+input (found 2026-12-23: 46 fps untouched, 60 with a button tapped now and then). Players are
+always pressing something, so the benchmark taps LB on the Xbox. While driving the game also asks
+the browser to keep the screen awake (Screen Wake Lock API, `src/wakeLock.ts`), in case the Xbox
+counts that as someone being there; the results show whether it was granted.
+
 Not in the set: the gaming PC (Windows, Brave: development; too strong to show problems), the
 Android phone (60 fps even on High, and a phone like the iPhone), the very old iPad (same engine
 as the iPhone; 24 fps on Low, not a target), the very old Intel MacBook (the cheap laptop does its

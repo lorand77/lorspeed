@@ -111,7 +111,8 @@ src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2
 src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
               controls, HUD, applies settings, vibration; the frame loop
 src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now);
-src/bench.ts  the benchmark mode's measurements (?bench=1)
+src/bench.ts  the benchmark mode's measurements (?bench=1); src/wakeLock.ts  keeps the screen
+              awake while driving
 diag.html + src/diag.ts  temporary Xbox diagnostics page (/diag.html: device facts, the game
               piece by piece, memory and heavy-frame ladders; results kept in the browser)
 src/sim/      car physics, stage data, timing, checkpoints (no rendering):

@@ -5,6 +5,7 @@ import { Benchmark, FRAME_PARTS, GraphicsTimer, type FramePart } from './bench.t
 import { WorldSound } from './audio/worldSound.ts';
 import { Controls, type Device } from './input/controls.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
+import { KeepAwake } from './wakeLock.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
 import { CarView } from './render/carView.ts';
 import { createRenderer, Environment, graphicsCardName } from './render/environment.ts';
@@ -122,12 +123,14 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   const quality = () => QUALITY[settings.graphics];
   const renderer = createRenderer(container, quality().antialias);
+  const keepAwake = new KeepAwake();
   const deviceLines = () => {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     return [
       `Graphics ${settings.graphics}: ${size.x} × ${size.y} pixels drawn (window ${window.innerWidth} × ${window.innerHeight}, × ${renderer.getPixelRatio()})`,
       `Graphics card: ${gpu}`,
       `Browser: ${navigator.userAgent}`,
+      `Screen kept awake: ${keepAwake.status}`,
       // So a photo of the results says which switches (?off=…) the run had.
       `Address: ${location.pathname}${location.search}`,
     ];
@@ -625,6 +628,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       world.update(state);
     }
     lap('sound');
+    keepAwake.want(mode === 'driving');
 
     container.classList.toggle('in-menu', mode !== 'driving');
     if (run) {

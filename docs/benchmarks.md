@@ -22,7 +22,12 @@ How to run it:
   drive to the finish, photograph the whole results panel (scroll on phones).
 - On the Xbox, quit Edge afterwards (Menu ≡ → Quit); pressing the Xbox button only suspends it,
   and the next run can then fail with "Error creating WebGL context".
-- The run takes about 2½ minutes; don't touch the device (a notification or the screen dimming
+- On the Xbox, tap LB (it does nothing while driving) every few seconds until the finish: after
+  about 45 s without controller input the Xbox slows the browser to about a third of its speed,
+  which players, always pressing something, never meet. (To test whether the game's wake lock
+  prevents it, run once without touching anything: the results' "Screen kept awake" line says
+  whether the browser granted it.)
+- The run takes about 2½ minutes; otherwise don't touch the device (a notification or the screen dimming
   shows up as a long frame).
 
 ## Checks between milestones
@@ -33,6 +38,8 @@ How to run it:
 | 2026-12-23 | **M4 MacBook**, own screen | Safari 27.3 | Ultra | 2856×1676 (1428×838 ×2) | 60 | 53 | 1.0 ms | worst frame 26 ms, 0.2 % below 50 fps; 440 draw calls, 5.3 M triangles; meets the set's High target with room to spare |
 | 2026-12-23 | M4 MacBook, external screen | Safari 27.3 | Ultra | 1860×1081 ×1 | 60 | 48 | 2.0 ms | worst frame 33 ms, 1.2 % below 50 fps |
 | 2026-12-23 | **Xbox Series S** | Edge 150 | Low | 1280×639 ×1 | 40 | 20 | 22.2 ms | worst frame 267 ms, 48 % below 50 fps, slowest second 14 fps at 40 m. Per frame: handing over the drawing 10.7 ms, **sound 8.0 ms**, physics 2.4 ms (1.51 steps a frame); 233 draw calls, 1.4 M triangles. The sound: with nobody pressing a key the browser's audio never started, so each frame's sound changes queued up and cost more and more; fixed after this run (no sound updates until the audio runs). Window 1280×639 this time (1920×1080 in the baseline) |
+| 2026-12-23 | **Xbox Series S** | Edge 150 | Low | 1280×639 ×1 | 46 | 20 | 14.3 ms | after the sound fix (sound 0.4 ms). Two speeds: the first 1000 m processor work 4–5 ms (drawing handover 3 ms, physics step 0.6–0.8 ms), then from about 50 s on 15–17 ms (11–12 ms, 1.6–2.3 ms) for the rest, while the MacBook stays flat over the same road. Worst frame 334 ms at 37 m (the start); 27.8 % below 50 fps |
+| 2026-12-23 | **Xbox Series S** | Edge 150 | Low | 1280×639 ×1 | **60** | **60** | 3.1 ms | **buttons tapped every few seconds**: processor work 3–4 ms all the way (drawing handover 2–3 ms, physics step 0.5–0.6 ms), worst frame 35 ms, 0.2 % below 50 fps. So the two speeds above are the Xbox slowing the browser to about a third after some 45 s without controller input; players never see it. This is also the baseline's "Edge's slow state" |
 
 ## Milestone 3 (2026-12-22): the baseline
 
