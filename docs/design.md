@@ -381,9 +381,10 @@ too much work.
 
 The Xbox slows the browser to about a third of its speed after some 45 s without controller
 input (found 2026-12-23: 46 fps untouched, 60 with a button tapped now and then). Players are
-always pressing something, so the benchmark taps LB on the Xbox. While driving the game also asks
-the browser to keep the screen awake (Screen Wake Lock API, `src/wakeLock.ts`), in case the Xbox
-counts that as someone being there; the results show whether it was granted.
+always pressing something, so the benchmark taps LB on the Xbox. A screen wake lock (Screen Wake
+Lock API, `src/wakeLock.ts`) doesn't prevent it: granted, and the run was still slow. The game
+keeps the wake lock while driving for phones, which dim the screen when it isn't touched (tilt
+steering, milestone 6); the benchmark results show whether it was granted.
 
 Not in the set: the gaming PC (Windows, Brave: development; too strong to show problems), the
 Android phone (60 fps even on High, and a phone like the iPhone), the very old iPad (same engine

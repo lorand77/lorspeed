@@ -1,7 +1,7 @@
 /**
- * Keeps the screen awake while driving (the Screen Wake Lock API). On the Xbox, after about 45 s
- * without controller input the system slows the browser to a third of its speed (benchmarks.md);
- * a wake lock may count as "someone is here". It also stops phones dimming during a run.
+ * Keeps the screen awake while driving (the Screen Wake Lock API): phones dim the screen when it
+ * isn't touched, as with tilt steering. (Tried against the Xbox slowing the browser after 45 s
+ * without controller input: granted there, but it doesn't help; benchmarks.md.)
  *
  * The browser drops the lock when the page is hidden, so it is asked for again when the page
  * comes back. Where the API is missing or refuses, nothing else changes.
