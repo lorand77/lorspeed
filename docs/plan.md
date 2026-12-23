@@ -150,7 +150,7 @@ Daily Stage until 4b (design.md §3).
 - [x] Accounts reused from LorConquest (username + password, scrypt, session cookie, throttling,
       username policy); sign-up, log-in and log-out screens that work with a controller alone
       (mockups first). (`server/auth/`, `tools/user.ts`, `src/net/account.ts`, the Account
-      screen in `src/ui/menus.ts`; still to try with the Xbox controller and on-screen keyboard.)
+      screen in `src/ui/menus.ts`; tried on PC and on the Xbox with the controller.)
 - [x] Runs posted at the finish (time, splits, device); personal bests come from the server when
       logged in, from the browser otherwise.
 - [x] One leaderboard per stage: the top times and your own place, with device icons (mockups
@@ -158,7 +158,6 @@ Daily Stage until 4b (design.md §3).
 - [x] Plausibility checks on posted times (time vs stage length, checkpoints in order).
 - [x] Guests: one free run a day of the placeholder Daily Stage (Val d'Orcia); the other stages
       say "Sign up to drive"; the finish shows "That would be #N", and signing up posts that time.
-- [ ] Netlify sends visitors to the new address.
 
 **Done when:** on `lorspeed.lorand77.dev`, a new player can do the free run, sign up, post that
 time and see it on the leaderboard, on PC and on Xbox.

@@ -494,7 +494,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   };
 
   /** A run reached the finish: post it (logged in), keep it for after sign-up (a guest), or keep it here (no server). */
-  const finished = (stage: Stage, finishedRun: StageRun, time: number) => {
+  const finishRun = (stage: Stage, finishedRun: StageRun, time: number) => {
     const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device };
     finishWho = account.user ? 'player' : account.guest ? 'guest' : 'offline';
     const previous = account.user ? (account.bests[stage.id]?.time ?? null) : (recordRun(stage.id, time, post.splits)?.time ?? null);
@@ -604,7 +604,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
         else if (action === 'camera') driveCamera = rig.mode = rig.mode === 'chase' ? 'bonnet' : 'chase';
         else if (action === 'restart' && done && guest) continue; // the free run is used
         else if (action === 'restart') restart();
-        else if (action === 'reset' && !finished) resetToRoad();
+        else if (action === 'reset' && !done) resetToRoad();
       }
     }
     if (controls.keyboard.wasPressed('KeyI')) info.hidden = !info.hidden;
@@ -632,7 +632,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
         hud.showBenchmark(`${stage.data.region} · ${stage.name}`, benchmark.report(deviceLines()), controls.device);
       } else if (event.kind === 'finish') {
         finishedAt = performance.now();
-        finished(stage, run, event.time);
+        finishRun(stage, run, event.time);
         vibrate(0.6, 0.6, 350);
       }
     }
