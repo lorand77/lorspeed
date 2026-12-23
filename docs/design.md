@@ -204,7 +204,7 @@ which starts on Low; the player's own choice is kept.
 | Resolution scale (pixel ratio, at most the screen's) | 1 | 1.5 | 2 | 2 |
 | Real sun shadows | the car's only, 48 m square (1024) | everything, 48 m square round the car (2048) | same, sharper (4096) | everything, **cascaded to 400 m** (4 × 4096) |
 | Baked scenery shadows | everywhere | beyond the square | beyond the square | beyond 400 m |
-| Full olive trees and vine rows up to | 60 m | 120 m | 220 m | 1,200 m |
+| Full olive trees and vine rows up to | 60 m | 120 m | 440 m | 1,200 m |
 | Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 | 400 m / 6 |
 | Smoothed edges (antialiasing, applied at the next start) | no | yes | yes | yes |
 | Tyre smoke | half, puffs ≤ 160 px | full, puffs ≤ 512 px | full | full |

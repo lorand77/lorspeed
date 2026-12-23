@@ -34,7 +34,7 @@ export type Quality = {
 export const QUALITY: Record<QualityName, Quality> = {
   low: { pixelRatio: 1, shadows: true, shadowMapSize: 1024, sceneryShadows: false, cascades: false, detailRange: 60, tuftRange: 80, tuftsPerSide: 2, antialias: false, lightSmoke: true },
   medium: { pixelRatio: 1.5, shadows: true, shadowMapSize: 2048, sceneryShadows: true, cascades: false, detailRange: 120, tuftRange: 150, tuftsPerSide: 4, antialias: true, lightSmoke: false },
-  high: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, sceneryShadows: true, cascades: false, detailRange: 220, tuftRange: 260, tuftsPerSide: 6, antialias: true, lightSmoke: false },
+  high: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, sceneryShadows: true, cascades: false, detailRange: 440, tuftRange: 260, tuftsPerSide: 6, antialias: true, lightSmoke: false },
   ultra: { pixelRatio: 2, shadows: true, shadowMapSize: 4096, sceneryShadows: true, cascades: true, detailRange: 1200, tuftRange: 400, tuftsPerSide: 6, antialias: true, lightSmoke: false },
 };
 
