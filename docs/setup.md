@@ -1,7 +1,7 @@
 # LorSpeed: Setup
 
 LorSpeed is developed directly on an **Ubuntu server** (no dev container). Milestone 0 adds the
-project's own commands here; milestone 4 adds putting it online.
+project's own commands here; milestone 4a adds putting it online.
 
 ## The package rule: nothing younger than 7 days
 
@@ -172,7 +172,7 @@ when first needed.
 
 Xbox: open the address in **Edge**, then press a controller button so the page sees the controller.
 
-## Putting it online (milestone 4)
+## Putting it online (milestone 4a)
 
 The production server needs only **Node 24, pm2 and Caddy**: no Python, pip or Playwright
 (those are for screenshots on the dev server). Everything that runs on the server, such as the

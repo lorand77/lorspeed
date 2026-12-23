@@ -1,5 +1,5 @@
 /**
- * Personal bests, kept in the browser for now (milestone 4 moves them to the account).
+ * Personal bests, kept in the browser for now (milestone 4a moves them to the account).
  * Per stage: the best time and its checkpoint splits, for the gaps shown while driving.
  */
 

@@ -74,7 +74,7 @@ Y change camera · B look back · Menu pause · View restart. Vibration on in Ch
 setting (a light buzz with wheels on the grass, a thump on landing after a jump, a tap at each
 checkpoint, a longer one at the finish); steering sensitivity (1–10: how much the car steers for
 small stick movements, full lock unchanged) and dead-zone sliders. Settings are kept in the
-browser until accounts exist (milestone 4).
+browser until milestone 4b saves them with the account.
 
 **Keyboard layout:** WASD and arrows · Space handbrake · Backspace reset to road · C camera ·
 B look back · Esc pause · R restart.
@@ -99,6 +99,14 @@ of Kenney's Input Prompts icons: they match the approved pictures and need no as
 - **An account is needed for everything, except one free run:** a visitor can drive **today's
   Daily Stage once**. At the finish: "That would be **#37 of 412** today. Sign up to post it." Signing
   up posts that time. (Clearing cookies for another free run is harmless.)
+- **Until the Daily Stage exists (milestone 4a, chosen 2026-12-23):** Val d'Orcia (tuscany-1)
+  stands in for it. Guests get one free run of it a day; the finish shows "That would be **#N**"
+  on its one all-time leaderboard; the other stages say "Sign up to drive". So the guest rule is
+  the final one from the first day online, and milestone 4b only swaps the placeholder for the
+  generated stage. Considered: guests drive everything until 4b (simplest, but the rule would
+  change later), Val d'Orcia open to guests without limit (little reason to sign up), and the
+  three stages rotating daily with a board per day (more work, and three stages split the few
+  players into small boards).
 - **Landing page:** the real game engine replays **today's #1 ghost on the Daily Stage** in the
   background (a static picture on weak devices), with the **public, read-only leaderboards** and one
   button: sign up. Nothing to record or edit when the game changes.
@@ -188,7 +196,7 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   checkpoint counts when the car passes its distance within 25 m of the road; the crossing
   moment is interpolated within the tick. Reset to road: back on the centre line where the car
   was, facing along the road, +5 s. Personal bests (time and splits) in the browser's
-  localStorage until accounts exist (milestone 4).
+  localStorage until accounts exist (milestone 4a).
 - Generated stages are checked by geometry rules first; later (milestone 5) by **headless AI
   drivers**, which also set **medal times** (gold/silver/bronze) at different skill levels, like
   LorFish's levels.
