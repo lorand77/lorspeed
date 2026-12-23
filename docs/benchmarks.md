@@ -1,7 +1,7 @@
 # LorSpeed: Benchmarks
 
 At the end of every milestone, the **benchmark set** (the devices and why: [design.md](design.md)
-§7) runs `?bench=1` on lorspeed.netlify.app: the autopilot drives Tuscany 1 and the finish screen
+§7) runs `?bench=1` on lorspeed.lorand77.dev: the autopilot drives Tuscany 1 and the finish screen
 shows the results. A photo or screenshot of that screen goes into `INBOX/`; the numbers go into a
 new table below, the newest milestone first.
 
@@ -18,7 +18,7 @@ a new long frame, is explained before the milestone is done.
 
 How to run it:
 
-- Open `lorspeed.netlify.app/?bench=1` with the game set to the preset above (Settings), let it
+- Open `lorspeed.lorand77.dev/?bench=1` with the game set to the preset above (Settings), let it
   drive to the finish, photograph the whole results panel (scroll on phones).
 - On the Xbox, quit Edge afterwards (Menu ≡ → Quit); pressing the Xbox button only suspends it,
   and the next run can then fail with "Error creating WebGL context".
@@ -30,6 +30,9 @@ How to run it:
 | Date | Device | Browser | Preset | Pixels drawn | Average fps | Slowest 1 % | Processor work | Notes |
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-23 | Gaming PC (Radeon RX 6600) | Chrome 159 | Ultra | 1863×935 ×1 | 60 | 59 | 3.8 ms | first Ultra run: worst frame 17 ms, 0 % below 50 fps; 457 draw calls, 5.5 M triangles; graphics card's time not measured |
+| 2026-12-23 | **M4 MacBook**, own screen | Safari 27.3 | Ultra | 2856×1676 (1428×838 ×2) | 60 | 53 | 1.0 ms | worst frame 26 ms, 0.2 % below 50 fps; 440 draw calls, 5.3 M triangles; meets the set's High target with room to spare |
+| 2026-12-23 | M4 MacBook, external screen | Safari 27.3 | Ultra | 1860×1081 ×1 | 60 | 48 | 2.0 ms | worst frame 33 ms, 1.2 % below 50 fps |
+| 2026-12-23 | **Xbox Series S** | Edge 150 | Low | 1280×639 ×1 | 40 | 20 | 22.2 ms | worst frame 267 ms, 48 % below 50 fps, slowest second 14 fps at 40 m. Per frame: handing over the drawing 10.7 ms, **sound 8.0 ms**, physics 2.4 ms (1.51 steps a frame); 233 draw calls, 1.4 M triangles. The sound: with nobody pressing a key the browser's audio never started, so each frame's sound changes queued up and cost more and more; fixed after this run (no sound updates until the audio runs). Window 1280×639 this time (1920×1080 in the baseline) |
 
 ## Milestone 3 (2026-12-22): the baseline
 

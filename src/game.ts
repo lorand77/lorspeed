@@ -615,7 +615,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       lap('drawing');
       framesDrawn++;
     }
-    if (!OFF.has('sound')) {
+    // Only while the browser plays sound: until the first click or key press its clock stands
+    // still, every change would wait in a queue that never empties, and each frame's changes
+    // would cost more than the last (8 ms a frame on the Xbox by the end of a benchmark).
+    if (!OFF.has('sound') && sound.running) {
       sound.setMuted(mode !== 'driving' || busy);
       sound.update(state.rpm, state.load);
       world.setMuted(mode !== 'driving' || busy);

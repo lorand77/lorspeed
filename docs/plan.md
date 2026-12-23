@@ -4,8 +4,7 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: working on milestone 4a. Milestone 3 is done except its last benchmark runs (Xbox on
-Low, MacBook on High on its own screen), which come back later.**
+**Status: working on milestone 4a. Milestone 3 is done.**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md; the benchmark set run on the real devices and its results
@@ -112,8 +111,10 @@ Goal: the stage looks like look.md and runs well on the target devices.
       low. ≥ 30 fps → milestone 6 goes ahead; otherwise phones get a "best on a computer, with a
       controller" message. (Passed even on Medium: iPhone 56, Android 60; milestone 6 goes ahead.)
 - [x] Look check with the user: screenshot vs look.md, adjust. (Approved 2026-12-23.)
-- [ ] Re-run the Xbox (Edge, Low) and the MacBook (Safari, High, own screen) after the baked
-      shadows and High's 440 m trees; add them to benchmarks.md.
+- [x] Re-run the Xbox (Edge, Low) and the MacBook (Safari, High, own screen) after the baked
+      shadows and High's 440 m trees; add them to benchmarks.md. (2026-12-23: MacBook 60 fps on
+      Ultra on both screens; Xbox 40 on Low, slowed by sound updates queuing up while the audio
+      had not started, fixed after the run.)
 
 Notes: the generator places the scenery and saves it in the stage file (format 2,
 `tools/stage/scenery.ts`, `src/sim/scenery.ts`); the physics gives trunks, walls, rails,

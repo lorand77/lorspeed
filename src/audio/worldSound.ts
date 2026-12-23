@@ -36,6 +36,7 @@ export class WorldSound {
   readonly #squeal: { gain: GainNode; source: AudioBufferSourceNode; level: number };
   readonly #wind: { gain: GainNode; filter: BiquadFilterNode };
   readonly #grass: { gain: GainNode };
+  #muted = false;
 
   private constructor(context: AudioContext, output: AudioNode, squeal: AudioBuffer, birds: AudioBuffer) {
     this.#context = context;
@@ -98,6 +99,8 @@ export class WorldSound {
 
   /** Car sounds off (menus, pause); the birds go on. */
   setMuted(muted: boolean): void {
+    if (muted === this.#muted) return;
+    this.#muted = muted;
     this.#car.gain.setTargetAtTime(muted ? 0 : 1, this.#context.currentTime, 0.05);
   }
 }
