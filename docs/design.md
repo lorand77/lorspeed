@@ -143,7 +143,7 @@ of Kenney's Input Prompts icons: they match the approved pictures and need no as
 | Server | **Node 24** (runs the `.ts` files directly), **Express 5**, **`node:sqlite`**, plain REST (no Socket.IO: single player) |
 | Tests | `node --test`, `tsc --noEmit`, screenshots with the server's **Python Playwright** (so Claude can see the result) |
 | Development | Directly on an Ubuntu server with Node 24 (no dev container); npm only installs versions ≥ 7 days old, through Socket, without install scripts (see setup.md). The repo stays on the VMware shared folder (`~/shares`), which has no symlinks: `bin-links=false`, tools run through npm scripts, no `npx` (chosen over moving it to the VM's own disk, which would be faster) |
-| Hosting | EC2 + pm2 + Caddy (HTTPS), like LorChess; `lorspeed.lorand77.dev`. Caddy does HTTPS and passes requests to Express, which serves `dist/` and the API |
+| Hosting | EC2 + pm2 + Caddy (HTTPS), on the same machine as LorChess, LorCiv and LorConquest, port 3003; `lorspeed.lorand77.dev`. Caddy does HTTPS and passes requests to Express, which serves `dist/` and the API |
 | Deploying | **The build runs on the production server**: `git pull`, `npm ci --ignore-scripts`, `npm run build`, `pm2 restart`. `dist/` stays out of git (each build would add 20+ MB to the history); building on the dev VM and copying was the alternative (leaner server, but the copy can drift from git) |
 
 Runtime dependencies: `three`, `@dimforge/rapier3d-compat`, `express`.

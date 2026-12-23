@@ -88,7 +88,7 @@ npm run shot -- "/?a=1" --size 1920x1080 --out /tmp/x   # other pages, sizes, fo
 npm run models       # web-ready models: assets/source/{cars,models}/*.glb → assets/{cars,models}/
 npm run stages       # generate the fixed stages into assets/stages/ (tools/stage/stages.ts)
 npm run build        # Vite build into dist/
-npm start            # Express server (serves dist/, /health) on PORT, default 3000
+npm start            # Express server (serves dist/, /health) on PORT, default 3000; reads .env if there is one
 ```
 
 Pages tell `shot.py` they are ready by setting `<html data-ready="1">` (or `"error"`).

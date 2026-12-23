@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node node_modules/vite/bin/vite.js",
     "build": "node node_modules/vite/bin/vite.js build",
-    "start": "node server/index.ts",
+    "start": "node --env-file-if-exists=.env server/index.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "shot": "python3 tools/shot.py",

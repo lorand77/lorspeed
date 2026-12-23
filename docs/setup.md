@@ -176,7 +176,97 @@ Xbox: open the address in **Edge**, then press a controller button so the page s
 
 The production server needs only **Node 24, pm2 and Caddy**: no Python, pip or Playwright
 (those are for screenshots on the dev server). Everything that runs on the server, such as the
-nightly Daily Stage job and later replay checking, is TypeScript run by Node.
+nightly Daily Stage job and later replay checking, is TypeScript run by Node. Everyday work on
+the live server (deploying, logs, rolling back) is in [operations.md](operations.md).
 
-EC2 + pm2 + Caddy, as in LorChess's `docs/operations.md`: `lorspeed.lorand77.dev`, HTTPS by
-Caddy, the database in `data/`, nightly backups and the nightly Daily Stage job.
+LorSpeed runs on the **same EC2 instance as LorChess, LorCiv and LorConquest** (t4g.small: ARM64,
+2 GB), as a separate process under its own system user, on its own port (**3003**; LorChess has
+3000, LorCiv 3001, LorConquest 3002), with its own `.env` and pm2 daemon. Node 24, the global
+pm2, Caddy and rclone are already installed there by the LorChess setup and are not repeated
+here. Commands starting with `sudo` run as `ubuntu`; everything else as `lorspeed`, after
+`sudo -u lorspeed -i`.
+
+Unlike the other apps, **the game is built on the server** (design.md §4): `npm ci` installs the
+development tools too (Vite, TypeScript), and `npm run build` makes `dist/`. Measured on the dev
+server: the build takes a few seconds and at most about 350 MB of memory; the lockfile has Vite's
+ARM64 parts.
+
+### The user and the code
+
+```sh
+ssh ubuntu@IP_ADDRESS
+sudo ss -ltnp | grep 3003          # prints nothing: the port is free
+sudo adduser --disabled-password --gecos "" lorspeed
+sudo -u lorspeed -i
+git clone https://github.com/lorand77/lorspeed.git
+cd lorspeed
+npm ci --ignore-scripts            # exactly the committed lockfile, no install scripts
+npm run build                      # makes dist/
+```
+
+### Configure
+
+`.env` in the project folder (git-ignored; `npm start` loads it). Write it with an editor
+(`nano .env`), two lines:
+
+```
+PORT=3003
+NODE_ENV=production
+```
+
+then `chmod 600 .env`. Try it by hand: `npm start` prints "LorSpeed server on
+http://localhost:3003"; in a second terminal, `curl localhost:3003/health` answers `{"ok":true}`;
+then Ctrl+C the first.
+
+Port 3003 **must stay closed** in the EC2 firewall: only Caddy reaches it.
+
+### Run it under pm2
+
+```sh
+pm2 start npm --name lorspeed -- start
+pm2 save
+pm2 startup     # prints a `sudo env PATH=... pm2 startup ... -u lorspeed --hp /home/lorspeed` line: run that as ubuntu
+pm2 list        # lorspeed "online"
+```
+
+Log rotation (pm2 never trims its logs; a full disk stops everything on the machine):
+
+```sh
+pm2 install pm2-logrotate
+pm2 set pm2-logrotate:rotateInterval '0 0 * * *'
+pm2 set pm2-logrotate:max_size 50M
+pm2 set pm2-logrotate:retain 14
+pm2 set pm2-logrotate:compress true
+```
+
+### HTTPS with the domain (Caddy)
+
+DNS at name.com: an **A record, host `lorspeed`**, to the server's elastic IP. Then add a block to
+`/etc/caddy/Caddyfile`:
+
+```
+lorspeed.lorand77.dev {
+    header Strict-Transport-Security "max-age=31536000"
+    encode zstd gzip
+    reverse_proxy localhost:3003
+}
+```
+
+and `sudo systemctl reload caddy`. Caddy gets the certificate by itself on the first visit (port
+80 is already open for that). `encode` compresses what is sent: the game is about 19 MB
+uncompressed (the sky 5 MB, physics 4 MB, the three stages 4 MB, the car 2 MB), and the stages
+and code shrink to a fraction. The build's files carry their content's hash in their names, so
+the server lets browsers keep them for a year (`server/app.ts`): a returning player downloads
+only what changed.
+
+Check: `https://lorspeed.lorand77.dev/health` answers `{"ok":true}`, and the game loads and
+drives, on PC and on the Xbox.
+
+### Monitoring
+
+A Better Stack monitor on `https://lorspeed.lorand77.dev/health`, every 3 minutes.
+
+### Still to come in milestone 4a
+
+The database (`data/`, `node:sqlite`) with the accounts, its nightly backup to B2 (an rclone
+`b2` remote for this user, bucket `lorspeed-backups`) and a heartbeat on that job.
