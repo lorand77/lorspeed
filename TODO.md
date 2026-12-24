@@ -27,3 +27,5 @@ item deletes it in the same commit; a new request takes the next free number.
 14. A playable demo stage without an account, if too few visitors sign up.
 15. Delete the Xbox diagnostics page (diag.html, src/diag.ts, its line in vite.config.ts, the
     CLAUDE.md layout line) once the Xbox runs the game.
+16. Switch on the nightly database backup on the server (docs/setup.md, "Backups"): the B2 remote,
+    the cron job, the heartbeat. Until then only copies made by hand exist (`node tools/backup.ts`).

@@ -70,7 +70,7 @@ the account (for example, to post a time on a stage you name).
 
 ## Backups
 
-`scripts/backup.sh` runs every night at 03:00 (setup.md, "Backups"): 7 days in `~/backups/`, 90 in
+**Not switched on yet (TODO.md 16).** Once it is, `scripts/backup.sh` runs every night at 03:00 (setup.md, "Backups"): 7 days in `~/backups/`, 90 in
 B2. By hand, any time:
 
 ```sh

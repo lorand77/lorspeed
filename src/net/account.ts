@@ -32,8 +32,11 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** The guest's free run: the UTC day it was used (the Daily Stage changes at midnight UTC). */
 const FREE_RUN = 'lorspeed.freeRun';
-/** A finished run not posted yet (a guest's, or one the server didn't take in time). */
-const PENDING = 'lorspeed.pendingRun';
+/**
+ * A finished run not posted yet (a guest's, or one the server didn't take in time). The 2: runs
+ * kept under the old name are from before the slow fields (2026-12-24) and must never be posted.
+ */
+const PENDING = 'lorspeed.pendingRun2';
 /** Boards are fetched again after this long, ms. */
 const BOARD_FRESH_MS = 20_000;
 

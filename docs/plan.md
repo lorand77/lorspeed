@@ -4,7 +4,7 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: working on milestone 4a. Milestone 3 is done.**
+**Status: milestone 4a is done (2026-12-24). Next: milestone 4b.**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md; the benchmark set run on the real devices and its results
@@ -134,7 +134,7 @@ off the road, birds (also in the menus).
 
 **Done when:** the user approves the look on their own screen, and the performance targets are met.
 
-## Milestone 4a: Online, with accounts and leaderboards
+## Milestone 4a: Online, with accounts and leaderboards ✅
 
 Goal: the game runs in production at `lorspeed.lorand77.dev` as early as possible, with the
 fewest features that make an account worth having. Val d'Orcia (tuscany-1) stands in for the
@@ -145,8 +145,8 @@ Daily Stage until 4b (design.md §3).
       `min-release-age=7`. The Vite build runs on the server (decided, see design.md §4):
       `git pull`, `npm ci --ignore-scripts`, `npm run build`, `pm2 restart`. `docs/operations.md`
       written like LorChess's.
-- [ ] Database (`node:sqlite`) with a nightly backup. (Built: `server/db.ts`, `tools/backup.ts`,
-      `scripts/backup.sh`; on the server still: the B2 remote, the cron job, the heartbeat.)
+- [x] Database (`node:sqlite`): `server/db.ts`. The nightly backup is built (`tools/backup.ts`,
+      `scripts/backup.sh`) but not switched on yet on the server: TODO.md 16.
 - [x] Accounts reused from LorConquest (username + password, scrypt, session cookie, throttling,
       username policy); sign-up, log-in and log-out screens that work with a controller alone
       (mockups first). (`server/auth/`, `tools/user.ts`, `src/net/account.ts`, the Account

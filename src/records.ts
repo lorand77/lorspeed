@@ -5,7 +5,8 @@
 
 export type Best = { time: number; splits: number[]; date: string };
 
-const KEY = 'lorspeed.best.';
+/** The 2: bests under the old name are from before the slow fields (2026-12-24), so unbeatable. */
+const KEY = 'lorspeed.best2.';
 
 export function loadBest(stageId: string): Best | null {
   try {
