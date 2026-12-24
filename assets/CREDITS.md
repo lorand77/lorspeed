@@ -13,7 +13,6 @@ CC-BY assets must also appear on the in-game Credits page.
 | `textures/grass_ground_diff.jpg` | Grass ground (1k diffuse) | Poly Haven | CC0 | https://polyhaven.com/a/grass_ground |
 | `sounds/engine/*.mp3` | Engine loops, Mercedes-Benz 190E 2.3-16V on a dynamometer, on and off throttle at ~1000–6300 rpm, microphone 9 m in front of the car (Freesound HQ previews, 128 kbit/s) | Chippy569 (Track Time Audio dyno session) | CC0 | https://freesound.org/people/Chippy569/packs/9658/ (sounds 162505, 162508, 162511, 162514, 162517, 162520) |
 | `sounds/tyre-squeal.mp3` | Car tyre squeal, skid loop (3 s; from the 96 kHz WAV, mono 96 kbit/s MP3) | audible-edge (Tom Haigh) | **CC-BY 3.0** | https://opengameart.org/content/car-tire-squeal-skid-loop |
-| `sounds/birds.mp3` | Ambient bird sounds (31 s; from the OGG, 96 kbit/s MP3) | isaiah658 | CC0 | https://opengameart.org/content/ambient-bird-sounds |
 | `music/the-recon-mission.mp3` | The Recon Mission (all five songs: silence at the ends cut, levelled to −16 LUFS, 128 kbit/s MP3) | Zander Noriega | **CC-BY 3.0** | https://opengameart.org/content/the-recon-mission |
 | `music/fight-them-until-we-cant.mp3` | Fight Them Until We Can't | Zander Noriega | **CC-BY 3.0** | https://opengameart.org/content/fight-them-until-we-cant |
 | `music/the-wreck.mp3` | The Wreck | Zander Noriega | **CC-BY 3.0** | https://opengameart.org/content/the-wreck |

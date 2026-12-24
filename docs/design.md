@@ -43,14 +43,14 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
 - **Stage names:** real place names, e.g. Tuscany: Val d'Orcia, Crete Senesi, Chianti, Montalcino *(default)*.
 - **Car:** one fictional car at first, the **Asti Stradale '89** (see §6). The player picks the paint
   colour from a palette; liveries (stripes, numbers) later *(default)*.
-- **Sound:** engine (pitch follows RPM), tyres, wind and birds. Engine *(chosen by ear in
+- **Sound:** engine (pitch follows RPM), tyres and wind. Engine *(chosen by ear in
   milestone 1, over a synthesised engine and a single pitched loop)*: six real loops of a
   4-cylinder on a dynamometer (on and off throttle at ~1000, 2500 and 6300 rpm, distant
   microphone, CC0); the two nearest the rpm play, pitched to it, and cross-fade; on/off throttle
   cross-fade with the engine load. Tyres *(milestone 3)*: a recorded squeal loop that grows and
   rises in pitch with the wheels' slip, and a soft gravel noise off the road; wind is filtered
-  noise that opens up with speed; birdsong plays quietly everywhere, menus included, when the
-  music is off.
+  noise that opens up with speed. Birdsong was tried and removed (2026-12-24): the user doesn't
+  want it.
 - **Music** (chosen 2026-12-24 by ear from ten tracks; until then none was planned): five metal
   songs in turn, a new one for each drive. Loud at the countdown and the first 4 s, quiet on the
   road (about 10 dB under the engine, so the tyres can be heard), rising over the last 200 m, loud
@@ -391,9 +391,8 @@ roads, cliffs and long views; water (sea, lakes) is the shared hard part of the 
   `grass_ground`.
 - **Models:** olive tree and grass tuft (Poly by Google, CC-BY 3.0); the olive tree's textures
   shrunk by `npm run models` (2.7 → 0.1 MB).
-- **Sounds:** engine loops (CC0), tyre squeal loop (audible-edge, CC-BY 3.0) and birdsong
-  (isaiah658, CC0) and the music (assets/CREDITS.md) from OpenGameArt, whose files download fine
-  from scripts. BigSoundBank blocks scripted downloads.
+- **Sounds:** engine loops (CC0), tyre squeal loop (audible-edge, CC-BY 3.0) and the music
+  (assets/CREDITS.md) from OpenGameArt, whose files download fine from scripts. BigSoundBank blocks scripted downloads.
 - **Sources for more:** Poly Haven (CC0; its plants are film quality and usually too heavy),
   Quaternius (CC0), Poly Pizza, Sketchfab (needs the owner's account to download), Kenney
   "Input Prompts" (CC0) for controller button icons if the CSS prompts ever fall short. Style rule: match the car and

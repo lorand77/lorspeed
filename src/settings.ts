@@ -20,7 +20,7 @@ export type Settings = {
   deadZone: number;
   /** Sound volume, everything together, %. */
   volume: number;
-  /** Music volume within that, %; 0 = no music, birdsong instead. */
+  /** Music volume within that, %; 0 = no music. */
   music: number;
 };
 

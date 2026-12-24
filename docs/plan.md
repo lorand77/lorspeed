@@ -103,7 +103,7 @@ Goal: the stage looks like look.md and runs well on the target devices.
       code-built Tuscan farmhouses, hill towns as silhouettes, roadside posts, stone walls.
       All instanced.
 - [x] Simple colliders for trees and walls near the road.
-- [x] Skid marks, tyre smoke; tyre and environment sounds (wind, birds).
+- [x] Skid marks, tyre smoke; tyre and environment sounds (wind; birds, removed later).
 - [x] Graphics presets low / medium / high (Ultra added later).
 - [x] Performance: 60 fps on medium on the M4 MacBook; on the Xbox Series S, Low runs stable at
       30–60 fps. (MacBook 60 on Medium and High; Xbox 42 on Low.)
@@ -130,7 +130,7 @@ white screen when a stage starts. Cause, measured with `/diag.html`: Edge on the
 graphics context near its memory ceiling (about 350 MB), which Medium reaches; Low runs (about
 28 fps). So the Xbox starts on Low, a lost context restarts one preset lower, Low has no smoothed
 edges and lighter smoke, and stage shapes free their JavaScript copies. Sounds: tyre squeal from the wheels' slip, wind with speed, gravel noise
-off the road, birds (also in the menus).
+off the road, birds (also in the menus; removed 2026-12-24).
 
 **Done when:** the user approves the look on their own screen, and the performance targets are met.
 

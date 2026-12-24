@@ -1,18 +1,15 @@
 /**
- * Sounds besides the engine: tyre squeal, wind, grass under the wheels, and birds.
+ * Sounds besides the engine: tyre squeal, wind and grass under the wheels.
  *
  * - Tyre squeal: a recorded loop, louder (and a little higher) the harder the tyres slide on
  *   asphalt.
  * - Wind and grass: made here from noise (random samples) through filters. A filter keeps some
  *   pitches and drops others: wind is noise with the highs cut, opening up with speed; grass is
  *   a narrow band of low-middle noise.
- * - Birds: a recorded countryside loop, quietly, in the menus too; only while the music is off.
  *
- * Recordings: tyre squeal loop by audible-edge (Tom Haigh, CC-BY 3.0), birds by isaiah658 (CC0),
- * both from OpenGameArt.
+ * Recording: tyre squeal loop by audible-edge (Tom Haigh, CC-BY 3.0), from OpenGameArt.
  */
 
-import birdsUrl from '../../assets/sounds/birds.mp3?url';
 import squealUrl from '../../assets/sounds/tyre-squeal.mp3?url';
 import type { CarState } from '../sim/car.ts';
 import { SURFACES } from '../sim/surfaces.ts';
@@ -25,7 +22,6 @@ import { makeSeamless, rms } from './engineSound.ts';
 const SQUEAL = { from: 2, full: 9, level: 0.18 };
 const WIND = { level: 0.22, fullSpeed: 45 };
 const GRASS = { level: 0.3, fullSpeed: 12 };
-const BIRDS = { level: 0.03 };
 const SMOOTH = 0.06;
 
 export class WorldSound {
@@ -35,11 +31,9 @@ export class WorldSound {
   readonly #squeal: { gain: GainNode; source: AudioBufferSourceNode; level: number };
   readonly #wind: { gain: GainNode; filter: BiquadFilterNode };
   readonly #grass: { gain: GainNode };
-  readonly #birds: { gain: GainNode; level: number };
-  #birdsOn = true;
   #muted = false;
 
-  private constructor(context: AudioContext, output: AudioNode, squeal: AudioBuffer, birds: AudioBuffer) {
+  private constructor(context: AudioContext, output: AudioNode, squeal: AudioBuffer) {
     this.#context = context;
     this.#car = context.createGain();
     this.#car.connect(output);
@@ -63,16 +57,11 @@ export class WorldSound {
     this.#grass = { gain: context.createGain() };
     this.#grass.gain.gain.value = 0;
     loop(context, noise, 0.5).connect(grassFilter).connect(this.#grass.gain).connect(this.#car);
-
-    this.#birds = { gain: context.createGain(), level: BIRDS.level / rms(birds) };
-    this.#birds.gain.gain.value = this.#birds.level;
-    loop(context, birds).connect(this.#birds.gain).connect(output);
   }
 
   static async load(context: AudioContext, output: AudioNode): Promise<WorldSound> {
-    const decode = async (url: string, fade: number) => makeSeamless(context, await context.decodeAudioData(await (await fetch(url)).arrayBuffer()), fade);
-    const [squeal, birds] = await Promise.all([decode(squealUrl, 0.05), decode(birdsUrl, 1.5)]);
-    return new WorldSound(context, output, squeal, birds);
+    const recording = await context.decodeAudioData(await (await fetch(squealUrl)).arrayBuffer());
+    return new WorldSound(context, output, makeSeamless(context, recording, 0.05));
   }
 
   /** Every frame. */
@@ -98,14 +87,7 @@ export class WorldSound {
     this.#grass.gain.gain.setTargetAtTime(GRASS.level * grass, now, SMOOTH);
   }
 
-  /** The birds sing only without music. */
-  setBirds(on: boolean): void {
-    if (on === this.#birdsOn) return;
-    this.#birdsOn = on;
-    this.#birds.gain.gain.setTargetAtTime(on ? this.#birds.level : 0, this.#context.currentTime, 0.5);
-  }
-
-  /** Car sounds off (menus, pause); the birds go on. */
+  /** Off in the menus and on pause. */
   setMuted(muted: boolean): void {
     if (muted === this.#muted) return;
     this.#muted = muted;

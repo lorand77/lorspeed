@@ -32,7 +32,7 @@ export type GroundDrawing = {
 
 /**
  * Draws a stage: terrain with the field patchwork, road with painted lines, roadside posts,
- * start and finish, and the scenery (sceneryView.ts).
+ * start and finish, the checkpoints' flags, and the scenery (sceneryView.ts).
  */
 export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer, quality: Quality): Promise<GroundDrawing> {
   const group = new THREE.Group();
@@ -50,7 +50,7 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   // Named parts: the diagnostics page (src/diag.ts) adds them one at a time.
   const named = (name: string, objects: THREE.Object3D[]) => objects.map((o) => Object.assign(o, { name }));
   if (!OFF.has('terrain')) group.add(...named('terrain', [...terrainChunks(stage, terrainMaterial), landBeyond(stage)]));
-  if (!OFF.has('road')) group.add(...named('road', [road(stage, asphalt, anisotropy), posts(stage), ...lines(stage)]));
+  if (!OFF.has('road')) group.add(...named('road', [road(stage, asphalt, anisotropy), posts(stage), ...lines(stage), ...checkpointFlags(stage)]));
   if (!OFF.has('terrain')) group.add(...named('verge', [verge(stage, grass)]));
   const view = await scenery;
   view.root.name = 'scenery';
@@ -385,4 +385,67 @@ function banner(label: string, span: number, at: THREE.Vector3, yaw: number): TH
   group.position.copy(at);
   group.rotation.y = yaw;
   return group;
+}
+
+/**
+ * A tall feather flag on each side of the road at every checkpoint (look.md; the finish has its
+ * banner). Only to be seen: like the banners' poles, they don't stop the car.
+ */
+function checkpointFlags(stage: Stage): THREE.Object3D[] {
+  const pole = new THREE.CylinderGeometry(0.04, 0.06, 4.7, 8);
+  const poleMaterial = new THREE.MeshStandardMaterial({ color: '#e8e8e4', roughness: 0.6 });
+  const cloth = new THREE.PlaneGeometry(FLAG_WIDTH, 4);
+  return stage.data.checkpoints.slice(0, -1).map((s, i) => {
+    const texture = flagTexture(i + 1);
+    // Slightly self-lit, like the banners: orange from far away in any light.
+    const clothMaterial = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.7, emissive: '#ffffff', emissiveMap: texture, emissiveIntensity: 0.55, side: THREE.DoubleSide, alphaTest: 0.5 });
+    const p = stage.at(s);
+    const group = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const across = side * (stage.width / 2 + POST_OFFSET + 0.4);
+      const mast = new THREE.Mesh(pole, poleMaterial);
+      mast.position.set(0, 2.35, across);
+      // Both blow to the right, as in one wind.
+      const flag = new THREE.Mesh(cloth, clothMaterial);
+      flag.position.set(0, 2.65, across + FLAG_WIDTH / 2);
+      flag.rotation.y = -Math.PI / 2;
+      mast.castShadow = flag.castShadow = true;
+      group.add(mast, flag);
+    }
+    group.position.copy(p.position);
+    group.rotation.y = Math.atan2(-p.direction.z, p.direction.x);
+    return group;
+  });
+}
+
+/** m */
+const FLAG_WIDTH = 1.05;
+
+/** The flag's shape (cut out by its see-through parts), the checkpoint's number and the word. */
+function flagTexture(number: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 1024;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#ffb020';
+  g.beginPath();
+  g.moveTo(0, 1024);
+  g.lineTo(0, 0);
+  g.bezierCurveTo(170, 10, 256, 130, 256, 300);
+  g.lineTo(256, 930);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#16130c';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '700 230px "Barlow Semi Condensed", sans-serif';
+  g.fillText(String(number), 128, 330);
+  g.translate(128, 690);
+  g.rotate(-Math.PI / 2);
+  g.font = '700 100px "Barlow Semi Condensed", sans-serif';
+  g.fillText('CHECKPOINT', 0, 6);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
 }

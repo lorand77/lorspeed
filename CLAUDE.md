@@ -134,7 +134,7 @@ src/render/   Three.js: environment.ts (renderer, sky, sun, Ultra's cascaded sha
               groundView.ts (test ground)
 src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
 src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.ts (tyre squeal,
-              wind, gravel, birds), music.ts (the songs, streamed), musicLevel.ts (how loud when)
+              wind, gravel), music.ts (the songs, streamed), musicLevel.ts (how loud when)
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
               logged in, guest or offline)
 src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map), menus.ts (main with the account chip,

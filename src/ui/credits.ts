@@ -7,7 +7,6 @@ export const CREDITS: { what: string; who: string; licence: string }[] = [
   { what: 'Music: The Recon Mission, Fight Them Until We Can’t, The Wreck (trimmed, levelled)', who: 'Zander Noriega', licence: 'CC BY 3.0' },
   { what: 'Music: 3HR.MT3 (trimmed, levelled)', who: 'Tri-Tachyon – soundcloud.com/tri-tachyon/albums', licence: 'CC BY 4.0' },
   { what: 'Music: Boss Battle #9', who: 'nene', licence: 'CC0' },
-  { what: 'Birdsong', who: 'isaiah658', licence: 'CC0' },
   { what: 'Sky: Kloofendal 48d partly cloudy; asphalt and grass textures', who: 'Poly Haven', licence: 'CC0' },
   { what: 'Fonts: Barlow Semi Condensed, Inter', who: 'The Barlow and Inter Project Authors', licence: 'SIL Open Font License' },
   { what: 'Three.js (3D), Rapier (physics)', who: 'Their authors and contributors', licence: 'MIT, Apache 2.0' },

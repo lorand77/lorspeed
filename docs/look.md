@@ -43,12 +43,17 @@ Round 1 showed the variants the choice was made from:
 | Farmhouses | Code-built Tuscan houses: cream/ochre walls with windows and green shutters (canvas texture), terracotta hip roofs, a barn, sometimes a tower | ✅ milestone 3; to check with the user |
 | Hill towns with a tower | Code, seen as silhouettes | ✅ |
 | Roadside posts (white, black band) every 40 m | Code | ✅ |
+| Checkpoints: a tall feather flag on each side of the road, accent orange, with the number | Code (canvas texture); not solid, like the start and finish banners' poles | ✅ picked (B, 2026-12-24) |
 | Stone walls, guard rails | Code, along the road; rails where the land drops beside it | ✅ milestone 3 |
 | Round toy-like shrubs | — | ❌ **rejected** |
 
 The verge variants it was picked from (C), on meadow and beside crops with a stone wall:
 
 ![Verge variants](images/look-verge.png)
+
+The checkpoint variants (B was picked), from about 25 m and 80 m:
+
+![Checkpoint variants](images/look-checkpoints.png)
 
 ### In the game (milestone 3)
 

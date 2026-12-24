@@ -66,7 +66,7 @@ const SETTING_ROWS: SettingRow[] = [
   { id: 'minimap', label: 'Minimap', note: 'The round map at the bottom left while driving: the road ahead, with the next checkpoint.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },
   { id: 'volume', label: 'Volume', note: 'All game sound, the music too.' },
-  { id: 'music', label: 'Music', note: 'Loud at the start and the finish, quiet on the road, so you hear the engine and the tyres. At 0 there is no music, and the birds sing instead.' },
+  { id: 'music', label: 'Music', note: 'Loud at the start and the finish, quiet on the road, so you hear the engine and the tyres. 0 turns it off.' },
 ];
 
 /**

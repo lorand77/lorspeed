@@ -120,7 +120,7 @@ export class EngineSound {
     }
   }
 
-  /** The engine only (the menus keep the birds). */
+  /** The engine only (the menus keep the music). */
   setMuted(muted: boolean): void {
     if (muted === this.#muted) return;
     this.#muted = muted;

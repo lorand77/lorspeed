@@ -301,7 +301,6 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     gamepad.sensitivity = settings.steering;
     sound.setVolume(settings.volume / 100);
     music.setVolume(settings.music / 100);
-    world.setBirds(settings.music === 0);
   };
   applySettings();
   const vibrate = (strong: number, weak: number, ms: number) => {
