@@ -65,7 +65,8 @@ const SETTING_ROWS: SettingRow[] = [
   { id: 'graphics', label: 'Graphics', note: 'Low for the Xbox, old tablets and weak laptops, Medium for phones and most computers, High for strong PCs, Ultra for gaming PCs (shadows and full trees far out). Changes how far detail reaches, the grass, shadows and sharpness.' },
   { id: 'minimap', label: 'Minimap', note: 'The round map at the bottom left while driving: the road ahead, with the next checkpoint.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },
-  { id: 'volume', label: 'Volume', note: 'All game sound.' },
+  { id: 'volume', label: 'Volume', note: 'All game sound, the music too.' },
+  { id: 'music', label: 'Music', note: 'Loud at the start and the finish, quiet on the road, so you hear the engine and the tyres. At 0 there is no music, and the birds sing instead.' },
 ];
 
 /**
@@ -606,7 +607,7 @@ export class Menus {
       }
       else {
         const r = SETTING_RANGES[row.id];
-        value = row.id === 'steering' ? String(s.steering) : `${s[row.id]} %`;
+        value = row.id === 'steering' ? String(s.steering) : row.id === 'music' && s.music === 0 ? 'Off' : `${s[row.id]} %`;
         fill = (s[row.id] - r.min) / (r.max - r.min);
       }
       const bar = isSwitch(row.id) ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;

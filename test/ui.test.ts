@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { HOLD_AFTER_FINISH, HOLD_AFTER_GO, MUSIC_LEVEL, musicLevel } from '../src/audio/musicLevel.ts';
 import { formatGap, formatTime } from '../src/ui/hud.ts';
 import { toMap } from '../src/ui/minimap.ts';
 
@@ -20,9 +21,9 @@ test('settings: saved values are kept, broken or out-of-range ones fall back to 
   });
   const { loadSettings, saveSettings, DEFAULT_SETTINGS } = await import('../src/settings.ts');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
-  saveSettings({ graphics: 'high', vibration: false, minimap: false, steering: 8, deadZone: 20, volume: 50 });
-  assert.deepEqual(loadSettings(), { graphics: 'high', vibration: false, minimap: false, steering: 8, deadZone: 20, volume: 50 });
-  store.set('lorspeed.settings', JSON.stringify({ graphics: 'extreme', vibration: 'yes', minimap: 1, steering: 99, deadZone: 4, volume: -1 }));
+  saveSettings({ graphics: 'high', vibration: false, minimap: false, steering: 8, deadZone: 20, volume: 50, music: 0 });
+  assert.deepEqual(loadSettings(), { graphics: 'high', vibration: false, minimap: false, steering: 8, deadZone: 20, volume: 50, music: 0 });
+  store.set('lorspeed.settings', JSON.stringify({ graphics: 'extreme', vibration: 'yes', minimap: 1, steering: 99, deadZone: 4, volume: -1, music: 101 }));
   assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, deadZone: 4 });
   store.set('lorspeed.settings', 'not json');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
@@ -53,4 +54,19 @@ test('the minimap: ahead is up and the right-hand side is on the right, whicheve
     const [right, down] = toMap(100 * -dz, 100 * dx, dx, dz);
     assert.ok(right > 50 && Math.abs(down) < 1e-9, `right of ${dx},${dz}`);
   }
+});
+
+test('the music swells at the start and the finish and is quiet on the road', () => {
+  const { swell, menu, road } = MUSIC_LEVEL;
+  const at = (phase: 'countdown' | 'running' | 'finished', sinceGo: number, toFinish: number, sinceFinish = 0) =>
+    musicLevel({ driving: true, run: { phase, sinceGo, toFinish, sinceFinish } });
+  assert.ok(road < menu && menu < swell);
+  assert.equal(at('countdown', 0, 3000), swell);
+  assert.equal(at('running', HOLD_AFTER_GO - 1, 2900), swell);
+  assert.equal(at('running', 30, 2000), road);
+  assert.ok(at('running', 90, 100) > road && at('running', 90, 100) < swell); // the last metres
+  assert.equal(at('finished', 95, -5), swell);
+  assert.equal(at('finished', 95, -5, HOLD_AFTER_FINISH + 1), menu);
+  assert.equal(musicLevel({ driving: false, run: null }), menu);
+  assert.equal(musicLevel({ driving: true, run: null }), road); // the test ground
 });

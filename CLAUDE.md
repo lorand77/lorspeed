@@ -134,7 +134,7 @@ src/render/   Three.js: environment.ts (renderer, sky, sun, Ultra's cascaded sha
               groundView.ts (test ground)
 src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
 src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.ts (tyre squeal,
-              wind, gravel, birds)
+              wind, gravel, birds), music.ts (the songs, streamed), musicLevel.ts (how loud when)
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
               logged in, guest or offline)
 src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map), menus.ts (main with the account chip,
@@ -156,7 +156,7 @@ tools/        shot.py (screenshots), prepare_models.py (shrink models' textures,
 scripts/      backup.sh (the nightly backup to B2, run by cron on the server)
 test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,
               physics terrain, a full run with the autopilot)
-assets/       cars, models, textures, sky, sounds, fonts, stages (see assets/CREDITS.md);
+assets/       cars, models, textures, sky, sounds, music, fonts, stages (see assets/CREDITS.md);
               source/: originals that
               a tool turns into the game's copies (never imported)
 prototype/    the look-test scene and HUD mockup from the planning phase (reference only)

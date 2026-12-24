@@ -18,17 +18,20 @@ export type Settings = {
   steering: number;
   /** Stick dead zone, % of the stick's travel that counts as centre. */
   deadZone: number;
-  /** Sound volume, %. */
+  /** Sound volume, everything together, %. */
   volume: number;
+  /** Music volume within that, %; 0 = no music, birdsong instead. */
+  music: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, steering: 5, deadZone: 12, volume: 80 };
+export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, steering: 5, deadZone: 12, volume: 80, music: 70 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
   steering: { min: 1, max: 10, step: 1 },
   deadZone: { min: 2, max: 30, step: 2 },
   volume: { min: 0, max: 100, step: 10 },
+  music: { min: 0, max: 100, step: 10 },
 } as const;
 
 const KEY = 'lorspeed.settings';
@@ -44,7 +47,7 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
     }
     const graphics = GRAPHICS.find((g) => g === saved.graphics);
     if (graphics) settings.graphics = graphics;
-    for (const key of ['steering', 'deadZone', 'volume'] as const) {
+    for (const key of ['steering', 'deadZone', 'volume', 'music'] as const) {
       const v = saved[key];
       const r = SETTING_RANGES[key];
       if (typeof v === 'number' && v >= r.min && v <= r.max) settings[key] = v;

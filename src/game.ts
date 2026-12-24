@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import stageIndexUrl from '../assets/stages/index.json?url';
 import { EngineSound } from './audio/engineSound.ts';
 import { Benchmark, FRAME_PARTS, GraphicsTimer, type FramePart } from './bench.ts';
+import { Music } from './audio/music.ts';
+import { musicLevel } from './audio/musicLevel.ts';
 import { WorldSound } from './audio/worldSound.ts';
 import { Controls, type Device } from './input/controls.ts';
 import { Account, type RunPost } from './net/account.ts';
@@ -193,6 +195,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   const [environment, carView, sound] = await Promise.all([Environment.load(scene), CarView.load(session.sim.car.state), EngineSound.load()]);
   const world = await WorldSound.load(sound.context, sound.master);
+  const music = new Music(sound.context, sound.master);
   const tyres = new TyreEffects();
   scene.add(session.view.root, carView.root);
   if (!OFF.has('effects')) scene.add(tyres.root);
@@ -297,6 +300,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     gamepad.deadZone = settings.deadZone / 100;
     gamepad.sensitivity = settings.steering;
     sound.setVolume(settings.volume / 100);
+    music.setVolume(settings.music / 100);
+    world.setBirds(settings.music === 0);
   };
   applySettings();
   const vibrate = (strong: number, weak: number, ms: number) => {
@@ -350,6 +355,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   /** A new run from the start line (or the test ground's start). */
   const restart = () => {
+    // The next song for a new drive; restarting halfway keeps the one playing.
+    if (mode === 'menu' || run?.phase === 'finished') music.next();
     session.sim.restart();
     afterJump();
     run = session.stage ? new StageRun(session.stage) : null;
@@ -682,6 +689,11 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       sound.update(state.rpm, state.load);
       world.setMuted(mode !== 'driving' || busy);
       world.update(state);
+      const toFinish = run && stage ? stage.data.checkpoints[stage.data.checkpoints.length - 1] - run.progress : 0;
+      music.update(musicLevel({
+        driving: mode === 'driving' && !busy,
+        run: run && { phase: run.phase, sinceGo: run.time - run.penalty, toFinish, sinceFinish: (performance.now() - finishedAt) / 1000 },
+      }));
     }
     lap('sound');
     keepAwake.want(mode === 'driving');

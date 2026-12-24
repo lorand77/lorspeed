@@ -14,6 +14,11 @@ CC-BY assets must also appear on the in-game Credits page.
 | `sounds/engine/*.mp3` | Engine loops, Mercedes-Benz 190E 2.3-16V on a dynamometer, on and off throttle at ~1000–6300 rpm, microphone 9 m in front of the car (Freesound HQ previews, 128 kbit/s) | Chippy569 (Track Time Audio dyno session) | CC0 | https://freesound.org/people/Chippy569/packs/9658/ (sounds 162505, 162508, 162511, 162514, 162517, 162520) |
 | `sounds/tyre-squeal.mp3` | Car tyre squeal, skid loop (3 s; from the 96 kHz WAV, mono 96 kbit/s MP3) | audible-edge (Tom Haigh) | **CC-BY 3.0** | https://opengameart.org/content/car-tire-squeal-skid-loop |
 | `sounds/birds.mp3` | Ambient bird sounds (31 s; from the OGG, 96 kbit/s MP3) | isaiah658 | CC0 | https://opengameart.org/content/ambient-bird-sounds |
+| `music/the-recon-mission.mp3` | The Recon Mission (all five songs: silence at the ends cut, levelled to −16 LUFS, 128 kbit/s MP3) | Zander Noriega | **CC-BY 3.0** | https://opengameart.org/content/the-recon-mission |
+| `music/fight-them-until-we-cant.mp3` | Fight Them Until We Can't | Zander Noriega | **CC-BY 3.0** | https://opengameart.org/content/fight-them-until-we-cant |
+| `music/the-wreck.mp3` | The Wreck | Zander Noriega | **CC-BY 3.0** | https://opengameart.org/content/the-wreck |
+| `music/3hr-mt3.mp3` | Heavy Metal Riffs - 3HR.MT3 (first of its two files); asks for: "Music by Tri-Tachyon - https://soundcloud.com/tri-tachyon/albums" | Tri-Tachyon | **CC-BY 4.0** | https://opengameart.org/content/heavy-metal-riffs-3hrmt3 |
+| `music/boss-battle-9.mp3` | Boss Battle #9 [Metal] | nene | CC0 | https://opengameart.org/content/boss-battle-9-metal |
 | `fonts/barlow-semi-condensed-*.woff2` | Barlow Semi Condensed 500/600/700, Latin (numbers, banners) | The Barlow Project Authors (Jeremy Tribby) | SIL OFL 1.1 (`fonts/OFL-barlow.txt`) | https://fonts.google.com/specimen/Barlow+Semi+Condensed |
 | `fonts/inter-400-700.woff2` | Inter, variable 400–700, Latin (text) | The Inter Project Authors (Rasmus Andersson) | SIL OFL 1.1 (`fonts/OFL-inter.txt`) | https://fonts.google.com/specimen/Inter |
 

@@ -20,7 +20,6 @@ item deletes it in the same commit; a new request takes the next free number.
    https://sketchfab.com/3d-models/sanremo-70-low-poly-model-b2261c471645417a8b7e5882d541c248).
    His other cars: https://sketchfab.com/DanielZhabotinsky. Check each like the Asti (separate
    wheels, paint as its own material, triangles, no logos).
-10. Music (CC0).
 11. Sign in with Google/Microsoft, as an extra.
 12. Phone as a steering wheel for the PC.
 13. Better roadside shrubs (the round Quaternius ones were rejected).

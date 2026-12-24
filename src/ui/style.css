@@ -649,7 +649,9 @@ canvas {
 .menus .setting {
   display: grid;
   grid-template-columns: 1fr auto;
-  row-gap: 10px;
+  row-gap: 8px;
+  margin-bottom: 8px;
+  padding: 10px 16px;
 }
 
 .menus .setting .label {
@@ -762,9 +764,20 @@ canvas {
   left: 72px;
   right: 72px;
   top: 150px;
-  max-width: 900px;
+  /* Two columns, so everything is on screen without scrolling (CC-BY: the credits must be seen). */
+  columns: 2;
+  column-gap: 44px;
+  max-width: 1300px;
   padding: 14px 26px;
   background: rgba(12, 16, 22, 0.6);
+}
+
+.menus .credits .row {
+  break-inside: avoid;
+}
+
+.menus .credits .row > span {
+  flex: none;
 }
 
 .menus .credits .what {

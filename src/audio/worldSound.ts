@@ -6,7 +6,7 @@
  * - Wind and grass: made here from noise (random samples) through filters. A filter keeps some
  *   pitches and drops others: wind is noise with the highs cut, opening up with speed; grass is
  *   a narrow band of low-middle noise.
- * - Birds: a recorded countryside loop, quietly, all the time (in the menus too).
+ * - Birds: a recorded countryside loop, quietly, in the menus too; only while the music is off.
  *
  * Recordings: tyre squeal loop by audible-edge (Tom Haigh, CC-BY 3.0), birds by isaiah658 (CC0),
  * both from OpenGameArt.
@@ -35,6 +35,8 @@ export class WorldSound {
   readonly #squeal: { gain: GainNode; source: AudioBufferSourceNode; level: number };
   readonly #wind: { gain: GainNode; filter: BiquadFilterNode };
   readonly #grass: { gain: GainNode };
+  readonly #birds: { gain: GainNode; level: number };
+  #birdsOn = true;
   #muted = false;
 
   private constructor(context: AudioContext, output: AudioNode, squeal: AudioBuffer, birds: AudioBuffer) {
@@ -62,9 +64,9 @@ export class WorldSound {
     this.#grass.gain.gain.value = 0;
     loop(context, noise, 0.5).connect(grassFilter).connect(this.#grass.gain).connect(this.#car);
 
-    const birdsGain = context.createGain();
-    birdsGain.gain.value = BIRDS.level / rms(birds);
-    loop(context, birds).connect(birdsGain).connect(output);
+    this.#birds = { gain: context.createGain(), level: BIRDS.level / rms(birds) };
+    this.#birds.gain.gain.value = this.#birds.level;
+    loop(context, birds).connect(this.#birds.gain).connect(output);
   }
 
   static async load(context: AudioContext, output: AudioNode): Promise<WorldSound> {
@@ -94,6 +96,13 @@ export class WorldSound {
 
     const grass = (onGrass / state.wheels.length) * Math.min(1, speed / GRASS.fullSpeed);
     this.#grass.gain.gain.setTargetAtTime(GRASS.level * grass, now, SMOOTH);
+  }
+
+  /** The birds sing only without music. */
+  setBirds(on: boolean): void {
+    if (on === this.#birdsOn) return;
+    this.#birdsOn = on;
+    this.#birds.gain.gain.setTargetAtTime(on ? this.#birds.level : 0, this.#context.currentTime, 0.5);
   }
 
   /** Car sounds off (menus, pause); the birds go on. */
