@@ -14,8 +14,9 @@ import { STAGES } from '../tools/stage/stages.ts';
 const load = (id: string) => JSON.parse(readFileSync(new URL(`../assets/stages/${id}.json`, import.meta.url), 'utf8')) as StageData;
 
 test('the stage files are what the generator makes from their seeds', () => {
+  // From the seed each file records: the cut check (test/cuts.test.ts) may have skipped some.
   for (const spec of STAGES) {
-    const { data } = generateStage(spec);
+    const { data } = generateStage({ ...spec, seed: load(spec.id).seed });
     assert.deepEqual(load(spec.id), data, `${spec.id} is out of date: run npm run stages`);
   }
   const index = JSON.parse(readFileSync(new URL('../assets/stages/index.json', import.meta.url), 'utf8'));

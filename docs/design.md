@@ -28,7 +28,16 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   tuning numbers live in one config file.
 - **Gearbox: automatic only** for now.
 - **Leaving the road is allowed;** trees and rocks are solid. **Reset to road** costs a 5-second
-  penalty. **No damage** at first *(default)*.
+  penalty and puts the car back where it left the road. **No damage** at first *(default)*.
+- **Cutting across the fields never pays** *(chosen 2026-12-24, over walls along the road, time
+  penalties, and putting the car back on the road automatically, which makes it jump)*. Two zones
+  off the asphalt: a **verge** of dry grass 3 m wide, which costs some speed (two wheels on it
+  for two seconds at 100 km/h: about −20 km/h), and the **fields** beyond, where the car tops out
+  at about 22 km/h, slows hard when it arrives fast (the wheels spin, holding the throttle
+  doesn't help), and is pulled towards the grass when only one side is in it, often into a spin.
+  Back on the road the tyres are dirty: up to a quarter less grip for about a second. Rumble,
+  a light jiggle of the car and the view, clods of earth and dust from the wheels. Checked with
+  the real car on every stage (§4, Runs).
 - **Daily Stage:** one generated stage per day for everyone, seeded from the date, changing at
   midnight UTC, rotating through the released regions *(default)*.
 - **Stage names:** real place names, e.g. Tuscany: Val d'Orcia, Crete Senesi, Chianti, Montalcino *(default)*.
@@ -210,7 +219,17 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
 - **Runs** (`src/sim/run.ts`): 3-second countdown (the car is held), the clock in ticks, a
   checkpoint counts when the car passes its distance within 25 m of the road; the crossing
   moment is interpolated within the tick. Reset to road: back on the centre line where the car
-  was, facing along the road, +5 s. Personal bests (time and splits) in the browser's
+  was last on the road (not level with where it is now: that would let a reset skip road),
+  facing along the road, +5 s. Off-road numbers: `src/sim/surfaces.ts`.
+- **The cut check** (`tools/stage/cuts.ts`, run by the stage tool and `test/cuts.test.ts`): the
+  autopilot drives the stage at a good driver's pace (bends at 1 g, on the centre line); a simple
+  model of the car on soft ground picks the ten most tempting straight cuts that reach 8 m into
+  the fields; the real car drives each at full throttle and on down the road. 200 m later it
+  may not be more than 0.25 s ahead. Running along the verge through a fast, gentle bend comes
+  out about even (a racing line on the asphalt is worth as much); real cuts lose 0.5 s to over a
+  minute, often in a spin. A stage that fails is skipped, like any failed check; the Daily
+  Stage job will do the same. The model alone isn't enough: it ranks cuts well but misjudges
+  them both ways by up to half a second, and a spin decides many. Personal bests (time and splits) in the browser's
   localStorage until accounts exist (milestone 4a).
 - Generated stages are checked by geometry rules first; later (milestone 5) by **headless AI
   drivers**, which also set **medal times** (gold/silver/bronze) at different skill levels, like

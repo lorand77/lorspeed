@@ -2,6 +2,7 @@ import type { Collider, DynamicRayCastVehicleController, RigidBody, World } from
 import { Quaternion, Vector3 } from 'three';
 import { stepDrivetrain, type Drivetrain } from './drivetrain.ts';
 import type { CarInput } from './input.ts';
+import { SURFACES, type Surface } from './surfaces.ts';
 import { GRAVITY, TICK_SECONDS, type Rapier } from './physics.ts';
 import type { CarTuning } from './tuning.ts';
 
@@ -13,8 +14,12 @@ export type WheelState = {
   /** Height of the wheel centre in the chassis frame (moves with the suspension). */
   centreY: number;
   onGround: boolean;
-  /** Grip of what the wheel stands on (1 = asphalt, less off the road). */
+  /** What the wheel stands on (surfaces.ts): asphalt, concrete, or off the road, verge or field. */
+  surface: Surface;
+  /** The tyre's grip now: the surface's, less while the tyre is dirty from the grass (1 = clean on asphalt). */
   grip: number;
+  /** Dirt on the tyre from the grass, 0..1 (wears off on the road). */
+  dirt: number;
   /**
    * How fast the tyre slides over the ground where it touches it, m/s: sideways (cornering hard,
    * drifting) and lengthways (wheelspin, locked brakes) together. For effects and sound only.
@@ -67,6 +72,7 @@ export class Car {
   readonly #local = new Vector3();
   readonly #wheelDir = new Vector3();
   readonly #point = { x: 0, y: 0, z: 0 };
+  readonly #push = { x: 0, y: 0, z: 0 };
   /** Wheel turn at the previous tick, to tell its rolling speed. */
   readonly #lastSpin: number[] = [];
 
@@ -118,7 +124,7 @@ export class Car {
     this.state = {
       position: position.clone(),
       rotation: rotation.clone(),
-      wheels: tuning.wheels.map((w) => ({ steering: 0, spin: 0, centreY: w.y, onGround: false, grip: 1, slip: 0, contact: new Vector3() })),
+      wheels: tuning.wheels.map((w) => ({ steering: 0, spin: 0, centreY: w.y, onGround: false, surface: 'asphalt' as Surface, grip: 1, dirt: 0, slip: 0, contact: new Vector3() })),
       speed: 0,
       rpm: this.#drivetrain.rpm,
       gear: 1,
@@ -126,8 +132,11 @@ export class Car {
     };
   }
 
-  /** Before the physics step: turn the input into wheel forces, steering and arcade helpers. */
-  update(input: CarInput, dt: number, gripOf: (collider: Collider | null) => number): void {
+  /**
+   * Before the physics step: turn the input into wheel forces, steering and arcade helpers.
+   * `surfaceOf` tells what a wheel stands on from the collider it touches and where.
+   */
+  update(input: CarInput, dt: number, surfaceOf: (collider: Collider | null, x: number, z: number) => Surface): void {
     const t = this.#tuning;
     const body = this.body;
     const vc = this.#controller;
@@ -174,11 +183,15 @@ export class Car {
     const resist = t.rollingResistance * weight + (drive < 0.05 ? (t.engine.engineBraking * dtr.rpm) / 1000 : 0);
 
     t.wheels.forEach((w, i) => {
+      const wheel = this.state.wheels[i];
+      const surface = (wheel.surface = surfaceOf(vc.wheelGroundObject(i), wheel.contact.x, wheel.contact.z));
+      const ground = SURFACES[surface];
       if (w.front) vc.setWheelSteering(i, angle);
       const brakeForce =
         brake * t.brakeForce * (w.front ? t.brakeFront : 1 - t.brakeFront) * 0.5 +
         (!w.front && input.handbrake ? t.handbrakeForce * 0.5 : 0);
-      const engineForce = driveForce * (w.front ? t.frontDrive : 1 - t.frontDrive) * 0.5;
+      const traction = ground.traction * Math.min(1, ground.spinFrom / Math.max(1, speedAbs));
+      const engineForce = driveForce * (w.front ? t.frontDrive : 1 - t.frontDrive) * 0.5 * traction;
       // Rapier ignores a wheel's brake while it has engine force, so a braking wheel gets none.
       if (brakeForce > 0) {
         vc.setWheelEngineForce(i, 0);
@@ -187,10 +200,30 @@ export class Car {
         vc.setWheelEngineForce(i, engineForce);
         vc.setWheelBrake(i, engineForce === 0 ? resist * 0.25 * dt : 0);
       }
-      const grip = gripOf(vc.wheelGroundObject(i));
-      this.state.wheels[i].grip = grip;
+      // Dirty tyres: the grass's dirt sticks on (the verge's less), and wears off on the road.
+      const down = vc.wheelIsInContact(i);
+      if (down && !ground.road) wheel.dirt = Math.max(wheel.dirt, surface === 'field' ? 1 : 0.5);
+      else if (down) wheel.dirt = Math.max(0, wheel.dirt - t.dirtWearsOff * Math.min(1, speedAbs / 10) * dt);
+      const grip = ground.grip * (ground.road ? 1 - t.dirtyGrip * wheel.dirt : 1);
+      wheel.grip = grip;
       const friction = w.front ? t.frictionFront : t.frictionRear * (input.handbrake ? t.handbrakeRearFriction : 1);
       vc.setWheelFrictionSlip(i, friction * grip);
+
+      // Soft ground holds the wheel back where it touches it (surfaces.ts).
+      if (down && ground.resist > 0) {
+        const c = wheel.contact;
+        const v = body.velocityAtPoint(c);
+        const across = Math.sqrt(v.x * v.x + v.z * v.z);
+        if (across > 0.01) {
+          // The steady part fades in from standstill, so a car standing in the grass doesn't jiggle.
+          const g = ground.resist * Math.min(1, across / 2) + ground.resistPerSpeed * across;
+          // Never more than a fraction of the wheel's share of the motion: it slows, it doesn't push back.
+          const impulse = Math.min((t.mass / 4) * g * GRAVITY * dt, (t.mass / 4) * across * 0.5);
+          this.#push.x = (-v.x / across) * impulse;
+          this.#push.z = (-v.z / across) * impulse;
+          body.applyImpulseAtPoint(this.#push, c, true);
+        }
+      }
     });
 
     // Air: drag slows the car, downforce presses it onto the road (only with wheels down).
@@ -251,6 +284,7 @@ export class Car {
     this.#drivetrain.shifting = 0;
     this.#steer = 0;
     this.#lastSpin.length = 0;
+    for (const w of this.state.wheels) w.dirt = 0;
     this.readState();
   }
 

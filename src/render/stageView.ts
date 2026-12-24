@@ -4,6 +4,7 @@ import grassUrl from '../../assets/textures/grass_ground_diff.jpg?url';
 import { fieldAt } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quality } from './quality.ts';
+import { VERGE_WIDTH } from '../sim/surfaces.ts';
 import { OFF } from './switches.ts';
 import { bakedShadows } from './bakedShadows.ts';
 import { SceneryView } from './sceneryView.ts';
@@ -50,6 +51,7 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   const named = (name: string, objects: THREE.Object3D[]) => objects.map((o) => Object.assign(o, { name }));
   if (!OFF.has('terrain')) group.add(...named('terrain', [...terrainChunks(stage, terrainMaterial), landBeyond(stage)]));
   if (!OFF.has('road')) group.add(...named('road', [road(stage, asphalt, anisotropy), posts(stage), ...lines(stage)]));
+  if (!OFF.has('terrain')) group.add(...named('verge', [verge(stage, grass)]));
   const view = await scenery;
   view.root.name = 'scenery';
   if (!OFF.has('scenery')) group.add(view.root);
@@ -144,11 +146,10 @@ function terrainChunks(stage: Stage, material: THREE.Material): THREE.Mesh[] {
 
 /**
  * Field colours (look.md palette): seven crops, then vineyard soil, olive grove grass, meadow.
- * Hedges darken field boundaries; the verge beside the road is dry grass.
+ * Hedges darken field boundaries. The verge beside the road is its own strip (verge() below).
  */
 const FIELD_COLOURS = ['#cf9a2c', '#e0b347', '#6f8f22', '#a9a032', '#8f5f35', '#c08a2e', '#5d8226', '#8d7a48', '#a39a55', '#86973a'].map((c) => new THREE.Color(c));
 const HEDGE = new THREE.Color('#4d6532');
-const VERGE = new THREE.Color('#a89a48');
 /** Vertex colours × the material's ×2.8 brightening × the grass photo. */
 const LAND_BRIGHTNESS = 0.9;
 /** Field boundaries wander by up to this much, m, so fields aren't straight-edged polygons. */
@@ -160,15 +161,8 @@ function landColour(stage: Stage, x: number, z: number, out: THREE.Color): THREE
   const field = fieldAt(stage.data.scenery.fields, wx, wz);
   out.copy(FIELD_COLOURS[field.kind] ?? FIELD_COLOURS[3]);
   if (field.edge < 5) out.lerp(HEDGE, 0.55 * (1 - field.edge / 5));
-  const road = stage.roadDistance(x, z);
-  out.lerp(VERGE, 1 - smoothstep(8, 16, road));
   out.multiplyScalar(0.85 + 0.3 * smoothNoise(x / 14 + 50, z / 14));
   return out.multiplyScalar(LAND_BRIGHTNESS);
-}
-
-function smoothstep(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 /** Smooth random values 0..1 (for colours only). */
@@ -206,6 +200,57 @@ function landBeyond(stage: Stage): THREE.Mesh {
   const colour = FIELD_COLOURS[3].clone().multiplyScalar(LAND_BRIGHTNESS).multiply(new THREE.Color(0.158, 0.119, 0.049)).multiplyScalar(2.8);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: colour, roughness: 1 }));
   mesh.position.y = t.edgeHeight - 0.2;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** The verge's dry grass by the asphalt and at its outer edge (look C, picked 2026-12-24). */
+const VERGE_COLOURS = { inner: '#bcae62', outer: '#b3a55a' };
+
+/**
+ * The verge: a strip of short dry grass on both sides of the road, VERGE_WIDTH wide, where the
+ * physics has it (src/sim/surfaces.ts); the fields begin at its outer edge. Its own shape rather
+ * than terrain colours: the terrain's 4 m grid can't draw a clean edge.
+ */
+function verge(stage: Stage, grass: THREE.Texture): THREE.Mesh {
+  const half = stage.width / 2;
+  const n = stage.road.length;
+  // Per road point: left outer, left inner, right inner, right outer.
+  const positions = new Float32Array(n * 4 * 3);
+  const uvs = new Float32Array(n * 4 * 2);
+  const colours = new Float32Array(n * 4 * 3);
+  const inner = new THREE.Color(VERGE_COLOURS.inner).multiplyScalar(LAND_BRIGHTNESS);
+  const outer = new THREE.Color(VERGE_COLOURS.outer).multiplyScalar(LAND_BRIGHTNESS);
+  const c = new THREE.Color();
+  stage.road.forEach((p, i) => {
+    const d = stage.directions[i];
+    [-(half + VERGE_WIDTH), -half, half, half + VERGE_WIDTH].forEach((off, k) => {
+      const x = p.x - d.z * off;
+      const z = p.z + d.x * off;
+      const v = i * 4 + k;
+      positions.set([x, Math.max(p.y - 0.04, stage.terrainHeight(x, z) + 0.02), z], v * 3);
+      uvs.set([x / GRASS_TILE, z / GRASS_TILE], v * 2);
+      c.copy(k === 1 || k === 2 ? inner : outer).multiplyScalar(0.9 + 0.2 * smoothNoise(x / 9, z / 9));
+      colours.set([c.r, c.g, c.b], v * 3);
+    });
+  });
+  const index: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    for (const k of [0, 2]) {
+      const a = i * 4 + k;
+      const b = a + 4;
+      index.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const material = new THREE.MeshStandardMaterial({ map: grass, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  material.color.setScalar(2.8);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   return mesh;
 }

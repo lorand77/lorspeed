@@ -9,6 +9,8 @@ export const COUNTDOWN_SECONDS = 3;
 export const RESET_PENALTY_SECONDS = 5;
 /** Further from the road centre than this, a checkpoint doesn't count (no cutting across fields). */
 const CHECKPOINT_REACH = 25;
+/** The car's centre this far past the asphalt's edge still counts as on the road, m. */
+const ON_ROAD_MARGIN = 0.5;
 
 export type RunPhase = 'countdown' | 'running' | 'finished';
 
@@ -34,11 +36,17 @@ export class StageRun {
   progress: number;
   /** Stage time at the finish. */
   finalTime = 0;
+  /**
+   * Where the car was last on the road (distance along it, m): a reset puts it back there, never
+   * further on, so driving into a field and resetting can't skip a piece of road.
+   */
+  lastOnRoad: number;
   #hint = -1;
 
   constructor(stage: Stage) {
     this.stage = stage;
     this.progress = stage.data.start;
+    this.lastOnRoad = stage.data.start;
   }
 
   get penalty(): number {
@@ -80,6 +88,7 @@ export class StageRun {
     this.#hint = here.index;
     const was = this.progress;
     this.progress = here.s;
+    if (Math.abs(here.lateral) < this.stage.width / 2 + ON_ROAD_MARGIN) this.lastOnRoad = here.s;
     const next = this.stage.data.checkpoints[this.splits.length];
     if (was < next && here.s >= next && Math.abs(here.lateral) < CHECKPOINT_REACH) {
       // When, within this tick, the line was crossed.
@@ -97,12 +106,12 @@ export class StageRun {
   }
 
   /**
-   * Reset to the road: where on the road the car goes (back on the centre line, facing along it)
-   * and the penalty is counted. Only while running.
+   * Reset to the road: where on the road the car goes (back on the centre line where it was last
+   * on the road, facing along it) and the penalty is counted. Only while running.
    */
   resetPoint(): number | null {
     if (this.phase !== 'running') return null;
     this.resets++;
-    return Math.max(this.stage.data.start, this.progress);
+    return Math.max(this.stage.data.start, this.lastOnRoad);
   }
 }

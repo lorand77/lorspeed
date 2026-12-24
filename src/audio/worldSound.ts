@@ -15,6 +15,7 @@
 import birdsUrl from '../../assets/sounds/birds.mp3?url';
 import squealUrl from '../../assets/sounds/tyre-squeal.mp3?url';
 import type { CarState } from '../sim/car.ts';
+import { SURFACES } from '../sim/surfaces.ts';
 import { makeSeamless, rms } from './engineSound.ts';
 
 /**
@@ -23,10 +24,8 @@ import { makeSeamless, rms } from './engineSound.ts';
  */
 const SQUEAL = { from: 2, full: 9, level: 0.18 };
 const WIND = { level: 0.22, fullSpeed: 45 };
-const GRASS = { level: 0.3, fullSpeed: 20 };
+const GRASS = { level: 0.3, fullSpeed: 12 };
 const BIRDS = { level: 0.03 };
-/** Below this grip a wheel is off the road. */
-const ROAD_GRIP = 0.9;
 const SMOOTH = 0.06;
 
 export class WorldSound {
@@ -81,7 +80,7 @@ export class WorldSound {
     let onGrass = 0;
     for (const w of state.wheels) {
       if (!w.onGround) continue;
-      if (w.grip >= ROAD_GRIP) slip = Math.max(slip, w.slip);
+      if (SURFACES[w.surface].road) slip = Math.max(slip, w.slip);
       else onGrass++;
     }
     const speed = Math.abs(state.speed);

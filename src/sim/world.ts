@@ -3,7 +3,7 @@ import { Quaternion, Vector3 } from 'three';
 import { Car } from './car.ts';
 import type { CarInput } from './input.ts';
 import { GRAVITY, loadPhysics, TICK_SECONDS, type Rapier } from './physics.ts';
-import { SURFACES, type Surface } from './surfaces.ts';
+import { VERGE_WIDTH, type Surface } from './surfaces.ts';
 import type { Ground } from './ground.ts';
 import { CAR, type CarTuning } from './tuning.ts';
 
@@ -132,15 +132,16 @@ export class SimWorld {
     }
   }
 
-  /** The grip of whatever a wheel is standing on (1 if unknown). */
-  readonly gripOf = (collider: Collider | null): number => {
-    const surface = collider ? this.#surfaces.get(collider.handle) : undefined;
-    return surface ? SURFACES[surface].grip : 1;
+  /** What a wheel is standing on, touching the ground at (x, z): field ground near the road is the verge. */
+  readonly surfaceOf = (collider: Collider | null, x: number, z: number): Surface => {
+    const surface = (collider && this.#surfaces.get(collider.handle)) || 'asphalt';
+    const edge = this.ground.roadEdgeDistance;
+    return surface === 'field' && edge && edge(x, z) < VERGE_WIDTH ? 'verge' : surface;
   };
 
   tick(input: CarInput): void {
     this.#updateSquares(); // first: the car may have been moved (a reset, a restart)
-    this.car.update(input, TICK_SECONDS, this.gripOf);
+    this.car.update(input, TICK_SECONDS, this.surfaceOf);
     this.world.step();
     this.car.readState();
     this.ticks++;

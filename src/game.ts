@@ -81,7 +81,6 @@ const HOLD: CarInput = { ...NO_INPUT, handbrake: true };
  * checkpoints and a longer one at the finish.
  */
 const RUMBLE = {
-  offRoadGrip: 0.9,
   offRoadEvery: 100, // ms between buzz updates (each lasts a little longer, so they overlap)
   minAirTicks: 15, // a quarter second in the air before a landing thumps
 };
@@ -338,7 +337,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       if (airTicks >= RUMBLE.minAirTicks) landing = Math.max(landing, Math.min(1, airTicks / 60));
       airTicks = 0;
     }
-    offRoad = grounded.filter((w) => w.grip < RUMBLE.offRoadGrip).length / state.wheels.length;
+    // The fields shake more than the verge.
+    offRoad = grounded.reduce((sum, w) => sum + (w.surface === 'field' ? 1 : w.surface === 'verge' ? 0.5 : 0), 0) / state.wheels.length;
   };
   const afterJump = () => {
     carView.snap(session.sim.car.state);
@@ -645,12 +645,14 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
         landing = 0;
         nextBuzz = time + 250;
       } else if (offRoad > 0 && Math.abs(state.speed) > 3 && time >= nextBuzz) {
-        const strength = offRoad * Math.min(1, Math.abs(state.speed) / 25);
-        vibrate(0.05 * strength, 0.12 + 0.25 * strength, RUMBLE.offRoadEvery + 60);
+        // Full already at walking-pace-plus: the fields keep the car slow, and should still shake.
+        const strength = offRoad * Math.min(1, Math.abs(state.speed) / 12);
+        vibrate(0.25 * strength, 0.12 + 0.3 * strength, RUMBLE.offRoadEvery + 60);
         nextBuzz = time + RUMBLE.offRoadEvery;
       }
     }
 
+    carView.shake(mode === 'driving' && !frozen ? offRoad * Math.min(1, Math.abs(state.speed) / 8) : 0, dt);
     carView.update(alpha);
     tyres.update(mode === 'paused' ? 0 : dt);
     const holdAngle = options.orbitAngle !== undefined && mode !== 'driving';

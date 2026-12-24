@@ -1,14 +1,18 @@
 import * as THREE from 'three';
 import type { CarState } from '../sim/car.ts';
+import { SURFACES } from '../sim/surfaces.ts';
 
 /** Slip (m/s) where tyres start leaving marks, and where they start smoking. */
 const MARK_SLIP = 2;
 const SMOKE_SLIP = 4;
-/** Below this grip the wheel is off the road: dust instead of smoke, ruts instead of black marks. */
-const ROAD_GRIP = 0.9;
 
 const MARK = { width: 0.22, step: 0.3, lift: 0.025, quads: 6000 };
-const SMOKE = { count: 400, life: [1.4, 2.6], size: [0.9, 3.6] };
+const SMOKE = { count: 600, life: [1.4, 2.6], size: [0.9, 3.6] };
+/**
+ * Wheels in the grass: clods of earth and grass thrown up behind (per wheel per second at full
+ * speed; they fall back within a second), and a little dust. Full from this speed, m/s.
+ */
+const KICK = { clods: 36, dust: 8, fullSpeed: 10, clodSize: [0.14, 0.3], clodLife: [0.5, 0.9] };
 /** Largest puff on screen, pixels across (smoke is drawn over and over the same pixels: costly). */
 const PUFF_PIXELS = 512;
 const LIGHT_PUFF_PIXELS = 160;
@@ -24,6 +28,8 @@ export class TyreEffects {
   readonly root = new THREE.Group();
   readonly #marks: SkidMarks;
   readonly #smoke: Smoke;
+  /** Behind the car's direction of travel (scratch). */
+  readonly #back = new THREE.Vector3();
 
   constructor() {
     this.#marks = new SkidMarks();
@@ -33,10 +39,15 @@ export class TyreEffects {
 
   /** After each simulation tick (so marks follow the physics, not the frame rate). */
   tick(state: CarState, dt: number): void {
+    const speed = Math.abs(state.speed);
+    if (speed > 1) this.#back.set(state.speed > 0 ? -1 : 1, 0, 0).applyQuaternion(state.rotation);
     state.wheels.forEach((w, i) => {
+      if (w.onGround && speed > 1 && !SURFACES[w.surface].road) this.#smoke.kick(i, w.contact, this.#back, speed, w.surface === 'field', dt);
       const sliding = w.onGround && w.slip > MARK_SLIP;
-      this.#marks.wheel(i, sliding ? w.contact : null, w.grip >= ROAD_GRIP, Math.min(1, (w.slip - MARK_SLIP) / 6));
-      if (w.onGround && w.slip > SMOKE_SLIP) this.#smoke.emit(w.contact, (w.slip - SMOKE_SLIP) / 8, w.grip >= ROAD_GRIP, dt);
+      // Off the road: dust instead of smoke, ruts instead of black marks.
+      const onRoad = SURFACES[w.surface].road;
+      this.#marks.wheel(i, sliding ? w.contact : null, onRoad, Math.min(1, (w.slip - MARK_SLIP) / 6));
+      if (w.onGround && w.slip > SMOKE_SLIP) this.#smoke.emit(w.contact, (w.slip - SMOKE_SLIP) / 8, onRoad, dt);
     });
   }
 
@@ -148,8 +159,13 @@ class Smoke {
   readonly #size: Float32Array;
   readonly #alpha: Float32Array;
   readonly #colour: Float32Array;
+  /** 1 for a clod (small, falls), 0 for a puff (grows, rises). */
+  readonly #clod: Uint8Array;
   #next = 0;
   #carry = 0;
+  /** Per wheel: clods and dust owed from earlier ticks (fractions). */
+  readonly #clodCarry = [0, 0, 0, 0];
+  readonly #dustCarry = [0, 0, 0, 0];
   /** Half the puffs, and at most LIGHT_PUFF_PIXELS across (Low graphics). */
   light = false;
 
@@ -162,6 +178,7 @@ class Smoke {
     this.#size = new Float32Array(n);
     this.#alpha = new Float32Array(n);
     this.#colour = new Float32Array(n * 3);
+    this.#clod = new Uint8Array(n);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.#position, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('size', new THREE.BufferAttribute(this.#size, 1).setUsage(THREE.DynamicDrawUsage));
@@ -240,7 +257,48 @@ class Smoke {
       // White-grey tyre smoke on the road, light brown dust off it.
       const c = onRoad ? [0.85, 0.85, 0.85] : [0.62, 0.52, 0.38];
       this.#colour.set(c, i * 3);
+      this.#clod[i] = 0;
     }
+  }
+
+  /**
+   * A wheel rolling through the grass: clods thrown up and back (`back`: behind the car's travel),
+   * dust; dark earth in the fields, dry grass on the verge.
+   */
+  kick(wheel: number, at: THREE.Vector3, back: THREE.Vector3, speed: number, field: boolean, dt: number): void {
+    const amount = Math.min(1, speed / KICK.fullSpeed) * (this.light ? 0.5 : 1);
+    this.#clodCarry[wheel] += KICK.clods * amount * (field ? 1 : 0.4) * dt;
+    while (this.#clodCarry[wheel] >= 1) {
+      this.#clodCarry[wheel] -= 1;
+      const i = this.#take();
+      this.#position.set([at.x + (Math.random() - 0.5) * 0.25, at.y + 0.08, at.z + (Math.random() - 0.5) * 0.25], i * 3);
+      const fling = (0.25 + Math.random() * 0.35) * Math.min(speed, 12);
+      this.#velocity.set([back.x * fling + (Math.random() - 0.5) * 1.6, 1.8 + Math.random() * 2.6, back.z * fling + (Math.random() - 0.5) * 1.6], i * 3);
+      this.#life[i] = KICK.clodLife[0] + Math.random() * (KICK.clodLife[1] - KICK.clodLife[0]);
+      this.#size[i] = KICK.clodSize[0] + Math.random() * (KICK.clodSize[1] - KICK.clodSize[0]);
+      const shade = 0.85 + Math.random() * 0.3;
+      const c = field ? [0.29 * shade, 0.25 * shade, 0.15 * shade] : [0.55 * shade, 0.5 * shade, 0.28 * shade];
+      this.#colour.set(c, i * 3);
+      this.#clod[i] = 1;
+    }
+    this.#dustCarry[wheel] += KICK.dust * amount * dt;
+    while (this.#dustCarry[wheel] >= 1) {
+      this.#dustCarry[wheel] -= 1;
+      const i = this.#take();
+      this.#position.set([at.x + (Math.random() - 0.5) * 0.4, at.y + 0.2, at.z + (Math.random() - 0.5) * 0.4], i * 3);
+      this.#velocity.set([back.x * 1.5 + (Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.4, back.z * 1.5 + (Math.random() - 0.5) * 0.6], i * 3);
+      this.#life[i] = 0.8 + Math.random() * 0.8;
+      this.#colour.set([0.66, 0.58, 0.42], i * 3);
+      this.#clod[i] = 0;
+    }
+  }
+
+  /** The next particle (the oldest is reused), its age set to new. */
+  #take(): number {
+    const i = this.#next;
+    this.#next = (this.#next + 1) % SMOKE.count;
+    this.#age[i] = 0;
+    return i;
   }
 
   update(dt: number): void {
@@ -254,6 +312,12 @@ class Smoke {
       }
       alive++;
       for (let k = 0; k < 3; k++) this.#position[i * 3 + k] += this.#velocity[i * 3 + k] * dt;
+      if (this.#clod[i]) {
+        // A clod: keeps its size, falls, fades out at the end.
+        this.#velocity[i * 3 + 1] -= 9.8 * dt;
+        this.#alpha[i] = 0.95 * Math.min(1, (1 - t) * 4);
+        continue;
+      }
       this.#velocity[i * 3 + 1] *= 1 - 0.6 * dt; // the rise slows
       this.#size[i] = SMOKE.size[0] + (SMOKE.size[1] - SMOKE.size[0]) * Math.sqrt(t);
       this.#alpha[i] = 0.45 * (1 - t) * Math.min(1, age * 8);

@@ -254,13 +254,14 @@ export class Stage {
     const start = this.pose(this.data.start - 4, 0.45);
     return {
       shapes: [
-        { kind: 'heightfield', x0: t.x0, z0: t.z0, cell: t.cell, nx: t.nx, nz: t.nz, heights: this.heights, surface: 'grass', look: 'ground' },
+        { kind: 'heightfield', x0: t.x0, z0: t.z0, cell: t.cell, nx: t.nx, nz: t.nz, heights: this.heights, surface: 'field', look: 'ground' },
         { kind: 'mesh', vertices: road.vertices, indices: road.indices, surface: 'asphalt', look: 'road' },
         ...sceneryShapes(this.data.scenery, (x, z) => this.terrainHeight(x, z)),
       ],
       start: start.position,
       startRotation: start.rotation,
       halfSize: 0,
+      roadEdgeDistance: (x, z) => this.roadDistance(x, z) - this.width / 2,
     };
   }
 }

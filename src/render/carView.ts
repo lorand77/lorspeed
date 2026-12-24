@@ -36,12 +36,9 @@ function snapshotOf(state: CarState, into?: Snapshot): Snapshot {
   return s;
 }
 
-/**
- * The Asti on screen. The simulation runs at 60 ticks a second; the screen may draw more often
- * (or unevenly), so each frame the car is drawn part-way between the last two ticks
- * ("interpolation"): positions by straight-line blending, rotations with a quaternion blend
- * (slerp), which turns smoothly along the shortest way.
- */
+/** The body's jiggle on bumpy ground at full shake: up and down (m), roll and pitch (rad). */
+const SHAKE = { lift: 0.025, roll: 0.01, pitch: 0.008 };
+
 /**
  * Joins the parts of the car that never move against each other (body panels, glass, lights,
  * interior, underside) into one shape per material. The model has 29 parts and each costs a draw
@@ -78,7 +75,17 @@ function mergeFixedParts(model: THREE.Object3D, moving: Set<THREE.Object3D>): vo
   }
 }
 
+/**
+ * The Asti on screen. The simulation runs at 60 ticks a second; the screen may draw more often
+ * (or unevenly), so each frame the car is drawn part-way between the last two ticks
+ * ("interpolation"): positions by straight-line blending, rotations with a quaternion blend
+ * (slerp), which turns smoothly along the shortest way.
+ */
 export class CarView {
+  #shake = 0;
+  #shakeTime = 0;
+  readonly #jiggle = new THREE.Euler();
+  readonly #jiggleQ = new THREE.Quaternion();
   readonly root = new THREE.Group();
   readonly #wheels: WheelRig[] = [];
   #prev: Snapshot;
@@ -146,12 +153,30 @@ export class CarView {
     this.update(1);
   }
 
+  /**
+   * Bumpy ground (the verge, the fields): 0..1, every frame. The car's body jiggles a little;
+   * the cameras follow the drawn car, so the view shakes with it. Drawing only: the physics
+   * stays smooth (and the same everywhere).
+   */
+  shake(amount: number, dt: number): void {
+    this.#shake += (amount - this.#shake) * Math.min(1, dt * 10);
+    this.#shakeTime += dt;
+  }
+
   /** Draws the car `alpha` (0..1) of the way from the previous tick to the latest. */
   update(alpha: number): void {
     const a = this.#prev;
     const b = this.#curr;
     this.root.position.lerpVectors(a.position, b.position, alpha);
     this.root.quaternion.slerpQuaternions(a.rotation, b.rotation, alpha);
+    if (this.#shake > 0.001) {
+      // A few wobbles at unrelated rates: uneven, never a steady buzz.
+      const t = this.#shakeTime;
+      const k = this.#shake;
+      this.root.position.y += k * SHAKE.lift * (0.6 * Math.sin(t * 53) + 0.4 * Math.sin(t * 31 + 1));
+      this.#jiggle.set(k * SHAKE.roll * Math.sin(t * 41 + 2), 0, k * SHAKE.pitch * Math.sin(t * 37));
+      this.root.quaternion.multiply(this.#jiggleQ.setFromEuler(this.#jiggle));
+    }
     this.#wheels.forEach((rig, i) => {
       const wa = a.wheels[i];
       const wb = b.wheels[i];

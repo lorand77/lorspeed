@@ -134,6 +134,13 @@ export const CAR = {
   downforce: 1.2,
   /** Rolling resistance as a share of the car's weight. */
   rollingResistance: 0.015,
+  /**
+   * Dirty tyres: back on the road after the grass, a wheel has up to this much less grip (0.25 =
+   * a quarter), which wears off in about a second of driving. Off-road numbers: surfaces.ts.
+   */
+  dirtyGrip: 0.25,
+  /** How fast the dirt wears off: share per second at 36 km/h and above (slower when crawling). */
+  dirtWearsOff: 1,
 
   /** How far above the road the car is put on a reset, m. */
   resetHeight: 0.6,

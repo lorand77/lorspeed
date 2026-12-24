@@ -7,6 +7,7 @@ import { Random } from '../sim/random.ts';
 import { buildingBase, pieceBlock, pieces, SIZES, STRIDE } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quality } from './quality.ts';
+import { VERGE_WIDTH } from '../sim/surfaces.ts';
 import { OFF } from './switches.ts';
 
 /**
@@ -78,7 +79,7 @@ export class SceneryView {
       const d = stage.directions[i];
       for (const side of [-1, 1]) {
         for (let k = 0; k < quality.tuftsPerSide; k++) {
-          const off = half + 0.8 + random.next() * random.next() * 10;
+          const off = half + VERGE_WIDTH + 0.2 + random.next() * random.next() * 9; // the tufts begin with the fields
           const x = p.x - d.z * side * off + random.range(-1, 1) * d.x;
           const z = p.z + d.x * side * off + random.range(-1, 1) * d.z;
           if (stage.roadDistance(x, z) < half + 0.6) continue;

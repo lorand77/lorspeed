@@ -6,7 +6,8 @@
  *    heading back the way it came, never passing near itself.
  * 2. The road's height: the hills under it, smoothed, then the slope limited to ROAD.maxGrade.
  * 3. The terrain: the hills, cut and filled near the road so the road sits flat in it.
- * 4. Checks; a seed that fails one is skipped and the next seed is tried.
+ * 4. Checks; a seed that fails one is skipped and the next seed is tried. The last check, that
+ *    cutting across the grass never pays, drives the real car (cuts.ts, generateCheckedStage).
  * 5. The scenery (scenery.ts): fields, towns, farms, trees, vineyards, walls, guard rails.
  *
  * Runs in Node only (tools, later the server's Daily Stage job); the browser only loads results.
@@ -14,6 +15,7 @@
 
 import { Random } from '../../src/sim/random.ts';
 import { Stage, type StageData } from '../../src/sim/stage.ts';
+import { cutProblem } from './cuts.ts';
 import { Noise } from './noise.ts';
 import { placeScenery } from './scenery.ts';
 
@@ -53,13 +55,32 @@ export type StageSpec = { id: string; name: string; region: string; seed: number
 
 export type Generated = { data: StageData; tried: { seed: number; problem: string }[] };
 
-/** Tries the spec's seed, then the next ones, until a stage passes the checks. */
+/** Tries the spec's seed, then the next ones, until a stage passes the checks (all but the cut check). */
 export function generateStage(spec: StageSpec, attempts = 50): Generated {
   const tried: { seed: number; problem: string }[] = [];
   for (let seed = spec.seed; seed < spec.seed + attempts; seed++) {
     const result = attempt(spec, seed);
     if (typeof result !== 'string') return { data: result, tried };
     tried.push({ seed, problem: result });
+  }
+  throw new Error(`${spec.id}: no good stage in ${attempts} seeds from ${spec.seed}`);
+}
+
+/**
+ * generateStage, then the cut check with the real car (cuts.ts): a stage where cutting across the
+ * grass pays is skipped too, and the next seed tried. What the stage tool and the Daily Stage
+ * job use; slower (a few seconds a stage).
+ */
+export async function generateCheckedStage(spec: StageSpec, attempts = 50): Promise<Generated> {
+  const tried: { seed: number; problem: string }[] = [];
+  const last = spec.seed + attempts;
+  for (let seed = spec.seed; seed < last; ) {
+    const generated = generateStage({ ...spec, seed }, last - seed);
+    tried.push(...generated.tried);
+    const problem = await cutProblem(new Stage(generated.data));
+    if (!problem) return { data: generated.data, tried };
+    tried.push({ seed: generated.data.seed, problem });
+    seed = generated.data.seed + 1;
   }
   throw new Error(`${spec.id}: no good stage in ${attempts} seeds from ${spec.seed}`);
 }

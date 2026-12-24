@@ -1,6 +1,7 @@
 /**
  * Generates the fixed stages into assets/stages/<id>.json: node tools/makeStages.ts [id ...]
- * (or npm run stages). Prints what each attempt was rejected for, and the result's numbers.
+ * (or npm run stages). Prints what each attempt was rejected for (cutting across the grass
+ * included: a few seconds a stage), and the result's numbers.
  * Also writes assets/stages/index.json: every stage's summary for stage select.
  */
 
@@ -8,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Stage, type StageData } from '../src/sim/stage.ts';
 import { summarise } from '../src/sim/stageIndex.ts';
-import { generateStage } from './stage/generate.ts';
+import { generateCheckedStage } from './stage/generate.ts';
 import { STAGES } from './stage/stages.ts';
 
 const out = fileURLToPath(new URL('../assets/stages/', import.meta.url));
@@ -16,7 +17,7 @@ const wanted = process.argv.slice(2);
 
 for (const spec of STAGES.filter((s) => wanted.length === 0 || wanted.includes(s.id))) {
   const started = performance.now();
-  const { data, tried } = generateStage(spec);
+  const { data, tried } = await generateCheckedStage(spec);
   for (const t of tried) console.log(`  ${spec.id} seed ${t.seed}: ${t.problem}`);
   const json = JSON.stringify(data);
   writeFileSync(`${out}${spec.id}.json`, json);

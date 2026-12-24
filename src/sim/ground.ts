@@ -30,4 +30,9 @@ export type Ground = {
   startRotation?: Rotation;
   /** Half the width of the square test ground, m (0 for stages). */
   halfSize: number;
+  /**
+   * Stages: how far a point is from the asphalt's edge, m. Field ground this close to the road is
+   * the verge (surfaces.ts).
+   */
+  roadEdgeDistance?: (x: number, z: number) => number;
 };

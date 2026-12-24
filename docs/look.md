@@ -37,13 +37,18 @@ Round 1 showed the variants the choice was made from:
 | Rolling hills, field patchwork with hedges between fields | Code (noise + warped Voronoi cells) | ✅ |
 | Cypresses: avenues to farmhouses, small groups, lines along the road | Code (lathe shape, dark green `#2f4b2b`) | ✅; a better texture later |
 | Olive trees in groves | **Model** (`assets/models/olive-tree.glb`) | ✅ approved |
-| Dry grass tufts, dense along the road | **Model** (`assets/models/grass-tuft.glb`), tinted `#c4b45e` in the game | ✅ approved |
+| Dry grass tufts, dense along the road, starting where the fields do | **Model** (`assets/models/grass-tuft.glb`), tinted `#c4b45e` in the game | ✅ approved |
+| Verge: a 3 m strip of short dry grass each side of the road, where the car slows (design.md §1) | Code: its own strip, `#bcae62` by the asphalt, `#b3a55a` at the outer edge | ✅ picked (C, 2026-12-24) |
 | Vineyards near the road | Code: rows of cut-out leaf layers with trunks below (canvas texture), plain boxes far away | ✅ milestone 3; to check with the user |
 | Farmhouses | Code-built Tuscan houses: cream/ochre walls with windows and green shutters (canvas texture), terracotta hip roofs, a barn, sometimes a tower | ✅ milestone 3; to check with the user |
 | Hill towns with a tower | Code, seen as silhouettes | ✅ |
 | Roadside posts (white, black band) every 40 m | Code | ✅ |
 | Stone walls, guard rails | Code, along the road; rails where the land drops beside it | ✅ milestone 3 |
 | Round toy-like shrubs | — | ❌ **rejected** |
+
+The verge variants it was picked from (C), on meadow and beside crops with a stone wall:
+
+![Verge variants](images/look-verge.png)
 
 ### In the game (milestone 3)
 
