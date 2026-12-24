@@ -332,7 +332,9 @@ Summary; the details and pictures are in [look.md](look.md).
   rejected.
 - **HUD:** layout "C2": stage time top-left, big digital speed bottom-right, light transparent
   panels; a checkpoint panel at the top centre for about 3 seconds (gap to personal best, gap to a
-  medal, today's rank).
+  medal, today's rank); a round minimap bottom-left (chosen 2026-12-24). "Up" on it is the road's
+  direction, not the car's, so it stays calm when the car spins; the arrow shows where the car
+  faces. Rejected: the whole stage, a progress ring, bends coloured by sharpness.
 - **UI style:** clean modern: white text, semi-transparent dark panels, accent `#ffb020`, fonts
   Barlow Semi Condensed (numbers) and Inter (text).
 

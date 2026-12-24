@@ -137,7 +137,7 @@ src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.t
               wind, gravel, birds)
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
               logged in, guest or offline)
-src/ui/       hud.ts (HUD, countdown, finish screen), menus.ts (main with the account chip,
+src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map), menus.ts (main with the account chip,
               stage select, leaderboards, account, settings, credits, pause), board.ts (the
               leaderboard table), prompts.ts (button prompts), credits.ts, errors.ts (the error
               panel: errors and a lost graphics context shown on screen; short notices),

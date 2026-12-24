@@ -56,11 +56,14 @@ const BENEFITS = [
   ['Free', 'A username and a password. No email, nothing to pay'],
 ];
 
+/** The settings that are only on or off. */
+const isSwitch = (id: keyof Settings) => id === 'vibration' || id === 'minimap';
 type SettingRow = { id: keyof Settings; label: string; note: string };
 const SETTING_ROWS: SettingRow[] = [
   { id: 'steering', label: 'Steering sensitivity', note: 'How much the car steers for small stick movements. Higher feels quicker around the centre; full lock is the same.' },
   { id: 'deadZone', label: 'Stick dead zone', note: 'How far the stick can move from the centre before it steers. Raise it if the car drifts to one side with the stick released.' },
   { id: 'graphics', label: 'Graphics', note: 'Low for the Xbox, old tablets and weak laptops, Medium for phones and most computers, High for strong PCs, Ultra for gaming PCs (shadows and full trees far out). Changes how far detail reaches, the grass, shadows and sharpness.' },
+  { id: 'minimap', label: 'Minimap', note: 'The round map at the bottom left while driving: the road ahead, with the next checkpoint.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },
   { id: 'volume', label: 'Volume', note: 'All game sound.' },
 ];
@@ -279,7 +282,7 @@ export class Menus {
         else this.#field(FORM_ROWS[i])?.focus();
         return;
       case 'settings':
-        if (SETTING_ROWS[i].id === 'vibration') this.#change(1);
+        if (isSwitch(SETTING_ROWS[i].id)) this.#change(1);
         else if (SETTING_ROWS[i].id === 'graphics') {
           // A turns the presets round (left/right step through them).
           this.#settings.graphics = GRAPHICS[(GRAPHICS.indexOf(this.#settings.graphics) + 1) % GRAPHICS.length];
@@ -297,7 +300,7 @@ export class Menus {
     if (this.#screen !== 'settings') return;
     const row = SETTING_ROWS[this.#focus.settings];
     const s = this.#settings;
-    if (row.id === 'vibration') s.vibration = !s.vibration;
+    if (isSwitch(row.id)) s[row.id] = !s[row.id];
     else if (row.id === 'graphics') s.graphics = GRAPHICS[Math.min(GRAPHICS.length - 1, Math.max(0, GRAPHICS.indexOf(s.graphics) + direction))];
     else {
       const r = SETTING_RANGES[row.id];
@@ -596,7 +599,7 @@ export class Menus {
     const rows = SETTING_ROWS.map((row, i) => {
       let value: string;
       let fill = 0;
-      if (row.id === 'vibration') value = s.vibration ? 'On' : 'Off';
+      if (isSwitch(row.id)) value = s[row.id] ? 'On' : 'Off';
       else if (row.id === 'graphics') {
         value = s.graphics[0].toUpperCase() + s.graphics.slice(1);
         fill = GRAPHICS.indexOf(s.graphics) / (GRAPHICS.length - 1);
@@ -606,7 +609,7 @@ export class Menus {
         value = row.id === 'steering' ? String(s.steering) : `${s[row.id]} %`;
         fill = (s[row.id] - r.min) / (r.max - r.min);
       }
-      const bar = row.id === 'vibration' ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;
+      const bar = isSwitch(row.id) ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;
       return `<div class="setting${i === focus ? ' focus' : ''}" data-i="${i}">
         <div class="label">${row.label}</div>
         <div class="value"><span class="arrow" data-step="-1">‹</span><span class="v">${value}</span><span class="arrow" data-step="1">›</span></div>${bar}</div>`;

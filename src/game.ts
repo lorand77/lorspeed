@@ -568,6 +568,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     partStart = now;
   };
   let ticksThisFrame = 0;
+  /** Where the car faces, for the minimap. */
+  const facing = new THREE.Vector3();
 
   const frame = (time: number) => {
     const workStart = (partStart = performance.now());
@@ -689,6 +691,12 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       hud.update(run.time, state.speed * 3.6);
       hud.countdown(run.phase === 'countdown' ? String(Math.ceil(run.countdown)) : time < goUntil ? 'GO' : null);
     } else hud.update(0, state.speed * 3.6);
+    hud.map.element.hidden = !(settings.minimap && run && stage);
+    if (mode === 'driving' && settings.minimap && run && stage) {
+      const { position, quaternion } = carView.root;
+      facing.set(1, 0, 0).applyQuaternion(quaternion);
+      hud.map.draw(stage, run.progress, position.x, position.z, facing.x, facing.z, dt);
+    }
     help.hidden = !(mode === 'driving' && (run?.phase === 'countdown' || !run));
     lap('hud');
     controls.endFrame();

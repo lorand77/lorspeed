@@ -81,7 +81,13 @@ At each checkpoint, for about 3 seconds, a panel at the top centre: gap to your 
 - Numbers: Barlow Semi Condensed 700, tabular figures. Text: Inter. Labels: 12 px, uppercase, letter-spaced.
 - Colours: white text, accent `#ffb020`, faster `#39d98a`, slower `#ff5a5a`.
 - Comparisons: **your own best**, **medal targets**, **leaderboard rank**.
-- Nothing else on screen while driving (no minimap, no RPM).
+- **Minimap** (picked 2026-12-24 from six options, B; until then there was none): a round map at
+  the bottom left, 176 px, smaller on phones. The road ahead points up (about 200 m, 7 s at
+  100 km/h), the car is an accent arrow, checkpoints are accent lines, the finish is chequered. Its
+  panel is darker (`0.48`): the road's own white lines pass behind it. Settings can turn it off.
+- Nothing else on screen while driving (no RPM).
+
+![HUD with the minimap](images/hud-minimap.png)
 
 ## Finish screens
 

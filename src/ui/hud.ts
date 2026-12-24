@@ -2,6 +2,7 @@ import type { Device } from '../input/controls.ts';
 import type { BoardRow } from '../net/account.ts';
 import { OFF } from '../render/switches.ts';
 import { esc, nearTable } from './board.ts';
+import { Minimap } from './minimap.ts';
 import { prompt } from './prompts.ts';
 
 /** 1:24.37 */
@@ -51,6 +52,8 @@ export class Hud {
   readonly #countdown: HTMLElement;
   readonly #penalty: HTMLElement;
   readonly #finish: HTMLElement;
+  /** Shown and drawn by the game while a stage is driven. */
+  readonly map = new Minimap();
   #shownTime = '';
   #shownSpeed = '';
   #splitTimer = 0;
@@ -64,6 +67,7 @@ export class Hud {
       <div class="panel hud-split" hidden></div>
       <div class="hud-countdown num" hidden></div>
       <div class="finish" hidden></div>`;
+    this.#root.prepend(this.map.element);
     container.append(this.#root);
     this.#time = this.#root.querySelector('.hud-time .value')!;
     this.#speed = this.#root.querySelector('.hud-speed .value')!;
@@ -210,6 +214,7 @@ export class Hud {
     this.hideFinish();
     this.#split.hidden = true;
     this.#penalty.hidden = true;
+    this.map.reset();
     this.update(0, 0);
   }
 }

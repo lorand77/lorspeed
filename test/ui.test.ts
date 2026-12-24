@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatGap, formatTime } from '../src/ui/hud.ts';
+import { toMap } from '../src/ui/minimap.ts';
 
 test('times and gaps are shown as m:ss.cc and ±s.cc', () => {
   assert.equal(formatTime(0), '0:00.00');
@@ -19,9 +20,9 @@ test('settings: saved values are kept, broken or out-of-range ones fall back to 
   });
   const { loadSettings, saveSettings, DEFAULT_SETTINGS } = await import('../src/settings.ts');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
-  saveSettings({ graphics: 'high', vibration: false, steering: 8, deadZone: 20, volume: 50 });
-  assert.deepEqual(loadSettings(), { graphics: 'high', vibration: false, steering: 8, deadZone: 20, volume: 50 });
-  store.set('lorspeed.settings', JSON.stringify({ graphics: 'extreme', vibration: 'yes', steering: 99, deadZone: 4, volume: -1 }));
+  saveSettings({ graphics: 'high', vibration: false, minimap: false, steering: 8, deadZone: 20, volume: 50 });
+  assert.deepEqual(loadSettings(), { graphics: 'high', vibration: false, minimap: false, steering: 8, deadZone: 20, volume: 50 });
+  store.set('lorspeed.settings', JSON.stringify({ graphics: 'extreme', vibration: 'yes', minimap: 1, steering: 99, deadZone: 4, volume: -1 }));
   assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, deadZone: 4 });
   store.set('lorspeed.settings', 'not json');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
@@ -42,4 +43,14 @@ test('the Xbox starts on Low graphics, other devices on Medium; a saved choice w
   assert.equal(loadSettings('low').graphics, 'low');
   saveSettings({ ...DEFAULT_SETTINGS, graphics: 'medium' });
   assert.equal(loadSettings('low').graphics, 'medium');
+});
+
+test('the minimap: ahead is up and the right-hand side is on the right, whichever way the road goes', () => {
+  // The four compass directions; right of (dx, dz) is (-dz, dx), as Stage.project has it.
+  for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+    const [aheadRight, aheadDown] = toMap(100 * dx, 100 * dz, dx, dz);
+    assert.ok(Math.abs(aheadRight) < 1e-9 && aheadDown < -50, `ahead of ${dx},${dz}`);
+    const [right, down] = toMap(100 * -dz, 100 * dx, dx, dz);
+    assert.ok(right > 50 && Math.abs(down) < 1e-9, `right of ${dx},${dz}`);
+  }
 });

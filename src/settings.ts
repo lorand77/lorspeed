@@ -12,6 +12,8 @@ export type Settings = {
   graphics: QualityName;
   /** Controller vibration (Chrome and Edge only). */
   vibration: boolean;
+  /** The minimap while driving (src/ui/minimap.ts). */
+  minimap: boolean;
   /** Steering sensitivity, 1–10: higher turns more for small stick movements. 5 is the default. */
   steering: number;
   /** Stick dead zone, % of the stick's travel that counts as centre. */
@@ -20,7 +22,7 @@ export type Settings = {
   volume: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, steering: 5, deadZone: 12, volume: 80 };
+export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, steering: 5, deadZone: 12, volume: 80 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -36,7 +38,10 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
   const settings = { ...DEFAULT_SETTINGS, graphics };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
-    if (typeof saved.vibration === 'boolean') settings.vibration = saved.vibration;
+    for (const key of ['vibration', 'minimap'] as const) {
+      const v = saved[key];
+      if (typeof v === 'boolean') settings[key] = v;
+    }
     const graphics = GRAPHICS.find((g) => g === saved.graphics);
     if (graphics) settings.graphics = graphics;
     for (const key of ['steering', 'deadZone', 'volume'] as const) {

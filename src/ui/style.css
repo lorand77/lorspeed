@@ -122,6 +122,17 @@ canvas {
   opacity: 0.8;
 }
 
+/* The minimap: a canvas drawn at 176 × 176 (minimap.ts), smaller on phones held sideways. */
+.hud-map {
+  left: 24px;
+  bottom: 24px;
+  width: min(176px, 36vh);
+  height: min(176px, 36vh);
+  border-radius: 50%;
+  /* Darker than the other panels: the road's own white lines pass behind it. */
+  background: rgba(12, 16, 22, 0.48);
+}
+
 .hud-split {
   left: 50%;
   top: 24px;
@@ -323,8 +334,8 @@ canvas {
 #debug,
 #help {
   position: fixed;
-  left: 12px;
-  bottom: 12px;
+  left: 24px;
+  bottom: 212px; /* above the minimap */
   padding: 6px 10px;
   border-radius: 10px;
   background: var(--panel);
@@ -338,6 +349,13 @@ canvas {
   transform: translateX(-50%);
   text-align: center;
   opacity: 0.9;
+}
+
+/* Too narrow for the help line beside the minimap: above it. */
+@media (max-width: 1260px) {
+  #help {
+    bottom: calc(36px + min(176px, 36vh));
+  }
 }
 
 /* Something broke (src/ui/errors.ts): on top of everything, readable on a TV and a phone. */
