@@ -1,6 +1,6 @@
 /**
  * A leaderboard table as HTML (stage select, the Leaderboards screen, the finish screen; mockups
- * in prototype/accounts/): rank, player, the device they drove with, time, gap to the first.
+ * in prototype/accounts/): rank, player, the device and gearbox they drove with, time, gap to the first.
  */
 import type { Board, BoardRow } from '../net/account.ts';
 import { formatTime } from './hud.ts';
@@ -15,12 +15,12 @@ const KEYS_ICON = `<svg class="dev" viewBox="0 0 24 24" aria-label="keyboard" fi
 
 /** One row; `gap` is shown in the last column (to the first place, or to the player). */
 function row(r: BoardRow, gap: string): string {
-  return `<div class="brow${r.me ? ' me' : ''}"><span class="r">${r.rank}</span><span class="who">${esc(r.username)}</span>${r.device === 'keyboard' ? KEYS_ICON : PAD_ICON}<span class="tm num">${formatTime(r.time)}</span><span class="gap">${gap}</span></div>`;
+  return `<div class="brow${r.me ? ' me' : ''}"><span class="r">${r.rank}</span><span class="who">${esc(r.username)}</span>${r.device === 'keyboard' ? KEYS_ICON : PAD_ICON}<span class="box">${r.gearbox === 'manual' ? 'Manual' : 'Automatic'}</span><span class="tm num">${formatTime(r.time)}</span><span class="gap">${gap}</span></div>`;
 }
 
 const behind = (r: BoardRow, first: number | null) => (first === null || r.rank === 1 ? '' : `+${(r.time - first).toFixed(2)}`);
 
-const HEAD = `<div class="brow head"><span>#</span><span>Player</span><span></span><span class="tm">Time</span><span class="gap">Gap</span></div>`;
+const HEAD = `<div class="brow head"><span>#</span><span>Player</span><span></span><span class="box">Gears</span><span class="tm">Time</span><span class="gap">Gap</span></div>`;
 
 /**
  * The top `top` rows, then a gap and the player's own rows if they're further down. `tail` (HTML)

@@ -62,6 +62,13 @@ const HELP: Record<Device, string> = {
   gamepad: 'RT gas · LT brake / reverse · A handbrake · X reset to road (+5 s) · Y camera · B look back · View restart · Menu pause',
   keyboard: 'W/↑ gas · S/↓ brake / reverse · A/D or ←/→ steer · Space handbrake · Backspace reset to road (+5 s) · C camera · B look back · R restart · Esc pause',
 };
+/** A line above it with the manual gearbox. */
+const HELP_GEARS: Record<Device, string> = {
+  gamepad: 'Manual gearbox: RB shift up · LB shift down',
+  keyboard: 'Manual gearbox: E shift up · Q shift down',
+};
+/** Manual gearbox: the gear and the rev bar light up from this rpm, time to shift up (the limiter is at 7000). */
+const SHIFT_LIGHT_RPM = 6200;
 
 /** Set (in this tab only) while the page reloads one graphics preset lower; the next start says so. */
 const STEPPED_DOWN = 'lorspeed.steppedDown';
@@ -357,6 +364,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     // The next song for a new drive; restarting halfway keeps the one playing.
     if (mode === 'menu' || run?.phase === 'finished') music.next();
     session.sim.restart();
+    // Fixed for the whole run, so the leaderboard can say which it was. The autopilot can't shift.
+    session.sim.car.manual = settings.gearbox === 'manual' && !options.bench && !options.demoSeconds;
     afterJump();
     run = session.stage ? new StageRun(session.stage) : null;
     best = session.stage ? bestOf(session.stage.id) : null;
@@ -501,7 +510,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   /** A run reached the finish: post it (logged in), keep it for after sign-up (a guest), or keep it here (no server). */
   const finishRun = (stage: Stage, finishedRun: StageRun, time: number) => {
-    const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device };
+    const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device, gearbox: session.sim.car.manual ? 'manual' : 'automatic' };
     finishWho = account.user ? 'player' : account.guest ? 'guest' : 'offline';
     const previous = account.user ? (account.bests[stage.id]?.time ?? null) : (recordRun(stage.id, time, post.splits)?.time ?? null);
     hud.showFinish({ stageLabel: `${stage.data.region} · ${stage.name}`, time, previousBest: previous, resets: finishedRun.resets, device: controls.device, who: finishWho });
@@ -702,6 +711,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       hud.update(run.time, state.speed * 3.6);
       hud.countdown(run.phase === 'countdown' ? String(Math.ceil(run.countdown)) : time < goUntil ? 'GO' : null);
     } else hud.update(0, state.speed * 3.6);
+    const { idleRpm, redlineRpm } = CAR.engine;
+    hud.gear(session.sim.car.manual ? state.gear : null, (state.rpm - idleRpm) / (redlineRpm - idleRpm), state.rpm > SHIFT_LIGHT_RPM);
     hud.map.element.hidden = !(settings.minimap && run && stage);
     if (mode === 'driving' && settings.minimap && run && stage) {
       const { position, quaternion } = carView.root;
@@ -737,7 +748,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       const { render: drawn, memory } = renderer.info;
       info.textContent += `\ngraphics ${renderer.getContext().isContextLost() ? 'LOST' : 'ok'} · ${drawn.calls} draws · ${(drawn.triangles / 1e6).toFixed(2)} M triangles · ${memory.geometries} geometries · ${memory.textures} textures`;
       info.textContent += `\npad: ${gamepad.status}${gamepad.connected ? ` · steer ${gamepad.steer.toFixed(2)} gas ${gamepad.throttle.toFixed(2)} brake ${gamepad.brake.toFixed(2)}` : ''}`;
-      help.textContent = HELP[controls.device] + (sound.running ? '' : '\nClick or press a key for sound');
+      help.textContent = (session.sim.car.manual ? `${HELP_GEARS[controls.device]}\n` : '') + HELP[controls.device] + (sound.running ? '' : '\nClick or press a key for sound');
     }
   };
   frame(performance.now());

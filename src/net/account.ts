@@ -8,16 +8,17 @@
  *    everything is open and bests stay in the browser, as before accounts.
  */
 import type { Device } from '../input/controls.ts';
+import type { Gearbox } from '../settings.ts';
 
 /** Until the Daily Stage is generated (milestone 4b), this fixed stage stands in for it. */
 export const DAILY_STAND_IN = 'tuscany-1';
 
 export type User = { id: number; username: string; joined: string };
-export type BoardRow = { rank: number; username: string; device: string; time: number; me?: true };
+export type BoardRow = { rank: number; username: string; device: string; gearbox: Gearbox; time: number; me?: true };
 export type Board = { total: number; top: BoardRow[]; me: BoardRow | null; near: BoardRow[] };
 export type ServerBest = { time: number; splits: number[]; rank: number; total: number };
 /** A finished run, as posted. */
-export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: Device };
+export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: Device; gearbox: Gearbox };
 export type Posted = {
   improved: boolean;
   best: { time: number; splits: number[] };

@@ -7,6 +7,8 @@ import type { QualityName } from './render/quality.ts';
 
 export const GRAPHICS: QualityName[] = ['low', 'medium', 'high', 'ultra'];
 
+export type Gearbox = 'automatic' | 'manual';
+
 export type Settings = {
   /** Graphics preset (src/render/quality.ts). */
   graphics: QualityName;
@@ -14,6 +16,8 @@ export type Settings = {
   vibration: boolean;
   /** The minimap while driving (src/ui/minimap.ts). */
   minimap: boolean;
+  /** Who changes gear; counts from the next start. The leaderboards show it. */
+  gearbox: Gearbox;
   /** Steering sensitivity, 1–10: higher turns more for small stick movements. 5 is the default. */
   steering: number;
   /** Stick dead zone, % of the stick's travel that counts as centre. */
@@ -24,7 +28,7 @@ export type Settings = {
   music: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, steering: 5, deadZone: 12, volume: 80, music: 70 };
+export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, gearbox: 'automatic', steering: 5, deadZone: 12, volume: 80, music: 70 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -45,6 +49,7 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
       const v = saved[key];
       if (typeof v === 'boolean') settings[key] = v;
     }
+    if (saved.gearbox === 'manual') settings.gearbox = 'manual';
     const graphics = GRAPHICS.find((g) => g === saved.graphics);
     if (graphics) settings.graphics = graphics;
     for (const key of ['steering', 'deadZone', 'volume', 'music'] as const) {

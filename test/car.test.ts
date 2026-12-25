@@ -85,7 +85,7 @@ test('the same inputs give exactly the same result', async () => {
     for (let i = 0; i < 600; i++) {
       // A varied input pattern, the same every run.
       const t = i * TICK_SECONDS;
-      sim.tick({ steer: t > 3 ? (Math.floor(t) % 2 ? 0.8 : -0.6) : 0, throttle: t < 7 ? 1 : 0, brake: t > 8 ? 0.7 : 0, handbrake: t > 5 && t < 5.5 });
+      sim.tick({ steer: t > 3 ? (Math.floor(t) % 2 ? 0.8 : -0.6) : 0, throttle: t < 7 ? 1 : 0, brake: t > 8 ? 0.7 : 0, handbrake: t > 5 && t < 5.5, shift: 0 });
     }
     const { position, rotation } = sim.car.state;
     sim.free();
@@ -105,4 +105,42 @@ test('the fixed step runs whole ticks and carries the remainder', () => {
   // A long stall doesn't run hundreds of ticks.
   loop.advance(10, () => ticks++);
   assert.equal(ticks, 3 + loop.maxTicksPerFrame);
+});
+
+test('manual gearbox: only the driver shifts, one gear a press, and the engine holds at its limit', async () => {
+  const sim = await SimWorld.create(testGround());
+  sim.car.manual = true;
+  drive(sim, 1, {});
+  drive(sim, 6, { throttle: 1 });
+  const inFirst = sim.car.state.speed;
+  assert.equal(sim.car.state.gear, 1, 'it never shifts by itself');
+  assert.ok(sim.car.state.rpm > 6800, `at the limiter: ${sim.car.state.rpm.toFixed(0)} rpm`);
+  drive(sim, TICK_SECONDS, { throttle: 1, shift: 1 });
+  assert.equal(sim.car.state.gear, 2);
+  drive(sim, 3, { throttle: 1 });
+  assert.equal(sim.car.state.gear, 2);
+  assert.ok(sim.car.state.speed > inFirst * 1.2, 'second is faster than first');
+  drive(sim, 2 * TICK_SECONDS, { shift: -1 });
+  assert.equal(sim.car.state.gear, 1, 'first is the lowest; reverse is the brake at a standstill');
+  drive(sim, 9 * TICK_SECONDS, { shift: 1 });
+  assert.equal(sim.car.state.gear, 5, 'fifth is the highest');
+  drive(sim, 8, { brake: 1 });
+  assert.equal(sim.car.state.gear, -1);
+  drive(sim, 1, { throttle: 1 });
+  assert.equal(sim.car.state.gear, 1, 'gas takes it out of reverse, into first');
+  sim.free();
+});
+
+test('manual gearbox: pulling away in fifth is much slower than in first', async () => {
+  const speeds: number[] = [];
+  for (const ups of [0, 4]) {
+    const sim = await SimWorld.create(testGround());
+    sim.car.manual = true;
+    drive(sim, 1, {});
+    if (ups) drive(sim, ups * TICK_SECONDS, { shift: 1 });
+    drive(sim, 2, { throttle: 1 });
+    speeds.push(sim.car.state.speed);
+    sim.free();
+  }
+  assert.ok(speeds[1] < speeds[0] * 0.5, `${speeds.map((v) => v.toFixed(1))} m/s`);
 });

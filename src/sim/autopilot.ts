@@ -67,12 +67,12 @@ export class Autopilot {
     if (this.#pace) {
       const target = paceSpeed(stage, here.s, this.#pace);
       const over = state.speed - target;
-      return { steer, throttle: over > 0 ? 0 : 1, brake: over > 0.5 ? Math.min(1, over / 3) : 0, handbrake: false };
+      return { steer, throttle: over > 0 ? 0 : 1, brake: over > 0.5 ? Math.min(1, over / 3) : 0, handbrake: false, shift: 0 };
     }
     // Careful: a target speed from how much the road turns in the next 40 m.
     const bend = stage.at(here.s + 40).direction.angleTo(here.direction);
     const target = Math.max(9, 30 - 40 * bend);
     const fast = state.speed > target;
-    return { steer, throttle: fast ? 0 : 1, brake: fast && state.speed > target + 3 ? 0.6 : 0, handbrake: false };
+    return { steer, throttle: fast ? 0 : 1, brake: fast && state.speed > target + 3 ? 0.6 : 0, handbrake: false, shift: 0 };
   }
 }

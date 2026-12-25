@@ -28,6 +28,8 @@ export class Controls {
   readonly keyboard: Keyboard;
   readonly gamepad = new Gamepad();
   #keySteer = 0;
+  /** Gear changes pressed and not yet given to a tick: up minus down. */
+  #shifts = 0;
   readonly #nextRepeat: Record<Direction, number> = { up: -1, down: -1, left: -1, right: -1 };
 
   constructor(target: Window) {
@@ -41,6 +43,9 @@ export class Controls {
   /** Once per frame, before anything reads the controls. */
   poll(): void {
     this.gamepad.poll();
+    // Kept until a tick takes them: on a fast screen some frames have no tick.
+    if (this.gamepad.wasPressed('RB') || this.keyboard.wasPressed('KeyE')) this.#shifts++;
+    if (this.gamepad.wasPressed('LB') || this.keyboard.wasPressed('KeyQ')) this.#shifts--;
   }
 
   /** Once per frame, after everything has read the controls. */
@@ -62,6 +67,7 @@ export class Controls {
 
   /** Menu input this frame (directions repeat while held). */
   nav(now: number): Nav {
+    this.#shifts = 0; // LB and RB are the menus' here
     const k = this.keyboard;
     const g = this.gamepad;
     const held: Record<Direction, boolean> = {
@@ -121,15 +127,19 @@ export class Controls {
     const step = rate * dt;
     this.#keySteer += Math.max(-step, Math.min(step, target - this.#keySteer));
 
+    const shift = Math.sign(this.#shifts) as -1 | 0 | 1;
+    this.#shifts -= shift;
+
     if (this.device === 'gamepad') {
       const g = this.gamepad;
-      return { steer: g.steer, throttle: g.throttle, brake: g.brake, handbrake: g.isDown('A') };
+      return { steer: g.steer, throttle: g.throttle, brake: g.brake, handbrake: g.isDown('A'), shift };
     }
     return {
       steer: this.#keySteer,
       throttle: k.isDown('KeyW', 'ArrowUp') ? 1 : 0,
       brake: k.isDown('KeyS', 'ArrowDown') ? 1 : 0,
       handbrake: k.isDown('Space'),
+      shift,
     };
   }
 }

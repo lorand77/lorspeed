@@ -48,6 +48,9 @@ export class Hud {
   readonly #root: HTMLElement;
   readonly #time: HTMLElement;
   readonly #speed: HTMLElement;
+  readonly #gear: HTMLElement;
+  readonly #revs: HTMLElement;
+  readonly #revsFill: HTMLElement;
   readonly #split: HTMLElement;
   readonly #countdown: HTMLElement;
   readonly #penalty: HTMLElement;
@@ -56,6 +59,7 @@ export class Hud {
   readonly map = new Minimap();
   #shownTime = '';
   #shownSpeed = '';
+  #shownGear = '';
   #splitTimer = 0;
   #penaltyTimer = 0;
 
@@ -63,7 +67,7 @@ export class Hud {
     this.#root = el('div', 'hud');
     this.#root.innerHTML = `
       <div class="panel hud-time"><div class="lbl">Stage time</div><div class="num value">0:00.00</div><div class="hud-penalty num" hidden></div></div>
-      <div class="panel hud-speed"><span class="num value">0</span><span class="unit">km/h</span></div>
+      <div class="panel hud-speed"><span class="hud-gear num" hidden></span><span class="num value">0</span><span class="unit">km/h</span><div class="hud-revs" hidden><div></div></div></div>
       <div class="panel hud-split" hidden></div>
       <div class="hud-countdown num" hidden></div>
       <div class="finish" hidden></div>`;
@@ -71,6 +75,9 @@ export class Hud {
     container.append(this.#root);
     this.#time = this.#root.querySelector('.hud-time .value')!;
     this.#speed = this.#root.querySelector('.hud-speed .value')!;
+    this.#gear = this.#root.querySelector('.hud-gear')!;
+    this.#revs = this.#root.querySelector('.hud-revs')!;
+    this.#revsFill = this.#revs.querySelector('div')!;
     this.#split = this.#root.querySelector('.hud-split')!;
     this.#countdown = this.#root.querySelector('.hud-countdown')!;
     this.#penalty = this.#root.querySelector('.hud-penalty')!;
@@ -90,6 +97,22 @@ export class Hud {
     if (t !== this.#shownTime) this.#time.textContent = this.#shownTime = t;
     const s = String(Math.round(Math.abs(speedKmh)));
     if (s !== this.#shownSpeed) this.#speed.textContent = this.#shownSpeed = s;
+  }
+
+  /**
+   * Every frame. The gear (−1 = reverse) beside the speed and the rev bar under them (revs: 0 = idle,
+   * 1 = the limiter), both lit when it's time to shift up; null = automatic: neither.
+   */
+  gear(gear: number | null, revs: number, shiftUp: boolean): void {
+    const g = gear === null ? '' : gear < 0 ? 'R' : String(gear);
+    if (g !== this.#shownGear) {
+      this.#gear.textContent = this.#shownGear = g;
+      this.#gear.hidden = this.#revs.hidden = g === '';
+    }
+    if (gear === null) return;
+    this.#gear.classList.toggle('shift', shiftUp);
+    this.#revs.classList.toggle('shift', shiftUp);
+    this.#revsFill.style.transform = `scaleX(${Math.min(1, Math.max(0, revs)).toFixed(3)})`;
   }
 
   /** 3, 2, 1 (seconds left, rounded up), then GO for a moment; null hides it. */

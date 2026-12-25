@@ -3,8 +3,12 @@
  * the player, the guest's "That would be #N", and the plausibility check, on the real stages.
  */
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { ROOT } from '../server/config.ts';
+import { openDb } from '../server/db.ts';
 import { loadStages, MAX_AVERAGE_SPEED, runProblem } from '../server/runs.ts';
 import type { RunPost } from '../server/runs.ts';
 import { withServer } from './serverHelper.ts';
@@ -40,6 +44,7 @@ test('a believable run passes; impossible ones are refused', () => {
   assert.equal(runProblem(stages, { ...run(30), time: 10 }), 'finish split is not the time');
   assert.equal(runProblem(stages, run(30, { device: 'cheat-engine' })), 'bad device');
   assert.equal(runProblem(stages, run(30, { resets: -1 })), 'bad resets');
+  assert.equal(runProblem(stages, run(30, { gearbox: 'cvt' })), 'bad gearbox');
   assert.equal(runProblem(stages, null), 'unknown stage');
 });
 
@@ -127,3 +132,35 @@ test('a deactivated player leaves the board, and comes back with it', () =>
     s.db.setDeactivated(user.id, null);
     assert.equal((await s.get('/api/boards/tuscany-1')).body.total, 1);
   }));
+
+test('one leaderboard for both gearboxes, each time says which; a run without one was automatic', () =>
+  withServer(async (s) => {
+    for (const [name, speed, gearbox] of [['Stick', 28, 'manual'], ['Auto', 26, 'automatic'], ['OldPage', 24, undefined]] as const) {
+      await player(s, name);
+      assert.equal((await s.post('/api/runs', run(speed, { gearbox }))).status, 200);
+    }
+    const top = (await s.get('/api/boards/tuscany-1')).body.top as { username: string; gearbox: string }[];
+    assert.deepEqual(top.map((r) => [r.username, r.gearbox]), [['Stick', 'manual'], ['Auto', 'automatic'], ['OldPage', 'automatic']]);
+  }));
+
+test('a database from before the manual gearbox opens: its times stay and count as automatic', () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'lorspeed-'));
+  const file = path.join(folder, 'old.sqlite');
+  try {
+    const old = openDb(file);
+    const id = old.insertUser('Veteran', 'x');
+    old.insertRun(id, 'tuscany-1', 90000, [90], 0, 'gamepad', 'automatic');
+    old.setBest(id, 'tuscany-1', 90000, [90], 'gamepad', 'automatic');
+    old.raw.exec('ALTER TABLE runs DROP COLUMN gearbox; ALTER TABLE bests DROP COLUMN gearbox');
+    old.close();
+    for (let opened = 0; opened < 2; opened++) {
+      const db = openDb(file);
+      const [row] = db.boardTop('tuscany-1', 10);
+      assert.deepEqual([row.username, row.time_ms, row.gearbox], ['Veteran', 90000, 'automatic']);
+      assert.equal((db.raw.prepare('SELECT gearbox FROM runs').get() as { gearbox: string }).gearbox, 'automatic');
+      db.close();
+    }
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+});

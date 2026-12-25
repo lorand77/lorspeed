@@ -26,7 +26,12 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   grip value per surface from the start, so they can be added without rework.
 - **Arcade handling:** forgiving slides, extra downforce, help when steering into a slide. All
   tuning numbers live in one config file.
-- **Gearbox: automatic only** for now.
+- **Gearbox: automatic (default) or manual**, in Settings (manual chosen 2026-12-25). Manual is
+  purely manual: RB / E up, LB / Q down, no help with a wrong gear; reverse stays the brake at a
+  standstill. It counts from the next start, so a run is wholly one or the other. *(Rejected: a
+  manual that shifts down by itself, an automatic with override, a clutch.)* Good shifting beats
+  the automatic by about 1 s on a 90 s stage (measured with the autopilot); the automatic stays as
+  it is.
 - **Leaving the road is allowed;** trees and rocks are solid. **Reset to road** costs a 5-second
   penalty and puts the car back where it left the road. **No damage** at first *(default)*.
 - **Cutting across the fields never pays** *(chosen 2026-12-24, over walls along the road, time
@@ -85,14 +90,14 @@ Career, weather, co-driver calls, more regions and medals beyond the first set c
 | Racing wheel | Not specifically supported; browsers can't send force feedback. A controls-mapping screen (later) gives basic support. |
 
 **Controller layout:** left stick steer · RT gas · LT brake · A handbrake · X reset to road ·
-Y change camera · B look back · Menu pause · View restart. Vibration on in Chrome/Edge with a
+Y change camera · B look back · RB / LB gears up / down (manual gearbox) · Menu pause · View restart. Vibration on in Chrome/Edge with a
 setting (a light buzz with wheels on the grass, a thump on landing after a jump, a tap at each
 checkpoint, a longer one at the finish); steering sensitivity (1–10: how much the car steers for
 small stick movements, full lock unchanged) and dead-zone sliders. Settings are kept in the
 browser until milestone 4b saves them with the account.
 
 **Keyboard layout:** WASD and arrows · Space handbrake · Backspace reset to road · C camera ·
-B look back · Esc pause · R restart.
+B look back · E / Q gears up / down (manual gearbox) · Esc pause · R restart.
 
 **Rules:** every screen is fully usable with a controller alone; prompts show the buttons of the
 device used last; typing is kept to a minimum (on Xbox typing means an on-screen keyboard).
@@ -141,7 +146,8 @@ of Kenney's Input Prompts icons: they match the approved pictures and need no as
   and account-for-everything (simplest, but most visitors would leave before driving). "One free
   Daily Stage run" won as the closest to "account for everything" that still lets people try it.
 - **Leaderboards:** one per stage and one per Daily Stage. Each time shows a **device icon**
-  (controller, keyboard, later touch/tilt) with a filter. One board, not split by device.
+  (controller, keyboard, later touch/tilt) with a filter, and whether the gearbox was
+  **automatic or manual**. One board, not split by device or gearbox.
   A player's place on a board is their best time; equal times share a rank.
 - **Where accounts show in the game (milestone 4a, chosen from mockups 2026-12-23,
   `prototype/accounts/`; pictures in look.md):** an account chip at the top of the main menu's

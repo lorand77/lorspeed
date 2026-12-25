@@ -62,6 +62,7 @@ type SettingRow = { id: keyof Settings; label: string; note: string };
 const SETTING_ROWS: SettingRow[] = [
   { id: 'steering', label: 'Steering sensitivity', note: 'How much the car steers for small stick movements. Higher feels quicker around the centre; full lock is the same.' },
   { id: 'deadZone', label: 'Stick dead zone', note: 'How far the stick can move from the centre before it steers. Raise it if the car drifts to one side with the stick released.' },
+  { id: 'gearbox', label: 'Gearbox', note: 'Automatic changes gear for you. Manual: RB or E shifts up, LB or Q shifts down, and the game never shifts for you. Counts from the next start; the leaderboards show which one you used.' },
   { id: 'graphics', label: 'Graphics', note: 'Low for the Xbox, old tablets and weak laptops, Medium for phones and most computers, High for strong PCs, Ultra for gaming PCs (shadows and full trees far out). Changes how far detail reaches, the grass, shadows and sharpness.' },
   { id: 'minimap', label: 'Minimap', note: 'The round map at the bottom left while driving: the road ahead, with the next checkpoint.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },
@@ -283,7 +284,7 @@ export class Menus {
         else this.#field(FORM_ROWS[i])?.focus();
         return;
       case 'settings':
-        if (isSwitch(SETTING_ROWS[i].id)) this.#change(1);
+        if (isSwitch(SETTING_ROWS[i].id) || SETTING_ROWS[i].id === 'gearbox') this.#change(1);
         else if (SETTING_ROWS[i].id === 'graphics') {
           // A turns the presets round (left/right step through them).
           this.#settings.graphics = GRAPHICS[(GRAPHICS.indexOf(this.#settings.graphics) + 1) % GRAPHICS.length];
@@ -302,6 +303,7 @@ export class Menus {
     const row = SETTING_ROWS[this.#focus.settings];
     const s = this.#settings;
     if (isSwitch(row.id)) s[row.id] = !s[row.id];
+    else if (row.id === 'gearbox') s.gearbox = s.gearbox === 'manual' ? 'automatic' : 'manual';
     else if (row.id === 'graphics') s.graphics = GRAPHICS[Math.min(GRAPHICS.length - 1, Math.max(0, GRAPHICS.indexOf(s.graphics) + direction))];
     else {
       const r = SETTING_RANGES[row.id];
@@ -601,6 +603,7 @@ export class Menus {
       let value: string;
       let fill = 0;
       if (isSwitch(row.id)) value = s[row.id] ? 'On' : 'Off';
+      else if (row.id === 'gearbox') value = s.gearbox === 'manual' ? 'Manual' : 'Automatic';
       else if (row.id === 'graphics') {
         value = s.graphics[0].toUpperCase() + s.graphics.slice(1);
         fill = GRAPHICS.indexOf(s.graphics) / (GRAPHICS.length - 1);
@@ -610,7 +613,7 @@ export class Menus {
         value = row.id === 'steering' ? String(s.steering) : row.id === 'music' && s.music === 0 ? 'Off' : `${s[row.id]} %`;
         fill = (s[row.id] - r.min) / (r.max - r.min);
       }
-      const bar = isSwitch(row.id) ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;
+      const bar = isSwitch(row.id) || row.id === 'gearbox' ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;
       return `<div class="setting${i === focus ? ' focus' : ''}" data-i="${i}">
         <div class="label">${row.label}</div>
         <div class="value"><span class="arrow" data-step="-1">‹</span><span class="v">${value}</span><span class="arrow" data-step="1">›</span></div>${bar}</div>`;

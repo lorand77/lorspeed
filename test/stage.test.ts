@@ -90,7 +90,7 @@ test('a reset to the road costs 5 seconds and puts the car on the road', async (
   const run = new StageRun(stage);
   assert.equal(run.resetPoint(), null, 'no reset during the countdown');
   for (let i = 0; i < 4 * 60; i++) {
-    sim.tick(run.carInput({ steer: 0.6, throttle: 1, brake: 0, handbrake: false }, sim.car.state));
+    sim.tick(run.carInput({ steer: 0.6, throttle: 1, brake: 0, handbrake: false, shift: 0 }, sim.car.state));
     run.update(sim.car.state);
   }
   const before = run.time;

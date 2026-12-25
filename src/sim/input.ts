@@ -10,6 +10,8 @@ export type CarInput = {
   /** 0 … 1. When stopped, holding the brake engages reverse. */
   brake: number;
   handbrake: boolean;
+  /** One gear up or down in this tick (manual gearbox only; the automatic ignores it). */
+  shift: -1 | 0 | 1;
 };
 
-export const NO_INPUT: Readonly<CarInput> = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+export const NO_INPUT: Readonly<CarInput> = { steer: 0, throttle: 0, brake: 0, handbrake: false, shift: 0 };

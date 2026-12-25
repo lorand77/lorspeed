@@ -56,6 +56,8 @@ const UP = new Vector3(0, 1, 0);
  */
 export class Car {
   readonly body: RigidBody;
+  /** Manual gearbox: only `input.shift` changes the forward gears. Set before a run starts. */
+  manual = false;
   readonly #controller: DynamicRayCastVehicleController;
   readonly #tuning: CarTuning;
   readonly #mountY: number[] = [];
@@ -163,7 +165,7 @@ export class Car {
     const drive = dtr.gear > 0 ? input.throttle : input.brake;
     const brake = dtr.gear > 0 ? input.brake : input.throttle;
 
-    const driveForce = stepDrivetrain(t, dtr, forwardSpeed, drive, dt);
+    const driveForce = stepDrivetrain(t, dtr, forwardSpeed, drive, dt, this.manual ? input.shift : null);
     this.#load = dtr.shifting > 0 ? 0 : drive;
 
     // Steering: limited speed of movement, less lock at speed, help in slides.

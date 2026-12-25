@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS runs (
   splits TEXT NOT NULL,                       -- JSON: the time at each checkpoint, s; the last is the finish
   resets INTEGER NOT NULL,
   device TEXT NOT NULL,                       -- gamepad | keyboard (later touch, tilt)
+  gearbox TEXT NOT NULL DEFAULT 'automatic',  -- automatic | manual
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_runs_user ON runs (user_id, stage);
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS bests (
   time_ms INTEGER NOT NULL,
   splits TEXT NOT NULL,
   device TEXT NOT NULL,
+  gearbox TEXT NOT NULL DEFAULT 'automatic',
   set_at TEXT NOT NULL,                       -- when it was driven: of two equal times, the earlier ranks first
   PRIMARY KEY (user_id, stage)
 );
@@ -54,12 +56,12 @@ CREATE INDEX IF NOT EXISTS idx_bests_board ON bests (stage, time_ms, set_at);
 `;
 
 /** A leaderboard row. Equal times share a rank. */
-export type BoardRow = { user_id: number; username: string; device: string; time_ms: number; rank: number };
-export type BestRow = { stage: string; time_ms: number; splits: string; device: string; set_at: string };
+export type BoardRow = { user_id: number; username: string; device: string; gearbox: string; time_ms: number; rank: number };
+export type BestRow = { stage: string; time_ms: number; splits: string; device: string; gearbox: string; set_at: string };
 
 /** A stage's bests from active accounts, ranked; `pos` is the place in the list (ties broken by date). */
 const RANKED = `WITH ranked AS (
-  SELECT b.user_id, u.username, b.device, b.time_ms,
+  SELECT b.user_id, u.username, b.device, b.gearbox, b.time_ms,
     RANK() OVER (ORDER BY b.time_ms) AS rank,
     ROW_NUMBER() OVER (ORDER BY b.time_ms, b.set_at) AS pos
   FROM bests b JOIN users u ON u.id = b.user_id
@@ -74,6 +76,11 @@ export function openDb(file: string) {
   const db = new DatabaseSync(file, { timeout: 5000 });
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  // Databases from before the manual gearbox (2026-12-25): every run in them was automatic.
+  for (const table of ['runs', 'bests']) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!columns.some((c) => c.name === 'gearbox')) db.exec(`ALTER TABLE ${table} ADD COLUMN gearbox TEXT NOT NULL DEFAULT 'automatic'`);
+  }
 
   /** Runs `fn` in one transaction: all of it is written, or none. */
   const tx = <T>(fn: () => T): T => {
@@ -102,14 +109,14 @@ export function openDb(file: string) {
     deleteSessionsOf: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     deleteExpiredSessions: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
     ping: db.prepare('SELECT 1 FROM users LIMIT 1'),
-    insertRun: db.prepare('INSERT INTO runs (user_id, stage, time_ms, splits, resets, device) VALUES (?, ?, ?, ?, ?, ?)'),
-    bestOf: db.prepare('SELECT stage, time_ms, splits, device, set_at FROM bests WHERE user_id = ? AND stage = ?'),
-    bestsOf: db.prepare('SELECT stage, time_ms, splits, device, set_at FROM bests WHERE user_id = ?'),
-    setBest: db.prepare(`INSERT INTO bests (user_id, stage, time_ms, splits, device, set_at) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT (user_id, stage) DO UPDATE SET time_ms = excluded.time_ms, splits = excluded.splits, device = excluded.device, set_at = excluded.set_at`),
-    boardTop: db.prepare(`${RANKED} SELECT user_id, username, device, time_ms, rank FROM ranked ORDER BY pos LIMIT ?`),
+    insertRun: db.prepare('INSERT INTO runs (user_id, stage, time_ms, splits, resets, device, gearbox) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+    bestOf: db.prepare('SELECT stage, time_ms, splits, device, gearbox, set_at FROM bests WHERE user_id = ? AND stage = ?'),
+    bestsOf: db.prepare('SELECT stage, time_ms, splits, device, gearbox, set_at FROM bests WHERE user_id = ?'),
+    setBest: db.prepare(`INSERT INTO bests (user_id, stage, time_ms, splits, device, gearbox, set_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (user_id, stage) DO UPDATE SET time_ms = excluded.time_ms, splits = excluded.splits, device = excluded.device, gearbox = excluded.gearbox, set_at = excluded.set_at`),
+    boardTop: db.prepare(`${RANKED} SELECT user_id, username, device, gearbox, time_ms, rank FROM ranked ORDER BY pos LIMIT ?`),
     boardAround: db.prepare(`${RANKED}, me AS (SELECT pos FROM ranked WHERE user_id = ?)
-      SELECT user_id, username, device, time_ms, rank FROM ranked, me WHERE ranked.pos BETWEEN me.pos - ? AND me.pos + ? ORDER BY ranked.pos`),
+      SELECT user_id, username, device, gearbox, time_ms, rank FROM ranked, me WHERE ranked.pos BETWEEN me.pos - ? AND me.pos + ? ORDER BY ranked.pos`),
     boardSize: db.prepare('SELECT COUNT(*) AS n FROM bests b JOIN users u ON u.id = b.user_id WHERE b.stage = ? AND u.deactivated_at IS NULL'),
     /** How many active players are faster than `time_ms` on a stage. */
     fasterThan: db.prepare('SELECT COUNT(*) AS n FROM bests b JOIN users u ON u.id = b.user_id WHERE b.stage = ? AND b.time_ms < ? AND u.deactivated_at IS NULL'),
@@ -133,12 +140,12 @@ export function openDb(file: string) {
     deleteExpiredSessions: (now: string) => void s.deleteExpiredSessions.run(now),
     /** Reads a real table, so the query reaches the file (/health). */
     ping: () => void s.ping.get(),
-    insertRun: (userId: number, stage: string, timeMs: number, splits: number[], resets: number, device: string) =>
-      void s.insertRun.run(userId, stage, timeMs, JSON.stringify(splits), resets, device),
+    insertRun: (userId: number, stage: string, timeMs: number, splits: number[], resets: number, device: string, gearbox: string) =>
+      void s.insertRun.run(userId, stage, timeMs, JSON.stringify(splits), resets, device, gearbox),
     bestOf: (userId: number, stage: string) => s.bestOf.get(userId, stage) as BestRow | undefined,
     bestsOf: (userId: number) => s.bestsOf.all(userId) as BestRow[],
-    setBest: (userId: number, stage: string, timeMs: number, splits: number[], device: string) =>
-      void s.setBest.run(userId, stage, timeMs, JSON.stringify(splits), device, new Date().toISOString()),
+    setBest: (userId: number, stage: string, timeMs: number, splits: number[], device: string, gearbox: string) =>
+      void s.setBest.run(userId, stage, timeMs, JSON.stringify(splits), device, gearbox, new Date().toISOString()),
     boardTop: (stage: string, count: number) => s.boardTop.all(stage, count) as BoardRow[],
     /** The rows from `around` places above the player to `around` below; empty if they have no time. */
     boardAround: (stage: string, userId: number, around: number) => s.boardAround.all(stage, userId, around, around) as BoardRow[],

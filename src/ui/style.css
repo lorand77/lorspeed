@@ -115,6 +115,46 @@ canvas {
   line-height: 0.95;
 }
 
+/* Manual gearbox: the gear, left of the speed; lit when it's time to shift up. */
+.hud-gear {
+  display: inline-block;
+  min-width: 34px;
+  margin-right: 16px;
+  padding-right: 16px;
+  border-right: 2px solid rgba(255, 255, 255, 0.25);
+  font-size: 48px;
+  text-align: center;
+}
+
+.hud-gear.shift {
+  color: var(--accent);
+}
+
+/* Room for three digits, so the gear and the rev bar don't move or stretch at 10 and 100 km/h. */
+.hud-gear:not([hidden]) + .value {
+  display: inline-block;
+  min-width: calc(3ch + 1.5px);
+}
+
+/* The rev bar under the gear and the speed (manual gearbox): full at the limiter. */
+.hud-revs {
+  height: 7px;
+  margin: 6px 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.hud-revs div {
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+}
+
+.hud-revs.shift div {
+  background: var(--accent);
+}
+
 .hud-speed .unit {
   margin-left: 6px;
   font-size: 16px;
@@ -351,8 +391,8 @@ canvas {
   opacity: 0.9;
 }
 
-/* Too narrow for the help line beside the minimap: above it. */
-@media (max-width: 1260px) {
+/* Too narrow for the help line between the minimap and the speed: above them. */
+@media (max-width: 1440px) {
   #help {
     bottom: calc(36px + min(176px, 36vh));
   }
@@ -649,9 +689,9 @@ canvas {
 .menus .setting {
   display: grid;
   grid-template-columns: 1fr auto;
-  row-gap: 8px;
-  margin-bottom: 8px;
-  padding: 10px 16px;
+  row-gap: 6px;
+  margin-bottom: 6px;
+  padding: 7px 16px;
 }
 
 .menus .setting .label {
@@ -887,10 +927,10 @@ canvas {
   font-size: 15px;
 }
 
-/* A leaderboard table: rank, player, device, time, gap. */
+/* A leaderboard table: rank, player, device, gearbox, time, gap. */
 .board .brow {
   display: grid;
-  grid-template-columns: 34px 1fr 26px 74px 58px;
+  grid-template-columns: 34px 1fr 26px 78px 74px 58px;
   align-items: center;
   height: 31px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
@@ -906,6 +946,17 @@ canvas {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Automatic or manual gearbox. */
+.board .brow .box {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.board .brow.head .box {
+  font-size: 11px;
+  opacity: 1;
 }
 
 .board .brow .tm {

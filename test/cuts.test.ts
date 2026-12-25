@@ -19,8 +19,8 @@ import { STAGES } from '../tools/stage/stages.ts';
 
 const load = (id: string) => new Stage(JSON.parse(readFileSync(new URL(`../assets/stages/${id}.json`, import.meta.url), 'utf8')) as StageData);
 const kmh = (v: number) => (v * 3.6).toFixed(1);
-const FULL: CarInput = { steer: 0, throttle: 1, brake: 0, handbrake: false };
-const NONE: CarInput = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+const FULL: CarInput = { steer: 0, throttle: 1, brake: 0, handbrake: false, shift: 0 };
+const NONE: CarInput = { steer: 0, throttle: 0, brake: 0, handbrake: false, shift: 0 };
 
 /** Flat ground of one surface; `edge` = the distance to a road's edge everywhere (verge tests). */
 function flat(edge?: number): Ground {

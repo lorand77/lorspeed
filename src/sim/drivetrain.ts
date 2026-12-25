@@ -40,18 +40,27 @@ export type Drivetrain = {
 };
 
 /**
- * One tick of the engine and automatic gearbox. Returns the total drive force at the road (N,
+ * One tick of the engine and the gearbox. Returns the total drive force at the road (N,
  * positive = forwards) and updates gear, rpm and shift timer.
  *
  * `drive` is the pedal that drives the car in its current direction: the throttle in a forward
- * gear, the brake pedal in reverse.
+ * gear, the brake pedal in reverse. `shift`: the driver's gear change in this tick, null = the
+ * automatic gearbox. Manual is purely manual: too high a gear bogs, too low a gear holds the engine
+ * at its limit; nothing is corrected.
  */
-export function stepDrivetrain(tuning: CarTuning, state: Drivetrain, speed: number, drive: number, dt: number): number {
+export function stepDrivetrain(tuning: CarTuning, state: Drivetrain, speed: number, drive: number, dt: number, shift: -1 | 0 | 1 | null): number {
   const { engine, gearbox } = tuning;
 
-  // Automatic gearbox: shift on rpm, forward gears only.
   if (state.shifting > 0) state.shifting = Math.max(0, state.shifting - dt);
-  if (state.gear > 0 && state.shifting === 0) {
+  if (shift !== null) {
+    // Manual, forward gears only; two quick presses are two gears.
+    const gear = Math.min(gearbox.ratios.length, Math.max(1, state.gear + shift));
+    if (state.gear > 0 && gear !== state.gear) {
+      state.gear = gear;
+      state.shifting = gearbox.shiftTime;
+    }
+  } else if (state.gear > 0 && state.shifting === 0) {
+    // Automatic: shift on rpm, forward gears only.
     const rpmNow = wheelRpm(tuning, state.gear, speed);
     if (rpmNow > gearbox.upshiftRpm && state.gear < gearbox.ratios.length && drive > 0.05) {
       state.gear++;

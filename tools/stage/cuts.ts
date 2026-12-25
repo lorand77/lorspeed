@@ -172,7 +172,7 @@ async function drive(stage: Stage, cut?: { from: number; to: number }): Promise<
         if (run.time > times[times.length - 1] + 60) break;
         const aim = stage.at(cut.to + 5).position;
         local.copy(aim).sub(state.position).applyQuaternion(inverse.copy(state.rotation).invert());
-        input = { steer: Math.max(-1, Math.min(1, 2.5 * Math.atan2(local.z, local.x))), throttle: 1, brake: 0, handbrake: false };
+        input = { steer: Math.max(-1, Math.min(1, 2.5 * Math.atan2(local.z, local.x))), throttle: 1, brake: 0, handbrake: false, shift: 0 };
       }
     }
     sim.tick(run.carInput(input, state));

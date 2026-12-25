@@ -43,7 +43,7 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
 - Habit in `src/sim/`: prefer `+ − × ÷ sqrt` over `Math.sin/cos/exp/pow`. Those differ between
   browsers in the last digit and would break replay checking, which may be switched on later.
 - **The input format is the only way into the car**:
-  `{ steer: -1..1, throttle: 0..1, brake: 0..1, handbrake: boolean }`. Devices are adapters.
+  `{ steer: -1..1, throttle: 0..1, brake: 0..1, handbrake: boolean, shift: -1 | 0 | 1 }`. Devices are adapters.
 - **Every screen works with a controller alone** (Xbox has no mouse or keyboard). Mouse and
   keyboard work too on PC. Button prompts follow the device used last.
 - **Assets:** glTF/GLB only, licence CC0 or CC-BY (credited in `assets/CREDITS.md` in the same
@@ -118,7 +118,7 @@ diag.html + src/diag.ts  temporary Xbox diagnostics page (/diag.html: device fac
               piece by piece, memory and heavy-frame ladders; results kept in the browser)
 src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               tuning.ts (every handling number), car.ts (raycast vehicle + arcade helpers),
-              drivetrain.ts (engine, automatic gearbox), world.ts (SimWorld: tick, restart,
+              drivetrain.ts (engine, automatic and manual gearbox), world.ts (SimWorld: tick, restart,
               reset), ground.ts (shapes the physics is built from), stage.ts (stage file,
               road queries, terrain heights), stageIndex.ts (summaries for stage select),
               run.ts (countdown, clock, checkpoints, resets), autopilot.ts (simple driver
