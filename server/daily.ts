@@ -134,12 +134,15 @@ export function createDaily({ dir, log, now = Date.now, make = runTool(dir) }: D
 
 export type Daily = ReturnType<typeof createDaily>;
 
-/** tools/makeDaily.ts in a process of its own, with a limit on its memory. */
+/**
+ * tools/makeDaily.ts in a process of its own. It needs about 50 MB of JavaScript memory; without
+ * the limits Node would let it grow to over 200 before tidying up.
+ */
 function runTool(dir: string) {
   return (day: string, signal: AbortSignal) =>
     new Promise<void>((resolve, reject) => {
       const tool = path.join(ROOT, 'tools', 'makeDaily.ts');
-      const child = spawn(process.execPath, ['--max-old-space-size=256', tool, day, dir], { stdio: ['ignore', 'ignore', 'pipe'], signal });
+      const child = spawn(process.execPath, ['--max-old-space-size=128', '--max-semi-space-size=2', tool, day, dir], { stdio: ['ignore', 'ignore', 'pipe'], signal });
       let errors = '';
       child.stderr.on('data', (d: Buffer) => (errors = (errors + d.toString()).slice(-2000)));
       child.on('error', reject);

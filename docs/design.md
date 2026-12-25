@@ -202,7 +202,8 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   browser downloads. The Daily Stage is generated on the server: the
   app itself (`server/daily.ts`) checks every 5 minutes that today's and tomorrow's files exist
   (`data/daily/`, kept 7 days) and has a missing one made by `tools/makeDaily.ts`, in a process of
-  its own at low priority (5–17 s and about 450 MB; 26 days tried, all good, at most one seed
+  its own at low priority (15–30 s here, probably about twice that on the server, and about 210 MB: Node's memory limits, and the
+  physics compiled quickly instead of optimised, down from 450 MB; 26 days tried, all good, at most one seed
   skipped). Chosen over a cron job: nothing to set up, a stage is ready a day early, and a server
   that was down catches up. The browser never generates, so
   generation has no cross-browser accuracy constraints.
