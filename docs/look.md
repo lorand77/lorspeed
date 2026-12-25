@@ -91,8 +91,10 @@ At each checkpoint, for about 3 seconds, a panel at the top centre: gap to your 
   100 km/h), the car is an accent arrow, checkpoints are accent lines, the finish is chequered. Its
   panel is darker (`0.48`): the road's own white lines pass behind it. Settings can turn it off.
 - With the manual gearbox only: the gear (R, 1–5) left of the speed and a thin rev bar under both
-  (full at the limiter); gear and bar turn accent orange when it is time to shift up. *(Chosen from
-  five; rejected: the gear alone, shift lights, a round rev counter, the gear in the middle.)*
+  (full at the limiter); gear and bar turn accent orange when it is time to shift up (6200 rpm)
+  and light blue (#5cc8ff) when shifting down would pull harder (the lower gear would turn below
+  5500 rpm). *(Each chosen from five; rejected: the gear alone, shift lights, a round rev counter,
+  the gear in the middle; for blue: only the gear, arrows, the gear to take, the whole panel.)*
 - Nothing else on screen while driving (no revs with the automatic).
 
 ![HUD with the minimap](images/hud-minimap.png)

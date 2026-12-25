@@ -19,6 +19,7 @@ import { buildStageView, type GroundDrawing } from './render/stageView.ts';
 import { TyreEffects } from './render/tyreEffects.ts';
 import { GRAPHICS, loadSettings, saveSettings } from './settings.ts';
 import { Autopilot } from './sim/autopilot.ts';
+import { shiftHint } from './sim/drivetrain.ts';
 import { NO_INPUT, type CarInput } from './sim/input.ts';
 import { FixedStep } from './sim/loop.ts';
 import { TICK_SECONDS } from './sim/physics.ts';
@@ -67,8 +68,6 @@ const HELP_GEARS: Record<Device, string> = {
   gamepad: 'Manual gearbox: RB shift up · LB shift down',
   keyboard: 'Manual gearbox: E shift up · Q shift down',
 };
-/** Manual gearbox: the gear and the rev bar light up from this rpm, time to shift up (the limiter is at 7000). */
-const SHIFT_LIGHT_RPM = 6200;
 
 /** Set (in this tab only) while the page reloads one graphics preset lower; the next start says so. */
 const STEPPED_DOWN = 'lorspeed.steppedDown';
@@ -712,7 +711,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       hud.countdown(run.phase === 'countdown' ? String(Math.ceil(run.countdown)) : time < goUntil ? 'GO' : null);
     } else hud.update(0, state.speed * 3.6);
     const { idleRpm, redlineRpm } = CAR.engine;
-    hud.gear(session.sim.car.manual ? state.gear : null, (state.rpm - idleRpm) / (redlineRpm - idleRpm), state.rpm > SHIFT_LIGHT_RPM);
+    hud.gear(session.sim.car.manual ? state.gear : null, (state.rpm - idleRpm) / (redlineRpm - idleRpm), shiftHint(CAR, state.gear, state.rpm, state.speed));
     hud.map.element.hidden = !(settings.minimap && run && stage);
     if (mode === 'driving' && settings.minimap && run && stage) {
       const { position, quaternion } = carView.root;

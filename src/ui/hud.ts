@@ -101,17 +101,20 @@ export class Hud {
 
   /**
    * Every frame. The gear (−1 = reverse) beside the speed and the rev bar under them (revs: 0 = idle,
-   * 1 = the limiter), both lit when it's time to shift up; null = automatic: neither.
+   * 1 = the limiter), both orange when it's time to shift up (hint 1), blue when shifting down would
+   * pull harder (−1); null = automatic: neither.
    */
-  gear(gear: number | null, revs: number, shiftUp: boolean): void {
+  gear(gear: number | null, revs: number, hint: -1 | 0 | 1): void {
     const g = gear === null ? '' : gear < 0 ? 'R' : String(gear);
     if (g !== this.#shownGear) {
       this.#gear.textContent = this.#shownGear = g;
       this.#gear.hidden = this.#revs.hidden = g === '';
     }
     if (gear === null) return;
-    this.#gear.classList.toggle('shift', shiftUp);
-    this.#revs.classList.toggle('shift', shiftUp);
+    for (const e of [this.#gear, this.#revs]) {
+      e.classList.toggle('shift-up', hint > 0);
+      e.classList.toggle('shift-down', hint < 0);
+    }
     this.#revsFill.style.transform = `scaleX(${Math.min(1, Math.max(0, revs)).toFixed(3)})`;
   }
 

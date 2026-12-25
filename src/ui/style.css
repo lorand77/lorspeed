@@ -29,6 +29,7 @@
   --accent: #ffb020;
   --good: #39d98a;
   --bad: #ff5a5a;
+  --shift-down: #5cc8ff;
   --panel: rgba(12, 16, 22, 0.32);
 }
 
@@ -115,7 +116,7 @@ canvas {
   line-height: 0.95;
 }
 
-/* Manual gearbox: the gear, left of the speed; lit when it's time to shift up. */
+/* Manual gearbox: the gear, left of the speed; orange when it's time to shift up, blue to shift down. */
 .hud-gear {
   display: inline-block;
   min-width: 34px;
@@ -126,8 +127,12 @@ canvas {
   text-align: center;
 }
 
-.hud-gear.shift {
+.hud-gear.shift-up {
   color: var(--accent);
+}
+
+.hud-gear.shift-down {
+  color: var(--shift-down);
 }
 
 /* Room for three digits, so the gear and the rev bar don't move or stretch at 10 and 100 km/h. */
@@ -151,8 +156,12 @@ canvas {
   transform-origin: left;
 }
 
-.hud-revs.shift div {
+.hud-revs.shift-up div {
   background: var(--accent);
+}
+
+.hud-revs.shift-down div {
+  background: var(--shift-down);
 }
 
 .hud-speed .unit {

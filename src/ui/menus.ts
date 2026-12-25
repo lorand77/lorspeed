@@ -62,7 +62,7 @@ type SettingRow = { id: keyof Settings; label: string; note: string };
 const SETTING_ROWS: SettingRow[] = [
   { id: 'steering', label: 'Steering sensitivity', note: 'How much the car steers for small stick movements. Higher feels quicker around the centre; full lock is the same.' },
   { id: 'deadZone', label: 'Stick dead zone', note: 'How far the stick can move from the centre before it steers. Raise it if the car drifts to one side with the stick released.' },
-  { id: 'gearbox', label: 'Gearbox', note: 'Automatic changes gear for you. Manual: RB or E shifts up, LB or Q shifts down, and the game never shifts for you. Counts from the next start; the leaderboards show which one you used.' },
+  { id: 'gearbox', label: 'Gearbox', note: 'Automatic changes gear for you. Manual: RB or E shifts up, LB or Q shifts down, and the game never shifts for you; the gear turns orange when it is time to shift up, blue to shift down. Counts from the next start; the leaderboards show which one you used.' },
   { id: 'graphics', label: 'Graphics', note: 'Low for the Xbox, old tablets and weak laptops, Medium for phones and most computers, High for strong PCs, Ultra for gaming PCs (shadows and full trees far out). Changes how far detail reaches, the grass, shadows and sharpness.' },
   { id: 'minimap', label: 'Minimap', note: 'The round map at the bottom left while driving: the road ahead, with the next checkpoint.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },

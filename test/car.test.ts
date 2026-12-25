@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { shiftHint, wheelRpm } from '../src/sim/drivetrain.ts';
 import { NO_INPUT, type CarInput } from '../src/sim/input.ts';
 import { FixedStep } from '../src/sim/loop.ts';
 import { TICK_SECONDS } from '../src/sim/physics.ts';
 import { testGround } from '../src/sim/testGround.ts';
+import { CAR } from '../src/sim/tuning.ts';
 import { SimWorld } from '../src/sim/world.ts';
 
 /** The test ground without its ramps and bumps: open flat asphalt. */
@@ -143,4 +145,29 @@ test('manual gearbox: pulling away in fifth is much slower than in first', async
     sim.free();
   }
   assert.ok(speeds[1] < speeds[0] * 0.5, `${speeds.map((v) => v.toFixed(1))} m/s`);
+});
+
+test('the shift hint: down in too high a gear even at full throttle, up near the limiter, never both ways in turn', async () => {
+  const sim = await flatWorld();
+  sim.car.manual = true;
+  const hint = () => shiftHint(CAR, sim.car.state.gear, sim.car.state.rpm, sim.car.state.speed);
+  drive(sim, 1, {});
+  assert.equal(hint(), 0, 'standing in first');
+  for (let i = 0; i < 2; i++) sim.tick({ ...NO_INPUT, shift: 1 });
+  drive(sim, 1, { throttle: 1 });
+  assert.equal(sim.car.state.gear, 3);
+  assert.ok(sim.car.state.rpm > 3800, 'the slipping clutch keeps the engine up');
+  assert.equal(hint(), -1, 'slow in third');
+  sim.free();
+
+  const top = CAR.gearbox.ratios.length;
+  for (let speed = 0; speed < 70; speed += 0.5) {
+    for (let gear = 1; gear <= top; gear++) {
+      const h = shiftHint(CAR, gear, wheelRpm(CAR, gear, speed), speed);
+      assert.ok(gear + h >= 1 && gear + h <= top, `gear ${gear} at ${speed} m/s: no such gear`);
+      // Following the hint must not lead straight to the opposite one.
+      if (h !== 0) assert.notEqual(shiftHint(CAR, gear + h, wheelRpm(CAR, gear + h, speed), speed), -h, `gear ${gear} at ${speed} m/s`);
+    }
+    assert.equal(shiftHint(CAR, -1, 4000, -speed), 0, 'reverse');
+  }
 });

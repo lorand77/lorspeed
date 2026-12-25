@@ -32,6 +32,22 @@ export function driveForce(tuning: CarTuning, gear: number, torque: number): num
   return (torque * gearRatio(tuning, gear) * tuning.gearbox.final * tuning.gearbox.efficiency) / tuning.wheelRadius;
 }
 
+/** From this rpm it's time to shift up (the limiter is at 7000). */
+const SHIFT_UP_RPM = 6200;
+/** Shifting down pays when the lower gear would turn the engine slower than this. */
+const SHIFT_DOWN_RPM = 5500;
+
+/**
+ * The hint for a driver with the manual gearbox: 1 = time to shift up, −1 = shifting down would
+ * pull harder, 0 = the gear is fine. Down goes by the road speed, not the rpm: at full throttle in
+ * too high a gear the slipping clutch keeps the engine at launchRpm, which looks healthy.
+ */
+export function shiftHint(tuning: CarTuning, gear: number, rpm: number, speed: number): -1 | 0 | 1 {
+  if (gear > 1 && wheelRpm(tuning, gear - 1, speed) < SHIFT_DOWN_RPM) return -1;
+  if (gear > 0 && gear < tuning.gearbox.ratios.length && rpm > SHIFT_UP_RPM) return 1;
+  return 0;
+}
+
 export type Drivetrain = {
   gear: number;
   rpm: number;
