@@ -61,16 +61,32 @@ the account (for example, to post a time on a stage you name).
 ## Monitoring
 
 `/health` answers `{"ok":true}` when the app runs, the database reads and the disk has more than
-10 % free; otherwise 503, with the reason in `pm2 logs lorspeed` (`health.failed`: `disk_low` or
-`error`).
+10 % free and today's Daily Stage didn't fail; otherwise 503, with the reason in `pm2 logs lorspeed`
+(`health.failed`: `disk_low`, `no_daily_stage` or `error`).
 
 - Better Stack monitor alert: the app, Caddy or the machine is down, or `/health` failed. Start
   with `pm2 list` and `pm2 logs lorspeed`.
 - Heartbeat alert: the nightly backup failed or didn't run; see `~/backups/backup.log`.
 
+## The Daily Stage
+
+Nothing to do: the app makes today's and tomorrow's stage itself when they are missing (at the
+start, then checked every 5 minutes), into `data/daily/`, and deletes them after 7 days. The log
+says `daily.made` or `daily.failed` with the reason; a failure is tried again 5 minutes later.
+Right after the very first start there is no Daily Stage for about half a minute.
+
+```sh
+pm2 logs lorspeed --lines 500 --nostream | grep daily     # what was made, and when
+ls -l data/daily
+node tools/makeDaily.ts 2026-12-31                         # one day by hand
+```
+
+By hand it replaces the day's file: never do that for a day someone has already driven. The
+files aren't in the backup; after restoring on a new machine the app makes them again from the date.
+
 ## Backups
 
-**Not switched on yet (TODO.md 16).** Once it is, `scripts/backup.sh` runs every night at 03:00 (setup.md, "Backups"): 7 days in `~/backups/`, 90 in
+`scripts/backup.sh` runs every night at 03:00 (setup.md, "Backups"): 7 days in `~/backups/`, 90 in
 B2. By hand, any time:
 
 ```sh

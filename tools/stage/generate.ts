@@ -10,7 +10,7 @@
  *    cutting across the grass never pays, drives the real car (cuts.ts, generateCheckedStage).
  * 5. The scenery (scenery.ts): fields, towns, farms, trees, vineyards, walls, guard rails.
  *
- * Runs in Node only (tools, later the server's Daily Stage job); the browser only loads results.
+ * Runs in Node only (tools; the server's Daily Stage job, tools/makeDaily.ts); the browser only loads results.
  */
 
 import { Random } from '../../src/sim/random.ts';

@@ -180,8 +180,8 @@ Xbox: open the address in **Edge**, then press a controller button so the page s
 ## Putting it online (milestone 4a)
 
 The production server needs only **Node 24, pm2 and Caddy**: no Python, pip or Playwright
-(those are for screenshots on the dev server). Everything that runs on the server, such as the
-nightly Daily Stage job and later replay checking, is TypeScript run by Node. Everyday work on
+(those are for screenshots on the dev server). Everything that runs on the server, such as
+making the Daily Stage and later replay checking, is TypeScript run by Node. Everyday work on
 the live server (deploying, logs, rolling back) is in [operations.md](operations.md).
 
 LorSpeed runs on the **same EC2 instance as LorChess, LorCiv and LorConquest** (t4g.small: ARM64,
@@ -269,13 +269,17 @@ drives, on PC and on the Xbox.
 
 ### The database
 
+The Daily Stages need no setup either: the app makes them into `data/daily/`
+([operations.md](operations.md)).
+
 `data/lorspeed.sqlite` (git-ignored), made by the server on its first start: accounts, sessions
 and, later, runs. Nothing to set up; `sqlite3` isn't needed (Node has SQLite built in).
 
 ### Monitoring
 
 - A Better Stack monitor on `https://lorspeed.lorand77.dev/health`, every 3 minutes. It answers
-  503 when the database can't be read or the disk is more than 90 % full.
+  503 when the database can't be read the disk is more than 90 % full, or today's
+  Daily Stage couldn't be made.
 - A Better Stack heartbeat, daily with 2 hours' grace, pinged by the nightly backup (below). Keep
   its address out of the repo.
 

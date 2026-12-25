@@ -2,16 +2,22 @@
  * The player's account and the leaderboards, as the game sees them: talks to the server's /api
  * (server/auth/routes.ts, server/runs.ts). Three states:
  *  - logged in: times are posted, personal bests come from the server;
- *  - a guest: one free run a day of the placeholder Daily Stage (design.md §3), the other stages
+ *  - a guest: one free run a day, of the Daily Stage (design.md §3); the other stages
  *    ask for an account; the free run's time waits in the browser until they sign up;
  *  - offline (the server can't be reached, or there is none, as on a static copy of the game):
  *    everything is open and bests stay in the browser, as before accounts.
+ *    There is no Daily Stage then: the server makes it.
  */
 import type { Device } from '../input/controls.ts';
 import type { Gearbox } from '../settings.ts';
+import { dayOf } from '../sim/daily.ts';
+import type { StageSummary } from '../sim/stageIndex.ts';
 
-/** Until the Daily Stage is generated (milestone 4b), this fixed stage stands in for it. */
-export const DAILY_STAND_IN = 'tuscany-1';
+/** The guest's free run if the server has no Daily Stage (yet: it is made in the first seconds). */
+const STAND_IN = 'tuscany-1';
+
+/** Today's stage: its UTC day, when it ends (ms, by this device's clock), and what the menus show. */
+export type DailyStage = { day: string; endsAt: number; stage: StageSummary };
 
 export type User = { id: number; username: string; joined: string };
 export type BoardRow = { rank: number; username: string; device: string; gearbox: Gearbox; time: number; me?: true };
@@ -41,7 +47,8 @@ const PENDING = 'lorspeed.pendingRun2';
 /** Boards are fetched again after this long, ms. */
 const BOARD_FRESH_MS = 20_000;
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** No Daily Stage from the server: asked again after this long, ms. */
+const DAILY_RETRY_MS = 20_000;
 
 async function call<T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<Result<T>> {
   try {
@@ -65,6 +72,10 @@ export class Account {
   online = false;
   /** The player's bests on the server, by stage (logged in). */
   bests: Record<string, ServerBest> = {};
+  /** Today's Daily Stage; null while the server has none, and offline. */
+  daily: DailyStage | null = null;
+  /** When to ask for the Daily Stage again (ms, Date.now()): once today's is over. */
+  #askDailyAt = 0;
   /** Something changed (logged in or out, bests, a board arrived): the menus draw again. */
   onChange: () => void = () => {};
   /** Boards fetched or being fetched: `value` once it arrived (null: it couldn't be had). */
@@ -81,8 +92,32 @@ export class Account {
     } catch {
       this.online = false;
     }
-    if (this.user) await this.#loadBests();
+    if (this.online) await Promise.all([this.#loadDaily(), this.user ? this.#loadBests() : null]);
     this.onChange();
+  }
+
+  /** Every frame in the menus: gets the new Daily Stage once the day is over (or there was none yet). */
+  keepDailyFresh(): void {
+    if (this.online && Date.now() >= this.#askDailyAt) void this.#loadDaily().then(() => this.onChange());
+  }
+
+  async #loadDaily(): Promise<void> {
+    this.#askDailyAt = Date.now() + DAILY_RETRY_MS;
+    const r = await call<{ day: string; endsIn: number; stage: StageSummary }>('GET', '/api/daily');
+    if (!r.ok) return;
+    // In seconds from now, so a device whose clock is wrong still changes stage at the right moment.
+    const endsAt = Date.now() + r.value.endsIn * 1000;
+    this.daily = { day: r.value.day, endsAt, stage: r.value.stage };
+    this.#askDailyAt = endsAt + 1000;
+  }
+
+  /** The stage a guest may drive once a day. */
+  get freeStage(): string {
+    return this.daily?.stage.id ?? STAND_IN;
+  }
+
+  get #today(): string {
+    return this.daily?.day ?? dayOf(Date.now());
   }
 
   get guest(): boolean {
@@ -92,15 +127,15 @@ export class Account {
   /** Whether the player may start this stage now (a guest: only the free run, once a day). */
   canDrive(stageId: string): boolean {
     if (!this.guest) return true;
-    return stageId === DAILY_STAND_IN && !this.freeRunUsed;
+    return stageId === this.freeStage && !this.freeRunUsed;
   }
 
   get freeRunUsed(): boolean {
-    return localStorage.getItem(FREE_RUN) === today();
+    return localStorage.getItem(FREE_RUN) === this.#today;
   }
 
   useFreeRun(): void {
-    localStorage.setItem(FREE_RUN, today());
+    localStorage.setItem(FREE_RUN, this.#today);
   }
 
   async register(username: string, password: string): Promise<Result<User>> {

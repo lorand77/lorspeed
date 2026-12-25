@@ -11,7 +11,7 @@
  *    getting back up to speed counts).
  *
  * Used by the stage tool (a seed whose stage has a cut that pays is skipped, like any other
- * failed check; later the Daily Stage job too) and by test/cuts.test.ts. Node and browser alike,
+ * failed check; the Daily Stage job too) and by test/cuts.test.ts. Node and browser alike,
  * but slow: a few seconds a stage.
  */
 

@@ -40,7 +40,7 @@ export type FinishInfo = {
 /** The leaderboard part of the finish screen, once the server answered. */
 export type FinishPlace =
   | { kind: 'posted'; rank: number; total: number; previousRank: number | null; near: BoardRow[] }
-  | { kind: 'would'; rank: number; total: number }
+  | { kind: 'would'; rank: number; total: number; today: boolean }
   | { kind: 'error'; text: string };
 
 /** The driving HUD (look.md layout C2) and the finish screen: plain HTML over the canvas. */
@@ -203,7 +203,7 @@ export class Hud {
     const box = this.#finish.querySelector<HTMLElement>('.place');
     if (!box) return;
     if (place.kind === 'error') box.innerHTML = `<div class="row"><span>Your place</span><span class="bad-text">${esc(place.text)}</span></div>`;
-    else if (place.kind === 'would') box.innerHTML = `<div class="would">That would be <b>#${place.rank} of ${place.total}</b></div>`;
+    else if (place.kind === 'would') box.innerHTML = `<div class="would">That would be <b>#${place.rank} of ${place.total}</b>${place.today ? ' today' : ''}</div>`;
     else {
       const moved = place.previousRank !== null && place.previousRank > place.rank ? ` · up from #${place.previousRank}` : '';
       box.innerHTML = `<div class="row"><span>Your place</span><span><b>#${place.rank}</b> <span class="dim">of ${place.total}${moved}</span></span></div>${nearTable(place.near)}`;

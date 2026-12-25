@@ -3,6 +3,8 @@ import path from 'node:path';
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { config, ROOT } from './config.ts';
+import { dailyRoutes } from './daily.ts';
+import type { Daily } from './daily.ts';
 import { openDb } from './db.ts';
 import type { Db } from './db.ts';
 import { createLogger } from './log.ts';
@@ -28,6 +30,8 @@ export type AppOptions = {
   trustProxy?: number;
   /** The stages runs can be posted for (normally assets/stages/). */
   stages?: Map<string, StageFacts>;
+  /** The Daily Stage; without it (most tests) there is none. */
+  daily?: Daily;
 };
 
 /** An /api request taking at least this long is logged as a warning. */
@@ -77,6 +81,7 @@ export function createApp({
   limits = {},
   trustProxy = config.TRUST_PROXY,
   stages = loadStages(ROOT),
+  daily,
 }: AppOptions = {}): { app: Express; db: Db; close: () => void } {
   const db = openDb(dbPath);
   // In production a `__Host-` cookie: browsers accept it only over HTTPS and only from this exact
@@ -101,7 +106,7 @@ export function createApp({
   app.use(securityHeaders);
 
   // Ahead of the log and the session: an uptime check every few minutes needs neither.
-  app.get('/health', health({ db, log, dbPath }));
+  app.get('/health', health({ db, log, dbPath, daily }));
 
   // One line per /api request, with the route's pattern, never the address.
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
@@ -125,7 +130,8 @@ export function createApp({
   // A page on another site must not act with the player's cookie; who is asking is known from here on.
   app.use('/api', requireSameOrigin(log), (req: Request, res: Response, next: NextFunction) => sessions.middleware(req, res, next));
   app.use('/api', authRoutes({ db, sessions, throttles }));
-  app.use('/api', runRoutes({ db, stages }));
+  if (daily) app.use('/api', dailyRoutes(daily));
+  app.use('/api', runRoutes({ db, stages, daily }));
   app.use('/api', (_req: Request, res: Response) => void res.status(404).json({ error: 'No such request.' }));
 
   // The build's files in assets/ have their content's hash in the name, so a browser may keep

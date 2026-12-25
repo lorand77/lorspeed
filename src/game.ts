@@ -21,6 +21,7 @@ import { GRAPHICS, loadSettings, saveSettings } from './settings.ts';
 import { Autopilot } from './sim/autopilot.ts';
 import { shiftHint } from './sim/drivetrain.ts';
 import { NO_INPUT, type CarInput } from './sim/input.ts';
+import { dayOfDaily } from './sim/daily.ts';
 import { FixedStep } from './sim/loop.ts';
 import { TICK_SECONDS } from './sim/physics.ts';
 import { RESET_PENALTY_SECONDS, StageRun, type RunEvent } from './sim/run.ts';
@@ -105,10 +106,16 @@ type Session = {
 type Mode = 'menu' | 'driving' | 'paused';
 
 async function loadStage(id: string): Promise<Stage> {
-  const url = STAGE_FILES[`../assets/stages/${id}.json`];
+  // The fixed stages are part of the build; a Daily Stage comes from the server.
+  const url = dayOfDaily(id) ? `/api/daily/${id}` : STAGE_FILES[`../assets/stages/${id}.json`];
   if (!url) throw new Error(`No stage "${id}"`);
-  return new Stage((await (await fetch(url)).json()) as StageData);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Stage "${id}": the server answered ${res.status}`);
+  return new Stage((await res.json()) as StageData);
 }
+
+/** What the finish screen and the pause menu call a stage. */
+const stageLabel = ({ data }: Stage) => `${dayOfDaily(data.id) ? 'Daily Stage' : data.region} · ${data.name}`;
 
 /** Frees what the GPU holds for a stage's scenery (geometry, materials, textures). */
 function disposeView(view: THREE.Object3D): void {
@@ -191,13 +198,18 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   if (options.debug) Object.assign(globalThis, { lorspeedScene: scene });
   await document.fonts.load('700 20px "Barlow Semi Condensed"'); // the banners are drawn with it
 
-  const openSession = async (id: string): Promise<Session> => {
-    const stage = id === 'test' ? null : await loadStage(id);
+  const openSession = async (id: string, stage: Stage | null): Promise<Session> => {
     const sim = await SimWorld.create(stage ? stage.ground() : testGround());
     const view = stage ? await buildStageView(stage, renderer, quality()) : { root: buildGroundView(sim.ground, renderer), update: () => {} };
     return { id, stage, sim, view };
   };
-  let session = await openSession(options.stage ?? stages[0].id);
+  let firstStage = options.stage ?? stages[0].id;
+  if (firstStage === 'daily') {
+    await accountReady;
+    if (!account.daily) throw new Error('There is no Daily Stage: the server has none or can’t be reached');
+    firstStage = account.daily.stage.id;
+  }
+  let session = await openSession(firstStage, firstStage === 'test' ? null : await loadStage(firstStage));
 
   const [environment, carView, sound] = await Promise.all([Environment.load(scene), CarView.load(session.sim.car.state), EngineSound.load()]);
   const world = await WorldSound.load(sound.context, sound.master);
@@ -446,10 +458,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   };
 
   /** Loads another stage in place of the current one. */
-  const switchStage = async (id: string) => {
+  const switchStage = async (id: string, stage: Stage) => {
     let next: Session | null = null;
     await replaceDrawing(async () => {
-      next = await openSession(id);
+      next = await openSession(id, stage);
       return next.view;
     });
     if (!next) return;
@@ -464,7 +476,22 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     busy = true;
     menus.close();
     try {
-      if (id !== session.id) await switchStage(id);
+      if (id !== session.id) {
+        // Fetched before the current stage goes: without a connection, that one is still there.
+        loading.hidden = false;
+        let stage: Stage;
+        try {
+          stage = await loadStage(id);
+        } catch (error) {
+          console.error(error);
+          toMenu('stages');
+          showNotice('The stage can’t be loaded right now. Check the connection and try again.', 6000);
+          return;
+        } finally {
+          loading.hidden = true;
+        }
+        await switchStage(id, stage);
+      }
       restart();
     } finally {
       busy = false;
@@ -487,7 +514,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   const pause = () => {
     mode = 'paused';
-    menus.setPauseLabel(session.stage ? `${session.stage.data.region} · ${session.stage.name}` : 'Test ground');
+    menus.setPauseLabel(session.stage ? stageLabel(session.stage) : 'Test ground');
     menus.open('pause');
   };
   const resume = () => {
@@ -512,7 +539,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device, gearbox: session.sim.car.manual ? 'manual' : 'automatic' };
     finishWho = account.user ? 'player' : account.guest ? 'guest' : 'offline';
     const previous = account.user ? (account.bests[stage.id]?.time ?? null) : (recordRun(stage.id, time, post.splits)?.time ?? null);
-    hud.showFinish({ stageLabel: `${stage.data.region} · ${stage.name}`, time, previousBest: previous, resets: finishedRun.resets, device: controls.device, who: finishWho });
+    hud.showFinish({ stageLabel: stageLabel(stage), time, previousBest: previous, resets: finishedRun.resets, device: controls.device, who: finishWho });
     if (finishWho === 'player') {
       void account.post(post).then((r) => {
         if (r.ok) hud.finishPlace({ kind: 'posted', rank: r.value.rank, total: r.value.total, previousRank: r.value.previousRank, near: r.value.near });
@@ -525,7 +552,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     } else if (finishWho === 'guest') {
       account.useFreeRun();
       account.keepForLater(post);
-      void account.wouldBe(stage.id, time).then((w) => hud.finishPlace(w ? { kind: 'would', ...w } : { kind: 'error', text: 'The leaderboard can’t be reached right now.' }));
+      void account.wouldBe(stage.id, time).then((w) => hud.finishPlace(w ? { kind: 'would', ...w, today: dayOfDaily(stage.id) !== null } : { kind: 'error', text: 'The leaderboard can’t be reached right now.' }));
     }
   };
   hud.onFinishButton = finishButton;
@@ -645,7 +672,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
         vibrate(0.25, 0.35, 120);
       } else if (event.kind === 'finish' && benchmark) {
         finishedAt = performance.now();
-        hud.showBenchmark(`${stage.data.region} · ${stage.name}`, benchmark.report(deviceLines()), controls.device);
+        hud.showBenchmark(stageLabel(stage), benchmark.report(deviceLines()), controls.device);
       } else if (event.kind === 'finish') {
         finishedAt = performance.now();
         finishRun(stage, run, event.time);

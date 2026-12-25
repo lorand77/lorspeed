@@ -8,7 +8,8 @@ if (OFF.has('blur')) document.documentElement.classList.add('no-blur');
 const debug = document.getElementById('debug')!;
 debug.textContent = 'Loading…';
 
-// URL options: ?stage=tuscany-2 (drive it straight away; test: milestone 1's test ground),
+// URL options: ?stage=tuscany-2 (drive it straight away; test: milestone 1's test ground;
+// daily: today's Daily Stage),
 // ?debug=1 (information line); for screenshots: ?menu=stages (main, stages, boards, account, settings, credits;
 // pause with a stage), ?demo=20 (drive 20 s first; the autopilot on stages), &steer=0.3, &hb=3 (handbrake after 3 s),
 // &cam=bonnet|orbit, &angle=0.7 (orbit angle, held), &hud=0, &eye=x,y,z&at=x,y,z (fixed camera);

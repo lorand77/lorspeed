@@ -111,9 +111,9 @@ The guest's free run of the Daily Stage:
 
 Buttons show controller icons (A green, B red, X blue, Y yellow), or keys after keyboard use.
 
-As built in milestone 4a (no medals or replays yet; Val d'Orcia stands in for the Daily Stage):
+As built in milestone 4a (no medals or replays yet):
 the player's place with the rows around it ("#1 of 12 · up from #8"), and for a guest's free run
-"That would be #N of M" with Sign up & post my time, Log in and Menu.
+"That would be #N of M today" with Sign up & post my time, Log in and Menu.
 
 ![Finish screen, milestone 4a](images/finish-4a.png)
 
@@ -128,7 +128,8 @@ stage, the camera slowly circling it.
 **Main menu and pause: a full-height glass sidebar** on the left (`rgba(10,14,20,0.62)`, blur
 10 px, 380 px wide). Logo "LOR**SPEED**" (Barlow Semi Condensed 700, slanted, "SPEED" in the
 accent colour), items with a one-line note, the focused item filled with the accent colour.
-Items not available yet are dimmed with a "LATER" tag.
+The **Daily Stage** comes first (milestone 4b), with today's place and the time left; without
+a server it is dimmed.
 
 Under the logo, the **account chip** (milestone 4a, chosen from four mockups in
 `prototype/accounts/`): the player's initial on an accent disc, the name and "N stages driven ·
@@ -146,6 +147,8 @@ Since milestone 4a the preview is smaller (map 300 × 410), the facts sit on one
 stage's top 8 fill the rest: rank, player, device icon, time, gap, the player's own row
 highlighted (and shown under a "· · ·" if they are further down). A guest's cards say "free run
 today" (green) or "🔒 Sign up to drive" (accent).
+
+The **Daily Stage** is the first card; its panel says the day and when the next one comes.
 
 ![Stage select](images/menu-stages.png)
 

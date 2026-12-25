@@ -8,6 +8,9 @@
  *   GET  /api/boards/:stage        -> { total, top, me, near }   (me and near only when logged in)
  *   GET  /api/boards/:stage/rank?time=…  -> { rank, total }      ("That would be #N of M", for guests)
  *
+ * A stage is a fixed one or a Daily Stage (daily-2026-12-25): each day's has a board of its own, and
+ * takes times on its day and for an hour after (daily.ts).
+ *
  * Times go over the wire in seconds and are kept in milliseconds. A board row is
  * { rank, username, device, gearbox, time, me? }. Equal times share a rank.
  *
@@ -20,6 +23,8 @@ import express from 'express';
 import type { Request, Response, Router } from 'express';
 import type { StageData } from '../src/sim/stage.ts';
 import type { StageSummary } from '../src/sim/stageIndex.ts';
+import { dayOfDaily } from '../src/sim/daily.ts';
+import type { Daily } from './daily.ts';
 import type { BoardRow, Db } from './db.ts';
 import { requireAuth, userOf } from './auth/session.ts';
 import type { Logger } from './log.ts';
@@ -52,10 +57,13 @@ export function loadStages(root: string): Map<string, StageFacts> {
   return stages;
 }
 
+/** Where a stage is looked up by its id. */
+export type StageLookup = { get(id: string): StageFacts | undefined };
+
 export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: string; gearbox?: string };
 
 /** Why a posted run can't be accepted, or null. `body` is whatever the page sent. */
-export function runProblem(stages: Map<string, StageFacts>, body: unknown): string | null {
+export function runProblem(stages: StageLookup, body: unknown): string | null {
   const r = (body ?? {}) as Partial<Record<keyof RunPost, unknown>>;
   const stage = typeof r.stage === 'string' ? stages.get(r.stage) : undefined;
   if (!stage) return 'unknown stage';
@@ -83,8 +91,9 @@ export function runProblem(stages: Map<string, StageFacts>, body: unknown): stri
 const ms = (seconds: number) => Math.round(seconds * 1000);
 const seconds = (milliseconds: number) => milliseconds / 1000;
 
-export function runRoutes({ db, stages }: { db: Db; stages: Map<string, StageFacts> }): Router {
+export function runRoutes({ db, stages, daily }: { db: Db; stages: Map<string, StageFacts>; daily?: Daily }): Router {
   const router = express.Router();
+  const all: StageLookup = { get: (id) => stages.get(id) ?? daily?.get(id) };
   const lastPost = new Map<number, number>();
   const toRow = (r: BoardRow, me: number | undefined) => ({
     rank: r.rank,
@@ -95,7 +104,7 @@ export function runRoutes({ db, stages }: { db: Db; stages: Map<string, StageFac
     ...(r.user_id === me ? { me: true } : {}),
   });
   const stageOf = (req: Request, res: Response) => {
-    const stage = stages.get(String(req.params.stage));
+    const stage = all.get(String(req.params.stage));
     if (!stage) res.status(404).json({ error: 'No such stage.' });
     return stage;
   };
@@ -108,14 +117,18 @@ export function runRoutes({ db, stages }: { db: Db; stages: Map<string, StageFac
       res.status(429).json({ error: 'Too many times posted. Try again in a moment.' });
       return;
     }
-    const problem = runProblem(stages, req.body);
+    const problem = runProblem(all, req.body);
     if (problem) {
       log.warn('run.refused', { user: user.id, problem });
       res.status(400).json({ error: "This time can't be posted." });
       return;
     }
-    lastPost.set(user.id, now);
     const run = req.body as RunPost;
+    if (dayOfDaily(run.stage) && !daily?.open(run.stage)) {
+      res.status(400).json({ error: 'That Daily Stage is over: a new one has started.' });
+      return;
+    }
+    lastPost.set(user.id, now);
     const timeMs = ms(run.time);
     const gearbox = run.gearbox ?? 'automatic';
     const splits = run.splits.map((t) => ms(t) / 1000);
@@ -142,7 +155,7 @@ export function runRoutes({ db, stages }: { db: Db; stages: Map<string, StageFac
     const user = userOf(res)!;
     const bests: Record<string, { time: number; splits: number[]; rank: number; total: number }> = {};
     for (const b of db.bestsOf(user.id)) {
-      if (!stages.has(b.stage)) continue;
+      if (!stages.has(b.stage) && !daily?.open(b.stage)) continue;
       bests[b.stage] = { time: seconds(b.time_ms), splits: JSON.parse(b.splits) as number[], rank: db.rankOf(b.stage, b.time_ms), total: db.boardSize(b.stage) };
     }
     res.json({ bests });

@@ -559,20 +559,9 @@ canvas {
   color: #1a1200;
 }
 
-.sidebar .item.later {
+.sidebar .item.off {
   opacity: 0.5;
   cursor: default;
-}
-
-.soon {
-  margin-left: 10px;
-  padding: 2px 7px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.16);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  vertical-align: middle;
 }
 
 .menus .foot {

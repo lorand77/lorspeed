@@ -103,7 +103,7 @@ Folders not created yet are marked *(later)*.
 ```
 index.html    the page Vite serves and builds; loads src/main.ts
 src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2 drives it
-              straight away (test: the test ground), ?debug=1 (information line, I toggles
+              straight away (test: the test ground; daily: the Daily Stage, needs npm start), ?debug=1 (information line, I toggles
               it); for screenshots ?menu=stages|boards|account|settings|credits|pause, ?demo=20&cam=bonnet
               (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
@@ -123,7 +123,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               road queries, terrain heights), stageIndex.ts (summaries for stage select),
               run.ts (countdown, clock, checkpoints, resets), autopilot.ts (simple driver
               for tests and demos; a brisk pace for the cut check), scenery.ts (the stage file's scenery: sizes, colliders,
-              fields), testGround.ts (flat ground, ramps, bumps), surfaces.ts
+              fields), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
 src/render/   Three.js: environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
@@ -147,11 +147,12 @@ server/       Express: app.ts (the app: security headers, /health, /api, the bui
               statements), log.ts, health.ts, accounts.ts (the owner's account actions),
               auth/ (sign-up and log-in routes, sessions, password hashing, throttles,
               same-origin check, username policy; from LorConquest), runs.ts (posted
-              runs, plausibility check, leaderboards); later daily stage
+              runs, plausibility check, leaderboards), daily.ts (the Daily Stage: has it made, hands it out)
 tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges),
               makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
               scenery.ts places the scenery, cuts.ts checks that cutting across the grass
-              never pays); on the server: user.ts (accounts by hand),
+              never pays); on the server: makeDaily.ts (one day's Daily Stage, started by
+              the server), user.ts (accounts by hand),
               backup.ts (a copy of the database); later AI driver
 scripts/      backup.sh (the nightly backup to B2, run by cron on the server)
 test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,

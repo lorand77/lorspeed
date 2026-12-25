@@ -23,6 +23,8 @@ export const config = {
   DIST_DIR: process.env.DIST_DIR || path.join(ROOT, 'dist'),
   /** The single SQLite file, made on the first start. */
   DB_PATH: process.env.DB_PATH || path.join(ROOT, 'data', 'lorspeed.sqlite'),
+  /** The Daily Stages' files, made by the server itself (daily.ts). */
+  DAILY_DIR: process.env.DAILY_DIR || path.join(ROOT, 'data', 'daily'),
   /** How long a log-in lasts: players stay logged in (design.md §3), the Xbox above all. */
   SESSION_DAYS: intEnv('SESSION_DAYS', 365),
   /**

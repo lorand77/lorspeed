@@ -1,8 +1,9 @@
 import type { Device, Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
-import { DAILY_STAND_IN, type Account } from '../net/account.ts';
+import type { Account } from '../net/account.ts';
 import { loadBest } from '../records.ts';
 import { GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts';
+import { dayOfDaily } from '../sim/daily.ts';
 import type { StageSummary } from '../sim/stageIndex.ts';
 import { boardTable, esc } from './board.ts';
 import { CREDITS } from './credits.ts';
@@ -31,9 +32,9 @@ const BACK: Prompt = { pad: 'b', key: 'Esc', label: 'Back', back: true };
 const CHANGE: Prompt = { pad: 'dir', key: '← →', label: 'Change' };
 
 const MAIN_ITEMS = [
+  { id: 'daily', label: 'Daily Stage', note: 'One new stage a day for everyone' },
   { id: 'stages', label: 'Stages', note: 'Drive a stage of your choice against your best time' },
   { id: 'boards', label: 'Leaderboards', note: 'The fastest times on every stage' },
-  { id: 'daily', label: 'Daily Stage', note: 'One new stage a day for everyone', later: true },
   { id: 'settings', label: 'Settings', note: 'Controls, vibration and sound' },
   { id: 'credits', label: 'Credits', note: 'The people whose car, sounds and fonts are in the game' },
 ] as const;
@@ -77,7 +78,9 @@ const SETTING_ROWS: SettingRow[] = [
  */
 export class Menus {
   readonly #root: HTMLElement;
-  readonly #stages: StageSummary[];
+  /** The stages of the build; #stages puts today's Daily Stage before them. */
+  readonly #fixed: StageSummary[];
+  #stages: StageSummary[];
   readonly #settings: Settings;
   readonly #actions: MenuActions;
   readonly #gamepad: Gamepad;
@@ -96,7 +99,7 @@ export class Menus {
     this.#root.className = 'menus';
     this.#root.hidden = true;
     container.append(this.#root);
-    this.#stages = stages;
+    this.#fixed = this.#stages = stages;
     this.#settings = settings;
     this.#gamepad = gamepad;
     this.#account = account;
@@ -147,6 +150,16 @@ export class Menus {
     this.#render();
   }
 
+  /** Puts today's Daily Stage first in the lists; the highlighted stage stays highlighted. */
+  #listStages(): void {
+    const daily = this.#account.daily?.stage;
+    if (this.#stages[0].id === (daily ?? this.#fixed[0]).id) return;
+    const before = this.#stages;
+    this.#stages = daily ? [daily, ...this.#fixed] : this.#fixed;
+    // Yesterday's stage was highlighted: now today's is.
+    for (const screen of ['stages', 'boards'] as const) this.#focus[screen] = Math.max(0, this.#stages.findIndex((s) => s.id === before[this.#focus[screen]].id));
+  }
+
   get screen(): MenuScreen | null {
     return this.#screen;
   }
@@ -155,6 +168,9 @@ export class Menus {
   open(screen: MenuScreen, focusStage?: string, tab?: AccountTab): void {
     this.#stack = screen === 'account' || screen === 'boards' ? ['main'] : [];
     this.#show(screen);
+    this.#listStages();
+    // Without a server there is no Daily Stage: start on Stages.
+    if (screen === 'main' && !this.#account.daily && this.#focus.main === 1) this.#focus.main = 2;
     if (focusStage) this.#focus.stages = this.#focus.boards = Math.max(0, this.#stages.findIndex((s) => s.id === focusStage));
     if (tab) this.#openForm(tab);
     this.#render();
@@ -173,6 +189,7 @@ export class Menus {
   /** Every frame while a menu is open. */
   update(nav: Nav, device: Device): void {
     if (!this.#screen) return;
+    this.#account.keepDailyFresh();
     if (device !== this.#device) {
       this.#device = device;
       this.#render();
@@ -249,8 +266,11 @@ export class Menus {
           return;
         }
         const item = MAIN_ITEMS[i - 1];
-        if ('later' in item) return;
-        if (item.id === 'stages') this.#go('stages');
+        if (item.id === 'daily') {
+          if (!this.#account.daily) return;
+          this.#focus.stages = 0;
+          this.#go('stages');
+        } else if (item.id === 'stages') this.#go('stages');
         else if (item.id === 'boards') {
           this.#focus.boards = this.#focus.stages;
           this.#go('boards');
@@ -326,6 +346,7 @@ export class Menus {
   #render(): void {
     const screen = this.#screen;
     if (!screen) return;
+    this.#listStages();
     // A text field being typed in keeps its cursor through the redraw.
     const active = document.activeElement;
     const typing = active instanceof HTMLInputElement && this.#root.contains(active) ? { name: active.name, from: active.selectionStart, to: active.selectionEnd } : null;
@@ -362,9 +383,10 @@ export class Menus {
     const rows = items
       .map((item, n) => {
         const i = n + first;
-        const later = 'later' in item;
-        return `<div class="item${i === focus ? ' focus' : ''}${later ? ' later' : ''}" data-i="${i}">
-          <div class="label">${item.label}${later ? '<span class="soon">LATER</span>' : ''}</div><div class="note">${item.note}</div></div>`;
+        const daily = item.id === 'daily';
+        const off = daily && !this.#account.daily;
+        return `<div class="item${i === focus ? ' focus' : ''}${off ? ' off' : ''}" data-i="${i}">
+          <div class="label">${item.label}</div><div class="note">${daily ? this.#dailyNote(item.note) : item.note}</div></div>`;
       })
       .join('');
     const chip = main ? this.#chip(focus === 0) : '';
@@ -397,12 +419,31 @@ export class Menus {
       <div class="avatar">${face}</div><div><div class="name">${name}</div><div class="note">${note}</div></div></div>`;
   }
 
+  /** Under "Daily Stage" in the main menu: where it is today, and how long it stays. */
+  #dailyNote(note: string): string {
+    const { daily, online } = this.#account;
+    if (daily) return `Today: ${esc(daily.stage.name)} · new stage in ${timeLeft(daily.endsAt)}`;
+    return online ? `${note}. Today’s is on its way…` : 'Needs the game’s server';
+  }
+
+  /** What the lists call a stage: today's is "Daily Stage" (its place name is in the panel). */
+  #listName(s: StageSummary): string {
+    return dayOfDaily(s.id) ? 'Daily Stage' : esc(s.name);
+  }
+
+  /** The small line over a stage's name in the panel. */
+  #kicker(s: StageSummary): string {
+    const daily = this.#account.daily;
+    if (daily?.stage.id !== s.id) return `Stage ${this.#fixed.indexOf(s) + 1}`;
+    return `Daily Stage · ${dayName(daily.day)} · new in ${timeLeft(daily.endsAt)}`;
+  }
+
   /** What a stage's card says under its name. */
   #stageNote(s: StageSummary): string {
     const a = this.#account;
     const km = `${(s.length / 1000).toFixed(1)} km`;
     if (a.guest) {
-      if (s.id !== DAILY_STAND_IN) return `${km} · ${LOCK}Sign up to drive`;
+      if (s.id !== a.freeStage) return `${km} · ${LOCK}Sign up to drive`;
       return `${km} · ${a.freeRunUsed ? 'free run used today' : '<span class="free">free run today</span>'}`;
     }
     if (a.user) {
@@ -434,7 +475,7 @@ export class Menus {
     const list = this.#stages
       .map((s, i) => `<div class="card${i === focus ? ' focus' : ''}${this.#account.canDrive(s.id) ? '' : ' locked'}" data-i="${i}">
           <div class="mini">${roadMap(s, 70, 54, 6)}</div>
-          <div><div class="name">${s.name}</div><div class="note">${this.#stageNote(s)}</div></div></div>`)
+          <div><div class="name">${this.#listName(s)}</div><div class="note">${this.#stageNote(s)}</div></div></div>`)
       .join('');
     const s = this.#stages[focus];
     const a = this.#account;
@@ -443,7 +484,7 @@ export class Menus {
     return `${this.#header(s.region, 'Stages')}
       <div class="list">${list}</div>
       <div class="detail panel stage-detail"><div class="map">${roadMap(s, 300, 410, 22)}</div>
-        <div class="facts"><div class="lbl">Stage ${focus + 1}</div><div class="title">${s.name}</div><div class="factline">${facts}</div>${this.#boardOf(s, 8)}</div></div>
+        <div class="facts"><div class="lbl">${this.#kicker(s)}</div><div class="title">${esc(s.name)}</div><div class="factline">${facts}</div>${this.#boardOf(s, 8)}</div></div>
       <div class="foot">${this.#prompts([this.#drivePrompt(s), BACK])}</div>`;
   }
 
@@ -461,13 +502,13 @@ export class Menus {
           const best = loadBest(s.id);
           note = best ? `your best ${formatTime(best.time)} (this device)` : 'needs the server';
         } else if (board === null) note = 'can’t be loaded now';
-        return `<div class="card${i === focus ? ' focus' : ''}" data-i="${i}"><div><div class="name">${s.name}</div><div class="note">${note}</div></div></div>`;
+        return `<div class="card${i === focus ? ' focus' : ''}" data-i="${i}"><div><div class="name">${this.#listName(s)}</div><div class="note">${note}</div></div></div>`;
       })
       .join('');
     const s = this.#stages[focus];
     return `${this.#header(s.region, 'Leaderboards')}
       <div class="list boards-list">${list}</div>
-      <div class="detail panel board-detail"><div class="board-head"><div class="title">${s.name}</div><div class="note">Top 10${a.user ? ' · and you' : ''}</div></div>${this.#boardOf(s, 10)}</div>
+      <div class="detail panel board-detail"><div class="board-head"><div class="title">${esc(s.name)}</div><div class="note">${dayOfDaily(s.id) ? 'Today’s top 10' : 'Top 10'}${a.user ? ' · and you' : ''}</div></div>${this.#boardOf(s, 10)}</div>
       <div class="foot">${this.#prompts([this.#drivePrompt(s, 'Drive this stage'), BACK])}</div>`;
   }
 
@@ -479,7 +520,7 @@ export class Menus {
       const bests = this.#stages
         .map((s) => {
           const b = a.bests[s.id];
-          return `<div class="row"><span>${s.name}</span>${b ? `<span><b class="num">${formatTime(b.time)}</b> <span class="dim">#${b.rank} of ${b.total}</span></span>` : '<span class="dim">not driven yet</span>'}</div>`;
+          return `<div class="row"><span>${this.#listName(s)}</span>${b ? `<span><b class="num">${formatTime(b.time)}</b> <span class="dim">#${b.rank} of ${b.total}</span></span>` : '<span class="dim">not driven yet</span>'}</div>`;
         })
         .join('');
       return `${this.#header('Account', esc(a.user.username))}
@@ -582,8 +623,9 @@ export class Menus {
     const welcome = `Welcome${f.tab === 'signup' ? '' : ' back'}, ${result.value.username}.`;
     if (!posted) showNotice(welcome, 3000);
     else if (posted.result.ok) {
-      const stage = this.#stages.find((s) => s.id === posted.run.stage);
-      showNotice(`${welcome} Your ${formatTime(posted.run.time)} on ${stage?.name ?? posted.run.stage} is posted: #${posted.result.value.rank} of ${posted.result.value.total}.`, 8000);
+      const id = posted.run.stage;
+      const name = dayOfDaily(id) ? 'the Daily Stage' : (this.#fixed.find((s) => s.id === id)?.name ?? id);
+      showNotice(`${welcome} Your ${formatTime(posted.run.time)} on ${name} is posted: #${posted.result.value.rank} of ${posted.result.value.total}.`, 8000);
     } else showNotice(`${welcome} Your free run couldn’t be posted: ${posted.result.error}`, 8000);
     if (this.#screen === 'account') this.#back();
   }
@@ -651,6 +693,15 @@ export class Menus {
     return `<div class="shade"></div><div class="header"><div class="lbl">${small}</div><div class="title">${big}</div></div>`;
   }
 }
+
+/** "5 h" or "12 min" until a moment (ms). */
+function timeLeft(until: number): string {
+  const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60_000));
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h` : `${minutes} min`;
+}
+
+/** "25 December" for a UTC day. */
+const dayName = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 /** A person (the account chip, logged out). */
 const PERSON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z"/></svg>';
