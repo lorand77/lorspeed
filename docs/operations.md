@@ -74,6 +74,27 @@ To remove the swap file (only with more memory available than swap in use):
 sudo swapoff /swapfile && sudo sed -i '\#^/swapfile #d' /etc/fstab && sudo rm /swapfile
 ```
 
+## Rebooting the server
+
+It stops all four games for a minute or two, so when nobody is playing. As `ubuntu`, first check that
+every game will come back: four times "enabled" and `/usr/bin/node`.
+
+```sh
+for u in lorchess lorciv lorconquest lorspeed; do echo "$u: $(systemctl is-enabled pm2-$u 2>&1), $(sudo grep -m1 pm_exec_path /home/$u/.pm2/dump.pm2)"; done
+```
+
+If one says `not-found`, its `pm2 startup` was never finished (setup.md, "Run it under pm2"): do that
+first. Then `sudo reboot`, log in again after a minute or two, and check:
+
+```sh
+uptime; free -m; swapon --show; systemctl is-active caddy      # /swapfile listed, "active"
+for u in lorchess lorciv lorconquest lorspeed; do echo "$u: $(sudo -u $u -i pm2 pid $u)"; done     # a number each; 0 or nothing: not running
+curl -s https://lorspeed.lorand77.dev/health; echo             # {"ok":true}
+```
+
+Then open all four sites. If a game is missing, this starts its saved list (here LorSpeed's):
+`sudo -u lorspeed -i pm2 resurrect`.
+
 ## Accounts
 
 There is no email, so a player who forgot their password asks you. All of these are safe while

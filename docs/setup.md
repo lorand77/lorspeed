@@ -198,10 +198,10 @@ ARM64 parts.
 
 ### Swap (once per machine)
 
-The four games and their pm2 processes leave about 450 of the machine's 1,834 MB free, while a
-build here takes up to 350 MB and making a Daily Stage about 210. Without swap, Linux kills a
-program when memory runs out, possibly another game's; with it, idle programs move to the disk
-instead. As `ubuntu`, once for all four games:
+The four games and their pm2 processes leave about 900 of the machine's 1,834 MB available after a
+reboot, less as they fill up; a build here takes up to 350 MB and making a Daily Stage about 210.
+Without swap, Linux kills a program when memory runs out, possibly another game's; with it, idle
+programs move to the disk instead. As `ubuntu`, once for all four games:
 
 ```sh
 df -h /; swapon --show             # 5 GB or more available, and no swap yet
@@ -251,6 +251,7 @@ Port 3003 **must stay closed** in the EC2 firewall: only Caddy reaches it.
 pm2 start node --name lorspeed -- --env-file-if-exists=.env server/index.ts
 pm2 save
 pm2 startup     # prints a `sudo env PATH=... pm2 startup ... -u lorspeed --hp /home/lorspeed` line: run that as ubuntu
+systemctl is-enabled pm2-lorspeed     # "enabled", or the game won't start after a reboot
 pm2 list        # lorspeed "online"
 ```
 
