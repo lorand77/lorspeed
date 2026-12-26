@@ -1,3 +1,5 @@
+import { shapeSteering } from './touchSteering.ts';
+
 /**
  * A controller in the browser's "standard" layout (Xbox order). Browsers don't send controller
  * events; the state has to be read ("polled") every frame.
@@ -74,7 +76,7 @@ export class Gamepad {
     this.rawY = pad.axes[1] ?? 0;
     this.stickX = this.#deadZone(this.rawX);
     this.stickY = this.#deadZone(pad.axes[1] ?? 0);
-    this.steer = this.#shape(this.stickX);
+    this.steer = shapeSteering(this.stickX, this.sensitivity);
     this.throttle = trigger(pad.buttons[BUTTON.RT]?.value ?? 0);
     this.brake = trigger(pad.buttons[BUTTON.LT]?.value ?? 0);
 
@@ -116,17 +118,6 @@ export class Gamepad {
     const a = Math.abs(x);
     if (a < this.deadZone) return 0;
     return Math.sign(x) * Math.min(1, (a - this.deadZone) / (1 - this.deadZone));
-  }
-
-  /**
-   * A gentle curve: small stick movements give finer steering, full movement still gives full
-   * lock. Sensitivity 5 is out = t × (0.45 + 0.55 t); higher is closer to straight (more
-   * response near the centre), lower more curved.
-   */
-  #shape(x: number): number {
-    const t = Math.abs(x);
-    const a = Math.min(1, 0.09 * this.sensitivity);
-    return Math.sign(x) * t * (a + (1 - a) * t);
   }
 }
 

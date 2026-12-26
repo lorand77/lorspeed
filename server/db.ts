@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS runs (
   time_ms INTEGER NOT NULL,                   -- the stage time, penalties included
   splits TEXT NOT NULL,                       -- JSON: the time at each checkpoint, s; the last is the finish
   resets INTEGER NOT NULL,
-  device TEXT NOT NULL,                       -- gamepad | keyboard (later touch, tilt)
+  device TEXT NOT NULL,                       -- gamepad | keyboard | tilt | touch
   gearbox TEXT NOT NULL DEFAULT 'automatic',  -- automatic | manual
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

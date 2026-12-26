@@ -1,8 +1,13 @@
 import type { CarInput } from '../sim/input.ts';
 import { Gamepad } from './gamepad.ts';
 import { Keyboard } from './keyboard.ts';
+import { Touch } from './touch.ts';
 
-export type Device = 'gamepad' | 'keyboard';
+/** tilt, touch: a phone or tablet, steered by tilting it or with the slider on the screen. */
+export type Device = 'gamepad' | 'keyboard' | 'tilt' | 'touch';
+
+/** Driven and tapped with the fingers. */
+export const byTouch = (device: Device) => device === 'tilt' || device === 'touch';
 
 /** One-off actions, outside the car input. */
 export type Action = 'camera' | 'reset' | 'restart' | 'pause';
@@ -21,23 +26,28 @@ const KEY_STEER_RATE = 2.2;
 const KEY_RETURN_RATE = 4;
 
 /**
- * Turns the keyboard and the controller into the input format and actions, and remembers which
- * device was used last (button prompts will follow it).
+ * Turns the keyboard, the controller and a phone's touches and tilt into the input format and actions, and remembers which
+ * device was used last (button prompts follow it).
  */
 export class Controls {
   readonly keyboard: Keyboard;
   readonly gamepad = new Gamepad();
+  readonly touch: Touch;
   #keySteer = 0;
   /** Gear changes pressed and not yet given to a tick: up minus down. */
   #shifts = 0;
   readonly #nextRepeat: Record<Direction, number> = { up: -1, down: -1, left: -1, right: -1 };
 
-  constructor(target: Window) {
+  /** `container`: where the buttons for touch go. */
+  constructor(target: Window, container: HTMLElement) {
     this.keyboard = new Keyboard(target);
+    this.touch = new Touch(container);
   }
 
   get device(): Device {
-    return this.gamepad.lastUsed > this.keyboard.lastUsed ? 'gamepad' : 'keyboard';
+    const { gamepad, keyboard, touch } = this;
+    if (touch.lastUsed > gamepad.lastUsed && touch.lastUsed > keyboard.lastUsed) return touch.device;
+    return gamepad.lastUsed > keyboard.lastUsed ? 'gamepad' : 'keyboard';
   }
 
   /** Once per frame, before anything reads the controls. */
@@ -51,17 +61,19 @@ export class Controls {
   /** Once per frame, after everything has read the controls. */
   endFrame(): void {
     this.keyboard.endFrame();
+    this.touch.endFrame();
   }
 
   /** Actions pressed this frame. */
   actions(): Set<Action> {
     const k = this.keyboard;
     const g = this.gamepad;
+    const t = this.touch;
     const out = new Set<Action>();
     if (k.wasPressed('KeyC') || g.wasPressed('Y')) out.add('camera');
-    if (k.wasPressed('Backspace') || g.wasPressed('X')) out.add('reset');
+    if (k.wasPressed('Backspace') || g.wasPressed('X') || t.wasPressed('reset')) out.add('reset');
     if (k.wasPressed('KeyR') || g.wasPressed('View')) out.add('restart');
-    if (k.wasPressed('Escape') || g.wasPressed('Menu')) out.add('pause');
+    if (k.wasPressed('Escape') || g.wasPressed('Menu') || t.wasPressed('pause')) out.add('pause');
     return out;
   }
 
@@ -130,7 +142,9 @@ export class Controls {
     const shift = Math.sign(this.#shifts) as -1 | 0 | 1;
     this.#shifts -= shift;
 
-    if (this.device === 'gamepad') {
+    const { device } = this;
+    if (byTouch(device)) return { ...this.touch.input(), shift };
+    if (device === 'gamepad') {
       const g = this.gamepad;
       return { steer: g.steer, throttle: g.throttle, brake: g.brake, handbrake: g.isDown('A'), shift };
     }

@@ -38,7 +38,8 @@ export const MAX_AVERAGE_SPEED = 65;
 const MAX_TIME = 3600;
 /** One posted run per player every this many ms (a stage takes a minute or more). */
 const POST_EVERY_MS = 10_000;
-const DEVICES = new Set(['gamepad', 'keyboard']);
+/** tilt, touch: a phone or tablet, steered by tilting it or with the slider on the screen. */
+const DEVICES = new Set(['gamepad', 'keyboard', 'tilt', 'touch']);
 /** A run without one is from a page loaded before the manual gearbox came: automatic. */
 const GEARBOXES = new Set<unknown>(['automatic', 'manual', undefined]);
 /** Rows shown above and below the player's own. */

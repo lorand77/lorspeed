@@ -67,6 +67,7 @@ export class EngineSound {
     // Browsers only start sound after a click or key press on the page.
     const resume = () => void this.context.resume();
     window.addEventListener('pointerdown', resume);
+    window.addEventListener('pointerup', resume); // on a touch screen only lifting the finger counts
     window.addEventListener('keydown', resume);
   }
 

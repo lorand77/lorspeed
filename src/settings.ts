@@ -3,6 +3,7 @@
  * changes them and saves.
  */
 
+import type { TouchSteering } from './input/touch.ts';
 import type { QualityName } from './render/quality.ts';
 
 export const GRAPHICS: QualityName[] = ['low', 'medium', 'high', 'ultra'];
@@ -18,7 +19,11 @@ export type Settings = {
   minimap: boolean;
   /** Who changes gear; counts from the next start. The leaderboards show it. */
   gearbox: Gearbox;
-  /** Steering sensitivity, 1–10: higher turns more for small stick movements. 5 is the default. */
+  /** Steering on a phone or tablet: by tilting it, or with a slider under the left thumb. */
+  touchSteering: TouchSteering;
+  /** On a phone or tablet the car drives by itself; braking lets go of the gas. */
+  autoGas: boolean;
+  /** Steering sensitivity, 1–10: higher turns more for small movements. 5 is the default. */
   steering: number;
   /** Stick dead zone, % of the stick's travel that counts as centre. */
   deadZone: number;
@@ -28,7 +33,7 @@ export type Settings = {
   music: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, gearbox: 'automatic', steering: 5, deadZone: 12, volume: 80, music: 70 };
+export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -45,11 +50,12 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
   const settings = { ...DEFAULT_SETTINGS, graphics };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
-    for (const key of ['vibration', 'minimap'] as const) {
+    for (const key of ['vibration', 'minimap', 'autoGas'] as const) {
       const v = saved[key];
       if (typeof v === 'boolean') settings[key] = v;
     }
     if (saved.gearbox === 'manual') settings.gearbox = 'manual';
+    if (saved.touchSteering === 'slider') settings.touchSteering = 'slider';
     const graphics = GRAPHICS.find((g) => g === saved.graphics);
     if (graphics) settings.graphics = graphics;
     for (const key of ['steering', 'deadZone', 'volume', 'music'] as const) {

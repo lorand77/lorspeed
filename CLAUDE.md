@@ -132,7 +132,9 @@ src/render/   Three.js: environment.ts (renderer, sky, sun, Ultra's cascaded sha
               as shapes on the ground, made while loading), tyreEffects.ts (skid marks, smoke),
               quality.ts (graphics presets: low, medium, high, ultra), switches.ts (?off=… debugging switches),
               groundView.ts (test ground)
-src/input/    gamepad.ts, keyboard.ts (later touch, tilt) → controls.ts → the input format
+src/phone.ts  what a phone needs: touch device or not, full screen, held upright, Home Screen
+src/input/    gamepad.ts, keyboard.ts, touch.ts (tilt, slider, pedals on the screen; the sums in
+              touchSteering.ts) → controls.ts → the input format
 src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.ts (tyre squeal,
               wind, gravel), music.ts (the songs, streamed), musicLevel.ts (how loud when)
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
@@ -155,6 +157,7 @@ tools/        shot.py (screenshots), prepare_models.py (shrink models' textures,
               the server), user.ts (accounts by hand),
               backup.ts (a copy of the database); later AI driver
 scripts/      backup.sh (the nightly backup to B2, run by cron on the server)
+public/       copied into the build as it is: the Home Screen icon and manifest
 test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,
               physics terrain, a full run with the autopilot)
 assets/       cars, models, textures, sky, sounds, music, fonts, stages (see assets/CREDITS.md);

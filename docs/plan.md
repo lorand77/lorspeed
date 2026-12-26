@@ -195,12 +195,16 @@ generated stage, sign up, post the time and race a ghost, on PC and on Xbox.
 
 **Done when:** the user is happy to share the link: **LorSpeed 1.0**.
 
-## Milestone 6: Phones (only if the phone test passed)
+## Milestone 6: Phones (brought forward, before the rest of 4b)
 
-- [ ] Touch controls: tilt (default) and touch buttons; automatic gas decided after trying it.
-- [ ] iPhone fixes: "tap to enable tilt" permission, "Add to Home Screen" for full screen, memory.
-- [ ] Low preset tuned for mid-range phones; landscape layout of the HUD and menus.
-- [ ] Device icons for touch and tilt on the leaderboards.
+- [x] Touch controls: tilt (default) or a slider, gas, brake and handbrake on the screen; automatic
+      gas as a setting.
+- [x] iPhone fixes: permission for tilt, "Add to Home Screen" for full screen.
+- [x] Landscape layout of the HUD and menus for small screens.
+- [x] Device icons for touch and tilt on the leaderboards.
+- [ ] Tried on the iPhone, the Android phone and the iPad: tilt strength, button sizes, the default
+      for automatic gas.
+- [ ] Low preset tuned for mid-range phones, if one needs it (both test phones run Medium).
 
 ## Milestone 7 and on: New regions
 

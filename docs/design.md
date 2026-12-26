@@ -74,8 +74,8 @@ Career, weather, co-driver calls, more regions and medals beyond the first set c
 
 - **A web game.** It runs in Chromium browsers (Chrome, Edge, Brave), Safari and Firefox on
   Windows, macOS and Linux; on **Xbox** in Edge; on Steam Deck. **Phones (iPhone and Android) and
-  iPad later** (milestone 6), if the phone test in milestone 3 passes. The same code serves iPhone
-  and Android, with small iPhone fixes (tilt permission, no full screen on iPhone, tighter memory).
+  iPad** since milestone 6 (the phone test in milestone 3 passed). The same code serves iPhone
+  and Android, with small iPhone fixes (tilt permission, no full screen on iPhone).
 - PlayStation and Switch have no usable browser, so they are out.
 
 ### Inputs
@@ -84,7 +84,7 @@ Career, weather, co-driver calls, more regions and medals beyond the first set c
 |---|---|
 | **Gamepad** (Xbox layout) | **Main input.** Handling is tuned with it. On Xbox and Steam Deck it is the only input. |
 | **Keyboard** | Backup on PC, with **steering smoothing** (steering builds up over time, less lock at speed). Keys read by **physical position** (`KeyboardEvent.code`), so QWERTZ/AZERTY work. |
-| Phone tilt + touch buttons | Later (milestone 6): tilt is the default, touch buttons the alternative; automatic gas decided then. |
+| **Phone or tablet: tilt, or a slider on the screen** | Tilt is the default, the slider (left thumb) the alternative; gas, brake and handbrake are buttons on the screen, automatic gas a setting. See "Driving on a phone" below. |
 | Controller paired with a phone | Free with the gamepad code. |
 | Mouse steering, virtual stick | Not planned. Mouse is for menus only. |
 | Racing wheel | Not specifically supported; browsers can't send force feedback. A controls-mapping screen (later) gives basic support. |
@@ -98,6 +98,25 @@ browser until milestone 4b saves them with the account.
 
 **Keyboard layout:** WASD and arrows · Space handbrake · Backspace reset to road · C camera ·
 B look back · E / Q gears up / down (manual gearbox) · Esc pause · R restart.
+
+**Driving on a phone** (milestone 6; layouts B and D picked 2026-12-26 from five pictures; rejected:
+arrows for steering, which only steer fully or not at all):
+
+- **Tilt:** the angle between the picture's left-right line and the horizon, so it doesn't matter how
+  far the phone leans back. Full lock at 25° (sensitivity 5; 37° at 1, 10° at 10), the first 1.5° are
+  straight. **Slider:** the thumb's place on it is the steering, with the stick's curve.
+- A thumb can slide from gas to brake without lifting. Automatic gas: full, except while braking.
+- Tilt needs `https`; iPhones (and newer Chromium) also ask the player, which a page may do only
+  straight after a tap: at Drive. Refused, or no readings (some browsers block them): the slider
+  steers, with a notice.
+- **Always the automatic gearbox:** no room for gear buttons. The camera is changed in the pause menu.
+- **Sideways only:** held upright, the game asks to turn the phone and pauses. On Android it goes full
+  screen and sideways by itself when a stage starts; leaving the full screen (the back gesture) or
+  putting the phone away pauses. iPhones allow that only from the Home Screen: a hint in the main
+  menu says how (`public/manifest.webmanifest`, the icons). iPads stay in the browser, where a swipe
+  down would end the full screen.
+- In the menus a tap on a stage shows it; Drive and Back are buttons. Settings lists only what the
+  device has (no dead zone or gearbox without a controller).
 
 **Rules:** every screen is fully usable with a controller alone; prompts show the buttons of the
 device used last; typing is kept to a minimum (on Xbox typing means an on-screen keyboard).
@@ -146,7 +165,7 @@ of Kenney's Input Prompts icons: they match the approved pictures and need no as
   and account-for-everything (simplest, but most visitors would leave before driving). "One free
   Daily Stage run" won as the closest to "account for everything" that still lets people try it.
 - **Leaderboards:** one per stage and one per Daily Stage. Each time shows a **device icon**
-  (controller, keyboard, later touch/tilt) with a filter, and whether the gearbox was
+  (controller, keyboard, phone tilt, phone touch), later with a filter, and whether the gearbox was
   **automatic or manual**. One board, not split by device or gearbox.
   A player's place on a board is their best time; equal times share a rank.
 - **Where accounts show in the game (milestone 4a, chosen from mockups 2026-12-23,

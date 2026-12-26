@@ -99,6 +99,26 @@ At each checkpoint, for about 3 seconds, a panel at the top centre: gap to your 
 
 ![HUD with the minimap](images/hud-minimap.png)
 
+### On a phone
+
+Picked 2026-12-26 from five layouts (B and D). The bottom corners belong to the thumbs, so the speed
+moves to the bottom centre and the map to the top right, beside pause and back-to-the-road; the time
+loses its label. Buttons are see-through (gas green, brake red, handbrake amber, white border), at
+least 44 px, and light up while pressed.
+
+Tilt: brake and handbrake left, gas right (with automatic gas: brake left, handbrake right):
+
+![Phone, tilt](images/hud-phone-tilt.png)
+
+Slider: steering left, the pedals right:
+
+![Phone, slider](images/hud-phone-slider.png)
+
+Menus on screens under 500 px high: the same, closer together; Back and Drive at the top right, lists
+scroll, the account beside the logo, no large road map.
+
+![Phone, stage select](images/menu-phone-stages.png)
+
 ## Finish screens
 
 Logged in:

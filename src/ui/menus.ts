@@ -1,6 +1,7 @@
-import type { Device, Nav } from '../input/controls.ts';
+import { byTouch, type Controls, type Device, type Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
 import type { Account } from '../net/account.ts';
+import { needsHomeScreen } from '../phone.ts';
 import { loadBest } from '../records.ts';
 import { GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts';
 import { dayOfDaily } from '../sim/daily.ts';
@@ -20,15 +21,17 @@ export type MenuActions = {
   /** Pause menu. */
   resume(): void;
   restart(): void;
+  /** The other camera, and on with the run (phones: there's no button for it while driving). */
+  camera(): void;
   quit(): void;
   /** Settings changed (already saved). */
   settingsChanged(): void;
 };
 
 /** A footer prompt: the controller button (a, b, x, y or dir for the d-pad) or key, and what it does. */
-type Prompt = { pad: string; key: string; label: string; back?: true };
+type Prompt = { pad: string; key: string; label: string; back?: true; /** On a touch screen: a button. */ tap?: true };
 const SELECT: Prompt = { pad: 'a', key: 'Enter', label: 'Select' };
-const BACK: Prompt = { pad: 'b', key: 'Esc', label: 'Back', back: true };
+const BACK: Prompt = { pad: 'b', key: 'Esc', label: 'Back', back: true, tap: true };
 const CHANGE: Prompt = { pad: 'dir', key: '← →', label: 'Change' };
 
 const MAIN_ITEMS = [
@@ -39,6 +42,7 @@ const MAIN_ITEMS = [
   { id: 'credits', label: 'Credits', note: 'The people whose car, sounds and fonts are in the game' },
 ] as const;
 
+const CAMERA_ITEM = { id: 'camera', label: 'Change camera', note: 'Behind the car or on the bonnet' } as const;
 const PAUSE_ITEMS = [
   { id: 'resume', label: 'Resume', note: 'Back to the stage' },
   { id: 'restart', label: 'Restart', note: 'From the start line; the clock starts again' },
@@ -58,14 +62,18 @@ const BENEFITS = [
 ];
 
 /** The settings that are only on or off. */
-const isSwitch = (id: keyof Settings) => id === 'vibration' || id === 'minimap';
+const isSwitch = (id: keyof Settings) => id === 'vibration' || id === 'minimap' || id === 'autoGas';
+/** The settings that are one of two. */
+const isPair = (id: keyof Settings) => id === 'gearbox' || id === 'touchSteering';
 type SettingRow = { id: keyof Settings; label: string; note: string };
 const SETTING_ROWS: SettingRow[] = [
-  { id: 'steering', label: 'Steering sensitivity', note: 'How much the car steers for small stick movements. Higher feels quicker around the centre; full lock is the same.' },
+  { id: 'touchSteering', label: 'Steer by', note: 'Tilt: turn the phone like a steering wheel. Slider: slide your left thumb, a little or a lot; it works lying down too.' },
+  { id: 'autoGas', label: 'Automatic gas', note: 'The car drives by itself: you only steer and brake. It stops pushing while you brake.' },
+  { id: 'steering', label: 'Steering sensitivity', note: 'How much the car steers for small movements (the stick, or a phone’s tilt or slider). Higher feels quicker around the centre; full lock is the same.' },
   { id: 'deadZone', label: 'Stick dead zone', note: 'How far the stick can move from the centre before it steers. Raise it if the car drifts to one side with the stick released.' },
   { id: 'gearbox', label: 'Gearbox', note: 'Automatic changes gear for you. Manual: RB or E shifts up, LB or Q shifts down, and the game never shifts for you; the gear turns orange when it is time to shift up, blue to shift down. Counts from the next start; the leaderboards show which one you used.' },
   { id: 'graphics', label: 'Graphics', note: 'Low for the Xbox, old tablets and weak laptops, Medium for phones and most computers, High for strong PCs, Ultra for gaming PCs (shadows and full trees far out). Changes how far detail reaches, the grass, shadows and sharpness.' },
-  { id: 'minimap', label: 'Minimap', note: 'The round map at the bottom left while driving: the road ahead, with the next checkpoint.' },
+  { id: 'minimap', label: 'Minimap', note: 'The round map while driving: the road ahead, with the next checkpoint.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },
   { id: 'volume', label: 'Volume', note: 'All game sound, the music too.' },
   { id: 'music', label: 'Music', note: 'Loud at the start and the finish, quiet on the road, so you hear the engine and the tyres. 0 turns it off.' },
@@ -74,7 +82,8 @@ const SETTING_ROWS: SettingRow[] = [
 /**
  * The menus (look: main menu "sidebar", stage select "list + preview", chosen in milestone 2):
  * plain HTML over the live 3D scene. Every screen works with the controller alone (stick or
- * d-pad, A, B), the keyboard (arrows, Enter, Esc) and the mouse.
+ * d-pad, A, B), the keyboard (arrows, Enter, Esc), the mouse and touch. On a touch screen a tap on
+ * a stage only shows it; Drive and Back are buttons.
  */
 export class Menus {
   readonly #root: HTMLElement;
@@ -84,6 +93,9 @@ export class Menus {
   readonly #settings: Settings;
   readonly #actions: MenuActions;
   readonly #gamepad: Gamepad;
+  readonly #controls: Controls;
+  /** The last press here was a finger, not the mouse. */
+  #finger = false;
   readonly #account: Account;
   #screen: MenuScreen | null = null;
   /** Screens to go back to. */
@@ -94,18 +106,22 @@ export class Menus {
   /** The log-in / sign-up form: what was typed, the answer, and whether it's being sent. */
   readonly #form = { tab: 'signup' as AccountTab, username: '', password: '', error: '', busy: false };
 
-  constructor(container: HTMLElement, stages: StageSummary[], settings: Settings, gamepad: Gamepad, account: Account, actions: MenuActions) {
+  constructor(container: HTMLElement, stages: StageSummary[], settings: Settings, controls: Controls, account: Account, actions: MenuActions) {
     this.#root = document.createElement('div');
     this.#root.className = 'menus';
     this.#root.hidden = true;
     container.append(this.#root);
     this.#fixed = this.#stages = stages;
     this.#settings = settings;
-    this.#gamepad = gamepad;
+    this.#controls = controls;
+    this.#gamepad = controls.gamepad;
     this.#account = account;
     this.#actions = actions;
-    // Mouse: hovering a row focuses it, clicking activates it.
+    // Mouse: hovering a row focuses it, clicking activates it. A tap sends mouse movements too;
+    // drawing again on those would make an iPhone drop the tap.
+    this.#root.addEventListener('pointerdown', (e) => (this.#finger = e.pointerType === 'touch'));
     this.#root.addEventListener('mousemove', (e) => {
+      if (this.#finger) return;
       const row = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
       if (row && this.#screen && Number(row.dataset.i) !== this.#focus[this.#screen]) {
         this.#focus[this.#screen] = Number(row.dataset.i);
@@ -114,14 +130,22 @@ export class Menus {
     });
     this.#root.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
+      // A finger didn't hover first: the row it taps is the focused one from now on.
+      const row = target.closest<HTMLElement>('[data-i]');
+      const moved = this.#screen !== null && row !== null && Number(row.dataset.i) !== this.#focus[this.#screen];
+      if (this.#finger && moved && !(target instanceof HTMLInputElement)) this.#setFocus(Number(row.dataset.i));
       const step = target.closest<HTMLElement>('[data-step]');
       if (step) return this.#change(Number(step.dataset.step));
       if (target.closest('[data-back]')) return this.#back();
+      if (target.closest('[data-hide-hint]')) return this.#hideHint();
       const tab = target.closest<HTMLElement>('[data-tab]');
       if (tab) return this.#setTab(tab.dataset.tab as AccountTab);
       // A click into a text field is the field's (the browser focuses it).
       if (target instanceof HTMLInputElement) return;
-      if (target.closest('[data-i]')) this.#activate();
+      if (target.closest('[data-confirm]')) return this.#activate();
+      // Tapping a stage shows it; a setting's arrows change it.
+      if (this.#finger && (this.#screen === 'stages' || this.#screen === 'boards' || this.#screen === 'settings')) return;
+      if (row) this.#activate();
     });
     // Typing: kept as it is typed, without drawing again (that would lose the cursor).
     this.#root.addEventListener('input', (e) => {
@@ -235,17 +259,38 @@ export class Menus {
       case 'main':
         return MAIN_ITEMS.length + 1; // the account chip first
       case 'pause':
-        return PAUSE_ITEMS.length;
+        return this.#pauseItems().length;
       case 'stages':
       case 'boards':
         return this.#stages.length;
       case 'account':
         return this.#account.user ? 1 : this.#account.online ? FORM_ROWS.length : 0;
       case 'settings':
-        return SETTING_ROWS.length;
+        return this.#settingRows().length;
       default:
         return 0;
     }
+  }
+
+  #pauseItems() {
+    return byTouch(this.#device) ? [PAUSE_ITEMS[0], PAUSE_ITEMS[1], CAMERA_ITEM, ...PAUSE_ITEMS.slice(2)] : PAUSE_ITEMS;
+  }
+
+  /** The settings that mean something on this device. */
+  #settingRows(): SettingRow[] {
+    const { touch } = this.#controls;
+    const pad = !touch.available || this.#gamepad.connected;
+    return SETTING_ROWS.filter(({ id }) => {
+      if (id === 'touchSteering' || id === 'autoGas') return touch.available;
+      return pad || !(id === 'deadZone' || id === 'vibration' || id === 'gearbox');
+    });
+  }
+
+  /** The setting in focus (a controller coming or going changes the list). */
+  #settingRow(): SettingRow {
+    const rows = this.#settingRows();
+    this.#focus.settings = Math.min(this.#focus.settings, rows.length - 1);
+    return rows[this.#focus.settings];
   }
 
   #setFocus(i: number): void {
@@ -279,9 +324,10 @@ export class Menus {
         return;
       }
       case 'pause': {
-        const id = PAUSE_ITEMS[i].id;
+        const { id } = this.#pauseItems()[i];
         if (id === 'resume') this.#actions.resume();
         else if (id === 'restart') this.#actions.restart();
+        else if (id === 'camera') this.#actions.camera();
         else if (id === 'settings') this.#go('settings');
         else this.#actions.quit();
         return;
@@ -303,15 +349,17 @@ export class Menus {
         else if (FORM_ROWS[i] === 'submit') void this.#submit();
         else this.#field(FORM_ROWS[i])?.focus();
         return;
-      case 'settings':
-        if (isSwitch(SETTING_ROWS[i].id) || SETTING_ROWS[i].id === 'gearbox') this.#change(1);
-        else if (SETTING_ROWS[i].id === 'graphics') {
+      case 'settings': {
+        const { id } = this.#settingRow();
+        if (isSwitch(id) || isPair(id)) this.#change(1);
+        else if (id === 'graphics') {
           // A turns the presets round (left/right step through them).
           this.#settings.graphics = GRAPHICS[(GRAPHICS.indexOf(this.#settings.graphics) + 1) % GRAPHICS.length];
           this.#actions.settingsChanged();
           this.#render();
         }
         return;
+      }
       default:
     }
   }
@@ -320,9 +368,10 @@ export class Menus {
   #change(direction: number): void {
     if (this.#screen === 'account' && FORM_ROWS[this.#focus.account] === 'tabs') return this.#setTab(direction < 0 ? 'login' : 'signup');
     if (this.#screen !== 'settings') return;
-    const row = SETTING_ROWS[this.#focus.settings];
+    const row = this.#settingRow();
     const s = this.#settings;
-    if (isSwitch(row.id)) s[row.id] = !s[row.id];
+    if (row.id === 'vibration' || row.id === 'minimap' || row.id === 'autoGas') s[row.id] = !s[row.id];
+    else if (row.id === 'touchSteering') s.touchSteering = s.touchSteering === 'tilt' ? 'slider' : 'tilt';
     else if (row.id === 'gearbox') s.gearbox = s.gearbox === 'manual' ? 'automatic' : 'manual';
     else if (row.id === 'graphics') s.graphics = GRAPHICS[Math.min(GRAPHICS.length - 1, Math.max(0, GRAPHICS.indexOf(s.graphics) + direction))];
     else {
@@ -335,6 +384,10 @@ export class Menus {
   }
 
   #prompts(list: Prompt[]): string {
+    if (byTouch(this.#device)) {
+      const buttons = list.filter((p) => p.tap).map((p) => `<span class="btn${p.back ? '" data-back' : ' primary" data-confirm'}>${p.label}</span>`);
+      return `<div class="prompts">${buttons.reverse().join('')}</div>`;
+    }
     const items = list.map((p) => {
       const text = p.pad === 'dir' ? '◂▸' : p.pad.toUpperCase();
       const badge = this.#device === 'gamepad' ? `<span class="pad pad-${p.pad}">${text}</span>` : `<span class="key">${p.key}</span>`;
@@ -350,6 +403,8 @@ export class Menus {
     // A text field being typed in keeps its cursor through the redraw.
     const active = document.activeElement;
     const typing = active instanceof HTMLInputElement && this.#root.contains(active) ? { name: active.name, from: active.selectionStart, to: active.selectionEnd } : null;
+    // Lists that scroll (small screens) stay where they are.
+    const scrolled = this.#root.classList.contains(`menus-${screen}`) ? [...this.#root.querySelectorAll('.scrolls')].map((e) => e.scrollTop) : [];
     this.#root.className = `menus menus-${screen}`;
     if (screen === 'main' || screen === 'pause') this.#root.innerHTML = this.#sidebar(screen);
     else if (screen === 'stages') this.#root.innerHTML = this.#stageSelect();
@@ -357,6 +412,8 @@ export class Menus {
     else if (screen === 'account') this.#root.innerHTML = this.#accountScreen();
     else if (screen === 'settings') this.#root.innerHTML = this.#settingsScreen();
     else this.#root.innerHTML = this.#credits();
+    this.#root.querySelectorAll('.scrolls').forEach((e, i) => (e.scrollTop = scrolled[i] ?? 0));
+    if (!this.#finger) this.#root.querySelector('.scrolls .focus')?.scrollIntoView({ block: 'nearest' });
     // The password goes back into its field as a value, never into the HTML.
     const password = this.#field('password');
     if (password) password.value = this.#form.password;
@@ -364,15 +421,15 @@ export class Menus {
       const field = this.#field(typing.name);
       field?.focus();
       if (field && typing.from !== null) field.setSelectionRange(typing.from, typing.to);
-    } else if (screen === 'account' && this.#device !== 'gamepad' && !this.#form.busy) {
+    } else if (screen === 'account' && this.#device === 'keyboard' && !this.#form.busy) {
       // On a keyboard the highlighted field takes the typing straight away; on a controller A
-      // does it (that opens the console's on-screen keyboard only when the player asks).
+      // does it, on a phone a tap (that opens the on-screen keyboard only when the player asks).
       this.#field(FORM_ROWS[this.#focus.account])?.focus();
     }
   }
 
   #sidebar(screen: 'main' | 'pause'): string {
-    const items = screen === 'main' ? MAIN_ITEMS : PAUSE_ITEMS;
+    const items = screen === 'main' ? MAIN_ITEMS : this.#pauseItems();
     const focus = this.#focus[screen];
     const main = screen === 'main';
     const head = main
@@ -391,7 +448,20 @@ export class Menus {
       .join('');
     const chip = main ? this.#chip(focus === 0) : '';
     const prompts = screen === 'main' ? [SELECT] : [SELECT, { ...BACK, label: 'Resume' }];
-    return `<div class="sidebar${main ? ' with-chip' : ''}"><div class="head">${head}</div>${chip}${rows}<div class="foot">${this.#prompts(prompts)}</div></div>`;
+    // Every row is a button already on a touch screen.
+    const foot = byTouch(this.#device) ? '' : `<div class="foot">${this.#prompts(prompts)}</div>`;
+    return `<div class="sidebar scrolls${main ? ' with-chip' : ''}"><div class="head">${head}</div>${chip}${rows}${foot}</div>${main ? this.#homeScreenHint() : ''}`;
+  }
+
+  /** On an iPhone, once: how to play without the browser's bars. */
+  #homeScreenHint(): string {
+    if (!needsHomeScreen() || localStorage.getItem(HINT_HIDDEN)) return '';
+    return `<div class="panel home-hint"><b>Full screen on iPhone</b><div class="note">In Safari’s Share menu choose “Add to Home Screen”, then start LorSpeed from there.</div><span class="btn" data-hide-hint>OK</span></div>`;
+  }
+
+  #hideHint(): void {
+    localStorage.setItem(HINT_HIDDEN, '1');
+    this.#render();
   }
 
   /** The account chip under the logo (mockup A): log in / sign up, or who is logged in. */
@@ -466,7 +536,7 @@ export class Menus {
 
   /** "Drive", or why not (a guest). */
   #drivePrompt(s: StageSummary, label = 'Drive'): Prompt {
-    return { ...SELECT, label: this.#account.canDrive(s.id) ? label : 'Sign up to drive' };
+    return { ...SELECT, tap: true, label: this.#account.canDrive(s.id) ? label : 'Sign up to drive' };
   }
 
   /** Stage select (mockup A): the list, and the focused stage's map, facts and leaderboard. */
@@ -482,8 +552,8 @@ export class Menus {
     const best = a.user ? a.bests[s.id] ?? null : a.online ? null : loadBest(s.id);
     const facts = `${(s.length / 1000).toFixed(1)} km · climbs ${s.climb} m · ${s.checkpoints} checkpoints${best ? ` · your best <b class="num">${formatTime(best.time)}</b>` : ''}`;
     return `${this.#header(s.region, 'Stages')}
-      <div class="list">${list}</div>
-      <div class="detail panel stage-detail"><div class="map">${roadMap(s, 300, 410, 22)}</div>
+      <div class="list scrolls">${list}</div>
+      <div class="detail panel stage-detail scrolls"><div class="map">${roadMap(s, 300, 410, 22)}</div>
         <div class="facts"><div class="lbl">${this.#kicker(s)}</div><div class="title">${esc(s.name)}</div><div class="factline">${facts}</div>${this.#boardOf(s, 8)}</div></div>
       <div class="foot">${this.#prompts([this.#drivePrompt(s), BACK])}</div>`;
   }
@@ -507,8 +577,8 @@ export class Menus {
       .join('');
     const s = this.#stages[focus];
     return `${this.#header(s.region, 'Leaderboards')}
-      <div class="list boards-list">${list}</div>
-      <div class="detail panel board-detail"><div class="board-head"><div class="title">${esc(s.name)}</div><div class="note">${dayOfDaily(s.id) ? 'Today’s top 10' : 'Top 10'}${a.user ? ' · and you' : ''}</div></div>${this.#boardOf(s, 10)}</div>
+      <div class="list boards-list scrolls">${list}</div>
+      <div class="detail panel board-detail scrolls"><div class="board-head"><div class="title">${esc(s.name)}</div><div class="note">${dayOfDaily(s.id) ? 'Today’s top 10' : 'Top 10'}${a.user ? ' · and you' : ''}</div></div>${this.#boardOf(s, 10)}</div>
       <div class="foot">${this.#prompts([this.#drivePrompt(s, 'Drive this stage'), BACK])}</div>`;
   }
 
@@ -536,13 +606,13 @@ export class Menus {
     const benefits = BENEFITS.map(([t, d]) => `<div class="benefit"><i></i><div><b>${t}</b><div class="note">${d}</div></div></div>`).join('');
     // Inputs carry what was typed (escaped); the password field's value is never drawn into HTML.
     return `${this.#header('Account', signup ? 'Sign up' : 'Log in')}
-      <form class="panel account-form" autocomplete="on">
+      <form class="panel account-form scrolls" autocomplete="on">
         <div class="tabs${row('tabs')}" data-i="0"><div data-tab="login"${signup ? '' : ' class="on"'}>Log in</div><div data-tab="signup"${signup ? ' class="on"' : ''}>Sign up</div></div>
         <label class="field${row('username')}" data-i="1"><div class="k">Username</div>
-          <input name="username" value="${esc(f.username)}" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
+          <input name="username" placeholder="Username" value="${esc(f.username)}" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
           <div class="hint">${signup ? '3–20 letters, digits or _ · shown on the leaderboards' : '&nbsp;'}</div></label>
         <label class="field${row('password')}" data-i="2"><div class="k">Password</div>
-          <input name="password" type="password" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}">
+          <input name="password" type="password" placeholder="Password" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}">
           <div class="hint">${signup ? 'At least 6 characters · there’s no email, so keep it safe' : '&nbsp;'}</div></label>
         <div class="err">${esc(f.error)}</div>
         <button type="submit" class="btn primary wide${row('submit')}" data-i="3"${f.busy ? ' disabled' : ''}>${f.busy ? (signup ? 'Signing up…' : 'Logging in…') : signup ? 'Sign up' : 'Log in'}</button>
@@ -584,7 +654,7 @@ export class Menus {
     } else if (nav.back) {
       field.blur();
       // A keyboard player's field always has the cursor: Esc leaves the screen.
-      if (this.#device !== 'gamepad') this.#back();
+      if (this.#device === 'keyboard') this.#back();
     }
     else if (nav.confirm) {
       if (field.name === 'username') this.#field('password')?.focus();
@@ -638,13 +708,15 @@ export class Menus {
   }
 
   #settingsScreen(): string {
+    const row = this.#settingRow();
     const focus = this.#focus.settings;
     const s = this.#settings;
     const canVibrate = this.#gamepad.canVibrate;
-    const rows = SETTING_ROWS.map((row, i) => {
+    const rows = this.#settingRows().map((row, i) => {
       let value: string;
       let fill = 0;
-      if (isSwitch(row.id)) value = s[row.id] ? 'On' : 'Off';
+      if (row.id === 'vibration' || row.id === 'minimap' || row.id === 'autoGas') value = s[row.id] ? 'On' : 'Off';
+      else if (row.id === 'touchSteering') value = s.touchSteering === 'tilt' ? 'Tilt' : 'Slider';
       else if (row.id === 'gearbox') value = s.gearbox === 'manual' ? 'Manual' : 'Automatic';
       else if (row.id === 'graphics') {
         value = s.graphics[0].toUpperCase() + s.graphics.slice(1);
@@ -655,20 +727,19 @@ export class Menus {
         value = row.id === 'steering' ? String(s.steering) : row.id === 'music' && s.music === 0 ? 'Off' : `${s[row.id]} %`;
         fill = (s[row.id] - r.min) / (r.max - r.min);
       }
-      const bar = isSwitch(row.id) || row.id === 'gearbox' ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;
+      const bar = isSwitch(row.id) || isPair(row.id) ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;
       return `<div class="setting${i === focus ? ' focus' : ''}" data-i="${i}">
         <div class="label">${row.label}</div>
         <div class="value"><span class="arrow" data-step="-1">‹</span><span class="v">${value}</span><span class="arrow" data-step="1">›</span></div>${bar}</div>`;
     }).join('');
-    const row = SETTING_ROWS[focus];
     let extra = '';
     if (row.id === 'vibration' && !canVibrate) extra = `<div class="warn">${this.#gamepad.connected ? 'This browser can’t make the controller vibrate.' : 'No controller connected.'}</div>`;
-    if (row.id === 'deadZone' || row.id === 'steering') {
+    if (row.id === 'deadZone' || (row.id === 'steering' && !byTouch(this.#device))) {
       extra = `<div class="stick"><div class="zone" style="width:${s.deadZone * 2}%;height:${s.deadZone * 2}%"></div><div class="dot"></div></div>
         <div class="note">Move the left stick: the dot is the stick, the inner circle the dead zone.</div>`;
     }
     return `${this.#header('', 'Settings')}
-      <div class="list settings-list">${rows}</div>
+      <div class="list settings-list scrolls">${rows}</div>
       <div class="detail panel explain"><div class="title">${row.label}</div><p>${row.note}</p>${extra}</div>
       <div class="foot">${this.#prompts([CHANGE, BACK])}</div>`;
   }
@@ -685,7 +756,7 @@ export class Menus {
   #credits(): string {
     const rows = CREDITS.map((c) => `<div class="row"><div><div class="what">${c.what}</div><div class="note">${c.who}</div></div><span>${c.licence}</span></div>`).join('');
     return `${this.#header('', 'Credits')}
-      <div class="credits panel">${rows}</div>
+      <div class="credits panel scrolls">${rows}</div>
       <div class="foot">${this.#prompts([BACK])}</div>`;
   }
 
@@ -693,6 +764,9 @@ export class Menus {
     return `<div class="shade"></div><div class="header"><div class="lbl">${small}</div><div class="title">${big}</div></div>`;
   }
 }
+
+/** Set once the player has read how to put the game on an iPhone's Home Screen. */
+const HINT_HIDDEN = 'lorspeed.homeScreenHint';
 
 /** "5 h" or "12 min" until a moment (ms). */
 function timeLeft(until: number): string {

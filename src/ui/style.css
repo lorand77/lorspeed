@@ -31,6 +31,9 @@
   --bad: #ff5a5a;
   --shift-down: #5cc8ff;
   --panel: rgba(12, 16, 22, 0.32);
+  /* Room at the sides of a phone held sideways: more where the camera notch is. */
+  --left: max(18px, env(safe-area-inset-left));
+  --right: max(18px, env(safe-area-inset-right));
 }
 
 html,
@@ -41,6 +44,9 @@ body {
   background: #000;
   color: #fff;
   font-family: Inter, system-ui, sans-serif;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 canvas {
@@ -224,6 +230,269 @@ canvas {
   }
   to {
     opacity: 0.85;
+  }
+}
+
+/* ---- Driving by touch (look.md, "On a phone"): the buttons, and the HUD out of the thumbs' way ---- */
+
+.touch {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-btn,
+.touch-slider {
+  position: absolute;
+  bottom: 18px;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  background: rgba(18, 22, 28, 0.42);
+}
+
+.touch-btn {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.8px;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px #000;
+}
+
+.touch-gas {
+  right: var(--right);
+  height: 112px;
+  background: rgba(35, 150, 85, 0.5);
+}
+
+.touch-brake {
+  background: rgba(190, 45, 40, 0.48);
+}
+
+.touch-handbrake {
+  background: rgba(225, 150, 20, 0.45);
+}
+
+.touch-btn.down {
+  border-color: #fff;
+  filter: brightness(1.45);
+}
+
+/* The slider: brake left of the gas, the handbrake over it. */
+.touch-brake {
+  right: calc(var(--right) + 92px);
+}
+
+.touch-handbrake {
+  right: calc(var(--right) + 92px);
+  bottom: 110px;
+  height: 48px;
+  border-radius: 14px;
+}
+
+.touch-slider {
+  left: var(--left);
+  width: 200px;
+  height: 76px;
+  border-radius: 38px;
+}
+
+.touch-slider i {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.touch-slider u {
+  position: absolute;
+  left: calc(50% - 31px);
+  top: 5px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.touch.auto-gas .touch-gas,
+.touch.tilting .touch-slider {
+  display: none;
+}
+
+.touch.auto-gas .touch-brake {
+  right: var(--right);
+}
+
+.touch.auto-gas .touch-handbrake {
+  right: var(--right);
+}
+
+/* Tilt: the left thumb is free, so it brakes. */
+.touch.tilting .touch-brake {
+  left: var(--left);
+}
+
+.touch.tilting .touch-handbrake {
+  left: calc(var(--left) + 96px);
+  bottom: 18px;
+  width: 76px;
+  height: 60px;
+}
+
+/* Tilt and automatic gas: one big button for each thumb. */
+.touch.tilting.auto-gas .touch-brake,
+.touch.tilting.auto-gas .touch-handbrake {
+  width: 110px;
+  height: 96px;
+  border-radius: 18px;
+}
+
+.touch.tilting.auto-gas .touch-handbrake {
+  left: auto;
+}
+
+.touch-icon {
+  top: 12px;
+  width: 44px;
+  height: 44px;
+  border-width: 1.5px;
+  border-radius: 12px;
+}
+
+/* A little more to press than what is drawn. */
+.touch-icon::after {
+  content: '';
+  position: absolute;
+  inset: -8px -3px;
+}
+
+.touch-pause {
+  right: calc(var(--right) + 96px);
+}
+
+.touch-reset {
+  right: calc(var(--right) + 148px);
+}
+
+.touch-hint {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+}
+
+.touch-hint svg {
+  display: block;
+  margin: auto;
+}
+
+.touch.with-hint .touch-hint {
+  display: block;
+}
+
+.touch-hud .hud > :not(.finish) {
+  pointer-events: none;
+}
+
+.touch-hud .hud-time {
+  left: var(--left);
+  top: 12px;
+  padding: 7px 13px;
+}
+
+.touch-hud .hud-time .lbl {
+  display: none;
+}
+
+.touch-hud .hud-time .value {
+  font-size: 27px;
+}
+
+.touch-hud .hud-speed {
+  right: auto;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+}
+
+.touch-hud .hud-speed .value {
+  font-size: 32px;
+}
+
+.touch-hud .hud-speed .unit {
+  font-size: 13px;
+}
+
+.touch-hud .hud-map {
+  left: auto;
+  right: var(--right);
+  top: 12px;
+  bottom: auto;
+  width: 86px;
+  height: 86px;
+}
+
+.touch-hud .hud-split {
+  top: 12px;
+  min-width: 160px;
+  padding: 6px 14px;
+}
+
+.touch-hud .hud-split .gap {
+  font-size: 26px;
+}
+
+/* The information line (?debug=1), under the time. */
+.touch-hud #debug {
+  left: var(--left);
+  top: 62px;
+  bottom: auto;
+  pointer-events: none;
+}
+
+.touch-hud .hud-countdown {
+  font-size: min(140px, 32vh);
+}
+
+/* A phone held upright is asked to turn (src/phone.ts, heldUpright, has the same condition). */
+#turn {
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  #turn {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 14px;
+    padding: 24px;
+    background: rgb(12, 16, 22);
+    text-align: center;
+  }
+
+  #turn .title {
+    font: 700 32px/1 'Barlow Semi Condensed', system-ui, sans-serif;
   }
 }
 
@@ -484,6 +753,10 @@ canvas {
   font-size: 14px;
   font-weight: 600;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.prompts .btn {
+  text-shadow: none;
 }
 
 .prompt {
@@ -1144,6 +1417,11 @@ canvas {
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* Only where the names over the fields are left out (small screens). */
+.menus .field input::placeholder {
+  color: transparent;
+}
+
 .menus .hint {
   margin-top: 4px;
   font-size: 12.5px;
@@ -1222,6 +1500,397 @@ button.btn {
 
 .bad-text {
   color: #ff8a7a;
+}
+
+/* On an iPhone, over the scene beside the main menu: how to get a full screen. */
+.home-hint {
+  position: absolute;
+  right: var(--right);
+  bottom: 18px;
+  width: min(250px, 30vw);
+  padding: 12px 16px;
+  background: rgba(12, 16, 22, 0.7);
+  font-size: 14px;
+}
+
+.home-hint .btn {
+  margin-top: 10px;
+}
+
+/* No room for the big map beside the leaderboard (iPads). */
+@media (max-width: 1200px) {
+  .menus .stage-detail .map {
+    display: none;
+  }
+}
+
+/* ---- Small screens: phones held sideways, about 300 px high ----
+   The same menus, closer together. Back and Drive move to the top right, lists scroll. */
+@media (max-height: 500px) {
+  .scrolls {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: none;
+  }
+
+  .btn {
+    padding: 8px 16px;
+    font-size: 15px;
+  }
+
+  .sidebar {
+    width: calc(var(--left) + 390px);
+    padding: 12px 0 8px;
+  }
+
+  .sidebar .head,
+  .sidebar.with-chip .head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 20px 10px var(--left);
+  }
+
+  .sidebar .head .title {
+    font-size: 28px;
+  }
+
+  .sidebar .head .lbl {
+    margin: 0;
+  }
+
+  .sidebar.with-chip .head {
+    height: 44px;
+    box-sizing: border-box;
+  }
+
+  .sidebar.with-chip .head .lbl {
+    display: none;
+  }
+
+  .logo {
+    font-size: 32px;
+    letter-spacing: 1px;
+  }
+
+  /* The account beside the logo. */
+  .chip {
+    position: absolute;
+    left: calc(var(--left) + 158px);
+    right: 14px;
+    top: 7px;
+    height: 44px;
+    margin: 0;
+    padding: 4px 8px;
+    box-sizing: border-box;
+  }
+
+  .chip .avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+  }
+
+  .chip .name {
+    font-size: 15px;
+  }
+
+  .chip .note {
+    margin: 0;
+    font-size: 11px;
+  }
+
+  .chip .name,
+  .chip .note {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chip > div:last-child {
+    min-width: 0;
+  }
+
+  .sidebar .item,
+  .sidebar.with-chip .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 45px;
+    box-sizing: border-box;
+    padding: 4px 20px 4px var(--left);
+  }
+
+  .sidebar .item .label {
+    flex: none;
+    font-size: 18px;
+  }
+
+  .sidebar .item .note {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 12px;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidebar .foot {
+    position: static;
+    padding: 8px 20px 0 var(--left);
+  }
+
+  .menus .header {
+    left: var(--left);
+    top: 12px;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .menus .header .title {
+    font-size: 28px;
+  }
+
+  .menus > .foot {
+    left: auto;
+    right: var(--right);
+    bottom: auto;
+    top: 10px;
+  }
+
+  .menus > .foot .prompts {
+    gap: 10px;
+    height: 38px;
+  }
+
+  .menus .list,
+  .menus .detail,
+  .menus .credits,
+  .menus .account-form,
+  .menus .account-side {
+    top: 58px;
+    bottom: 10px;
+    box-sizing: border-box;
+  }
+
+  .menus .list {
+    left: var(--left);
+    width: 290px;
+  }
+
+  .menus .card .note {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .menus .card {
+    margin-bottom: 8px;
+    padding: 7px 12px;
+  }
+
+  .menus .card .name {
+    font-size: 16px;
+  }
+
+  .menus .detail {
+    left: calc(var(--left) + 304px);
+    right: var(--right);
+    padding: 12px 16px;
+  }
+
+  .menus .detail .title,
+  .menus .stage-detail .title,
+  .menus .board-detail .board-head .title {
+    font-size: 24px;
+  }
+
+  .menus .factline {
+    margin-bottom: 6px;
+    font-size: 12.5px;
+  }
+
+  .board .brow {
+    grid-template-columns: 28px 1fr 24px 68px 62px 48px;
+    height: 27px;
+    font-size: 13px;
+  }
+
+  .board .brow .tm {
+    font-size: 15px;
+  }
+
+  .menus .settings-list {
+    width: 340px;
+  }
+
+  .menus .setting {
+    min-height: 46px;
+    box-sizing: border-box;
+    align-content: center;
+    padding: 4px 6px 4px 14px;
+  }
+
+  .menus .setting .label {
+    align-self: center;
+    font-size: 15px;
+  }
+
+  .menus .setting .value {
+    gap: 0;
+    font-size: 18px;
+  }
+
+  /* Big enough for a finger. */
+  .menus .setting .arrow {
+    width: 40px;
+    padding: 0;
+    font-size: 26px;
+    line-height: 34px;
+    text-align: center;
+  }
+
+  .menus .setting .bar {
+    margin-right: 8px;
+  }
+
+  .menus .explain {
+    left: calc(var(--left) + 354px);
+    display: block;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .menus .explain .title {
+    margin-bottom: 8px;
+  }
+
+  .menus .explain p {
+    margin-bottom: 10px;
+  }
+
+  .menus .stick {
+    width: 90px;
+    height: 90px;
+  }
+
+  .menus .credits {
+    left: var(--left);
+    right: var(--right);
+    columns: 1;
+  }
+
+  .menus .account-form {
+    left: var(--left);
+    width: 350px;
+    padding: 10px 16px;
+  }
+
+  .menus .account-side {
+    left: calc(var(--left) + 364px);
+    right: var(--right);
+    overflow: hidden;
+    padding: 12px 18px;
+  }
+
+  .menus .tabs {
+    margin-bottom: 6px;
+    padding: 2px;
+  }
+
+  .menus .tabs div {
+    padding: 6px 0;
+  }
+
+  .menus .field {
+    margin-bottom: 4px;
+  }
+
+  .menus .field .k {
+    display: none;
+  }
+
+  .menus .field input {
+    height: 38px;
+  }
+
+  .menus .field input::placeholder {
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .menus .hint {
+    margin-top: 2px;
+    font-size: 11.5px;
+  }
+
+  .menus .err {
+    min-height: 0;
+    margin: 0 0 4px;
+  }
+
+  .menus .benefit {
+    padding: 6px 0;
+    font-size: 14px;
+  }
+
+  .btn.wide {
+    height: 40px;
+    padding: 0;
+  }
+
+  /* The finish: the time on the left, the place on the right, the buttons always in view. */
+  .finish .card {
+    width: min(700px, calc(100vw - var(--left) - var(--right)));
+    max-height: calc(100dvh - 16px);
+    padding: 14px 20px;
+  }
+
+  .finish .title {
+    margin: 0 0 4px;
+    font-size: 20px;
+  }
+
+  .finish .big,
+  .finish .guest .big {
+    font-size: 48px;
+  }
+
+  .finish .rows {
+    margin: 4px 0 8px;
+  }
+
+  .finish .row {
+    padding: 4px 0;
+    font-size: 15px;
+  }
+
+  .finish .place {
+    margin: 0 0 10px;
+  }
+
+  .finish .would {
+    margin: 4px 0;
+  }
+
+  .finish .pitch {
+    margin: 2px 0 12px;
+    font-size: 14px;
+  }
+
+  .finish .buttons {
+    position: sticky;
+    bottom: 0;
+  }
+
+  .notice {
+    top: 10px;
+    padding: 8px 16px;
+    font-size: 15px;
+  }
 }
 
 /* ?off=blur (src/render/switches.ts): no blurred see-through backgrounds, to measure their cost. */

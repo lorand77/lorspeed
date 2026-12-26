@@ -5,8 +5,9 @@ import { Benchmark, FRAME_PARTS, GraphicsTimer, type FramePart } from './bench.t
 import { Music } from './audio/music.ts';
 import { musicLevel } from './audio/musicLevel.ts';
 import { WorldSound } from './audio/worldSound.ts';
-import { Controls, type Device } from './input/controls.ts';
+import { byTouch, Controls, type Device } from './input/controls.ts';
 import { Account, type RunPost } from './net/account.ts';
+import { canFillScreen, fillScreen, heldUpright } from './phone.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
 import { KeepAwake } from './wakeLock.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
@@ -60,12 +61,13 @@ export type GameOptions = {
 
 const STAGE_FILES = import.meta.glob<string>(['../assets/stages/*.json', '!../assets/stages/index.json'], { query: '?url', import: 'default', eager: true });
 
-const HELP: Record<Device, string> = {
+/** While driving on a phone the buttons say what they do. */
+const HELP: Record<Exclude<Device, 'tilt' | 'touch'>, string> = {
   gamepad: 'RT gas · LT brake / reverse · A handbrake · X reset to road (+5 s) · Y camera · B look back · View restart · Menu pause',
   keyboard: 'W/↑ gas · S/↓ brake / reverse · A/D or ←/→ steer · Space handbrake · Backspace reset to road (+5 s) · C camera · B look back · R restart · Esc pause',
 };
 /** A line above it with the manual gearbox. */
-const HELP_GEARS: Record<Device, string> = {
+const HELP_GEARS: typeof HELP = {
   gamepad: 'Manual gearbox: RB shift up · LB shift down',
   keyboard: 'Manual gearbox: E shift up · Q shift down',
 };
@@ -297,8 +299,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  const controls = new Controls(window);
-  const gamepad = controls.gamepad;
+  const controls = new Controls(window, container);
+  const { gamepad, touch } = controls;
   const loop = new FixedStep();
   const hud = new Hud(container);
   const info = document.getElementById('debug')!;
@@ -316,11 +318,20 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     tyres.setLight(quality().lightSmoke);
     if (settings.graphics !== drawnWith) void redraw();
     gamepad.deadZone = settings.deadZone / 100;
-    gamepad.sensitivity = settings.steering;
+    gamepad.sensitivity = touch.sensitivity = settings.steering;
+    touch.steering = settings.touchSteering;
+    touch.autoGas = settings.autoGas;
     sound.setVolume(settings.volume / 100);
     music.setVolume(settings.music / 100);
   };
   applySettings();
+  touch.onNoTilt = (why) =>
+    showNotice(
+      why === 'refused'
+        ? 'Without permission for motion the phone can’t steer by tilting. Steer with the slider at the bottom left.'
+        : 'This browser doesn’t tell the game how the phone is tilted. Steer with the slider at the bottom left.',
+      7000,
+    );
   const vibrate = (strong: number, weak: number, ms: number) => {
     if (settings.vibration && controls.device === 'gamepad') gamepad.rumble(strong, weak, ms);
   };
@@ -376,7 +387,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     if (mode === 'menu' || run?.phase === 'finished') music.next();
     session.sim.restart();
     // Fixed for the whole run, so the leaderboard can say which it was. The autopilot can't shift.
-    session.sim.car.manual = settings.gearbox === 'manual' && !options.bench && !options.demoSeconds;
+    // There are no gear buttons on the screen: touch always drives the automatic.
+    session.sim.car.manual = settings.gearbox === 'manual' && !options.bench && !options.demoSeconds && !byTouch(controls.device);
     afterJump();
     run = session.stage ? new StageRun(session.stage) : null;
     best = session.stage ? bestOf(session.stage.id) : null;
@@ -471,9 +483,20 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     followGround();
   };
 
+  /**
+   * On a phone, before driving: full screen (Android) and tilt (an iPhone asks the player). Both
+   * are allowed only straight after a tap, so call it first thing. Settles when tilt is answered.
+   */
+  const phoneReady = (): Promise<void> => {
+    if (!byTouch(controls.device)) return Promise.resolve();
+    fillScreen();
+    return touch.startTilt();
+  };
+
   const drive = async (id: string) => {
     if (busy) return;
     busy = true;
+    const ready = phoneReady();
     menus.close();
     try {
       if (id !== session.id) {
@@ -492,6 +515,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
         }
         await switchStage(id, stage);
       }
+      await ready;
       restart();
     } finally {
       busy = false;
@@ -518,6 +542,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     menus.open('pause');
   };
   const resume = () => {
+    void phoneReady();
     menus.close();
     mode = 'driving';
     loop.reset();
@@ -525,7 +550,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   const finishButton = (button: FinishButton) => {
     if (performance.now() < finishedAt + FINISH_BUTTONS_AFTER) return;
-    if (button === 'retry') restart();
+    if (button === 'retry') {
+      void phoneReady();
+      restart();
+    }
     else if (button === 'next') {
       const i = stages.findIndex((s) => s.id === session.id);
       void drive(stages[(i + 1) % stages.length].id);
@@ -557,16 +585,38 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   };
   hud.onFinishButton = finishButton;
 
-  const menus = new Menus(container, stages, settings, gamepad, account, {
+  const menus = new Menus(container, stages, settings, controls, account, {
     drive: (id) => void drive(id),
     resume,
-    restart,
+    restart: () => {
+      void phoneReady();
+      restart();
+    },
+    camera: () => {
+      driveCamera = rig.mode = driveCamera === 'chase' ? 'bonnet' : 'chase';
+      resume();
+    },
     quit: () => toMenu('main'),
     settingsChanged: () => {
       saveSettings(settings);
       applySettings();
+      if (byTouch(controls.device)) void touch.startTilt(); // tilt chosen just now
     },
   });
+
+  // A phone put away, or its back gesture (which ends the full screen): the run waits.
+  const pauseOnPhone = () => {
+    if (mode === 'driving' && !busy && !autopilot && run?.phase !== 'finished' && byTouch(controls.device)) pause();
+  };
+  document.addEventListener('visibilitychange', () => document.hidden && pauseOnPhone());
+  document.addEventListener('fullscreenchange', () => !document.fullscreenElement && pauseOnPhone());
+  // Held upright, a phone is asked to turn (style.css). With its rotation locked, a tap does it on Android.
+  const turn = document.getElementById('turn')!;
+  turn.querySelector<HTMLElement>('.btn')!.hidden = !canFillScreen();
+  turn.addEventListener('click', fillScreen);
+  if (options.bench) turn.remove(); // a benchmark runs in any position
+  // Where nothing has to be asked, tilt can start now (a stage opened by its address).
+  if (byTouch(controls.device) && options.stage) void touch.startTilt();
 
   account.onChange = () => menus.refresh();
   await accountReady;
@@ -613,6 +663,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const facing = new THREE.Vector3();
 
   const frame = (time: number) => {
+    if (heldUpright.matches) pauseOnPhone();
     const workStart = (partStart = performance.now());
     for (const part of FRAME_PARTS) parts[part] = 0;
     ticksThisFrame = 0;
@@ -733,6 +784,12 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     keepAwake.want(mode === 'driving');
 
     container.classList.toggle('in-menu', mode !== 'driving');
+    // On a phone: its buttons, and a HUD that leaves the bottom corners to the thumbs.
+    const onTouch = byTouch(controls.device) && !autopilot;
+    container.classList.toggle('touch-hud', onTouch);
+    // The controller went away in a manual run: nobody could change gear.
+    if (onTouch && !gamepad.connected) session.sim.car.manual = false;
+    touch.show(onTouch && mode === 'driving' && !busy && run?.phase !== 'finished', !run || run.phase === 'countdown');
     if (run) {
       hud.update(run.time, state.speed * 3.6);
       hud.countdown(run.phase === 'countdown' ? String(Math.ceil(run.countdown)) : time < goUntil ? 'GO' : null);
@@ -745,7 +802,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       facing.set(1, 0, 0).applyQuaternion(quaternion);
       hud.map.draw(stage, run.progress, position.x, position.z, facing.x, facing.z, dt);
     }
-    help.hidden = !(mode === 'driving' && (run?.phase === 'countdown' || !run));
+    help.hidden = onTouch || !(mode === 'driving' && (run?.phase === 'countdown' || !run));
     lap('hud');
     controls.endFrame();
     lap('input');
@@ -774,7 +831,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       const { render: drawn, memory } = renderer.info;
       info.textContent += `\ngraphics ${renderer.getContext().isContextLost() ? 'LOST' : 'ok'} · ${drawn.calls} draws · ${(drawn.triangles / 1e6).toFixed(2)} M triangles · ${memory.geometries} geometries · ${memory.textures} textures`;
       info.textContent += `\npad: ${gamepad.status}${gamepad.connected ? ` · steer ${gamepad.steer.toFixed(2)} gas ${gamepad.throttle.toFixed(2)} brake ${gamepad.brake.toFixed(2)}` : ''}`;
-      help.textContent = (session.sim.car.manual ? `${HELP_GEARS[controls.device]}\n` : '') + HELP[controls.device] + (sound.running ? '' : '\nClick or press a key for sound');
+      const keys = controls.device === 'gamepad' ? 'gamepad' : 'keyboard';
+      help.textContent = (session.sim.car.manual ? `${HELP_GEARS[keys]}\n` : '') + HELP[keys] + (sound.running ? '' : '\nClick or press a key for sound');
     }
   };
   frame(performance.now());

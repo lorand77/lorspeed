@@ -2,14 +2,29 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>LorSpeed</title>
+    <!-- On a phone's Home Screen: the game's icon, and no browser bars. -->
+    <meta name="theme-color" content="#0c1016" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
     <div id="debug"></div>
     <div id="help"></div>
     <div id="loading" hidden>Loading…</div>
+    <div id="turn">
+      <svg width="96" height="96" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="8" width="34" height="60" rx="6" opacity=".45"/><rect x="28" y="50" width="60" height="34" rx="6"/><path d="M58 14a28 28 0 0 1 24 24m0 0 7-8m-7 8-9-5" stroke="#ffb020"/></svg>
+      <div class="title">Turn your phone</div>
+      <div>LorSpeed is driven sideways.</div>
+      <span class="btn primary" hidden>Full screen, sideways</span>
+      <div class="note">Nothing happens? Turn off the phone’s rotation lock.</div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

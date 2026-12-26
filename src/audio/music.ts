@@ -60,6 +60,7 @@ export class Music {
       if (this.#wanted) this.#play();
     };
     window.addEventListener('pointerdown', pressed);
+    window.addEventListener('pointerup', pressed); // on a touch screen only lifting the finger counts
     window.addEventListener('keydown', pressed);
     // Another tab, or the phone locked: the frame loop stops, so the music must stop here.
     document.addEventListener('visibilitychange', () => {

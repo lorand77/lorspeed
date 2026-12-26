@@ -43,6 +43,7 @@ test('a believable run passes; impossible ones are refused', () => {
   assert.equal(runProblem(stages, shuffled), 'splits out of order');
   assert.equal(runProblem(stages, { ...run(30), time: 10 }), 'finish split is not the time');
   assert.equal(runProblem(stages, run(30, { device: 'cheat-engine' })), 'bad device');
+  for (const device of ['gamepad', 'keyboard', 'tilt', 'touch']) assert.equal(runProblem(stages, run(30, { device })), runProblem(stages, run(30)));
   assert.equal(runProblem(stages, run(30, { resets: -1 })), 'bad resets');
   assert.equal(runProblem(stages, run(30, { gearbox: 'cvt' })), 'bad gearbox');
   assert.equal(runProblem(stages, null), 'unknown stage');
