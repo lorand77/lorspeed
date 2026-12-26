@@ -43,6 +43,27 @@ pm2 monit                       # live CPU, memory, logs
 Node and the global pm2 are shared with the other apps on the machine; update them as in
 LorChess's `docs/operations.md`. Afterwards, as `lorspeed`: `pm2 update`, then `pm2 list`.
 
+## Memory and swap
+
+The machine has 2 GB for all four games, plus a swap file, `/swapfile` (setup.md, "Swap"). A
+little swap in use is normal. As `ubuntu`:
+
+```sh
+free -m                                                         # "available" is what counts, not "free"
+sudo ps -eo user:12,pid,rss,etime,args --sort=-rss | head -30 | cut -c1-130     # the biggest programs (RSS in KB)
+vmstat 1 5                                                      # si and so: swap traffic; skip the first line
+sudo journalctl -k | grep -i "out of memory"                    # did Linux kill something?
+```
+
+If `si` and `so` stay above 0 in everyday use, the machine is short of memory: free some, don't
+add more swap. RSS counts memory that programs share once for each of them, so it adds up to too much.
+
+To remove the swap file (only with more memory available than swap in use):
+
+```sh
+sudo swapoff /swapfile && sudo sed -i '\#^/swapfile #d' /etc/fstab && sudo rm /swapfile
+```
+
 ## Accounts
 
 There is no email, so a player who forgot their password asks you. All of these are safe while

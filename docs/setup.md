@@ -196,6 +196,23 @@ development tools too (Vite, TypeScript), and `npm run build` makes `dist/`. Mea
 server: the build takes a few seconds and at most about 350 MB of memory; the lockfile has Vite's
 ARM64 parts.
 
+### Swap (once per machine)
+
+The four games and their pm2 processes leave about 450 of the machine's 1,834 MB free, while a
+build here takes up to 350 MB and making a Daily Stage about 210. Without swap, Linux kills a
+program when memory runs out, possibly another game's; with it, idle programs move to the disk
+instead. As `ubuntu`, once for all four games:
+
+```sh
+df -h /; swapon --show             # 5 GB or more available, and no swap yet
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab   # keeps it after a restart
+sudo systemctl daemon-reload       # systemd reads the changed fstab
+swapon --show; free -m; sudo findmnt --verify     # swap is on, 0 errors (a warning that /swapfile is a regular file is normal)
+```
+
+Looking at the memory later, and removing the swap: [operations.md](operations.md), "Memory and swap".
+
 ### The user and the code
 
 ```sh
