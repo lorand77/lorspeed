@@ -7,7 +7,7 @@ import { musicLevel } from './audio/musicLevel.ts';
 import { WorldSound } from './audio/worldSound.ts';
 import { byTouch, Controls, type Device } from './input/controls.ts';
 import { Account, type RunPost } from './net/account.ts';
-import { canFillScreen, fillScreen, heldUpright } from './phone.ts';
+import { canFillScreen, fillScreen, heldUpright, isBrave } from './phone.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
 import { KeepAwake } from './wakeLock.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
@@ -325,13 +325,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     music.setVolume(settings.music / 100);
   };
   applySettings();
-  touch.onNoTilt = (why) =>
-    showNotice(
-      why === 'refused'
-        ? 'Without permission for motion the phone can’t steer by tilting. Steer with the slider at the bottom left.'
-        : 'This browser doesn’t tell the game how the phone is tilted. Steer with the slider at the bottom left.',
-      7000,
-    );
+  touch.onNoTilt = () => {
+    const blocker = isBrave() ? 'Brave blocks' : 'This browser blocks';
+    showNotice(`${blocker} tilt, so steer with the slider at the bottom left. Settings › Steer by says how to allow it.`, 8000);
+  };
   const vibrate = (strong: number, weak: number, ms: number) => {
     if (settings.vibration && controls.device === 'gamepad') gamepad.rumble(strong, weak, ms);
   };
@@ -489,8 +486,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
    */
   const phoneReady = (): Promise<void> => {
     if (!byTouch(controls.device)) return Promise.resolve();
-    fillScreen();
-    return touch.startTilt();
+    // Tilt first: asking for the full screen uses up the tap.
+    const tilt = touch.startTilt();
+    void tilt.then(fillScreen);
+    return tilt;
   };
 
   const drive = async (id: string) => {

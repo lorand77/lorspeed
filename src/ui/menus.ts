@@ -1,7 +1,7 @@
 import { byTouch, type Controls, type Device, type Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
 import type { Account } from '../net/account.ts';
-import { needsHomeScreen } from '../phone.ts';
+import { isBrave, needsHomeScreen } from '../phone.ts';
 import { loadBest } from '../records.ts';
 import { GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts';
 import { dayOfDaily } from '../sim/daily.ts';
@@ -734,6 +734,9 @@ export class Menus {
     }).join('');
     let extra = '';
     if (row.id === 'vibration' && !canVibrate) extra = `<div class="warn">${this.#gamepad.connected ? 'This browser can’t make the controller vibrate.' : 'No controller connected.'}</div>`;
+    if (row.id === 'touchSteering' && this.#controls.touch.tiltBlocked) {
+      extra = `<div class="warn">${isBrave() ? 'Brave blocks tilt. To allow it: Brave’s menu (⋮) → Settings → Site settings → Motion sensors → on. Then reload the game.' : 'Tilt doesn’t work in this browser yet. Allow motion sensors for this site in the browser’s site settings, then reload the game.'}</div>`;
+    }
     if (row.id === 'deadZone' || (row.id === 'steering' && !byTouch(this.#device))) {
       extra = `<div class="stick"><div class="zone" style="width:${s.deadZone * 2}%;height:${s.deadZone * 2}%"></div><div class="dot"></div></div>
         <div class="note">Move the left stick: the dot is the stick, the inner circle the dead zone.</div>`;

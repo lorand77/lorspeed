@@ -107,8 +107,9 @@ arrows for steering, which only steer fully or not at all):
   straight. **Slider:** the thumb's place on it is the steering, with the stick's curve.
 - A thumb can slide from gas to brake without lifting. Automatic gas: full, except while braking.
 - Tilt needs `https`; iPhones (and newer Chromium) also ask the player, which a page may do only
-  straight after a tap: at Drive. Refused, or no readings (some browsers block them): the slider
-  steers, with a notice.
+  straight after a tap: at Drive. Refused, or no readings: the slider steers, with a notice, and
+  Settings › Steer by says how to allow it. **Brave on Android blocks motion sensors by default**
+  (against tracking; probably why tilt did nothing on the Android phone, 2026-12-26); a page can't change that.
 - **Always the automatic gearbox:** no room for gear buttons. The camera is changed in the pause menu.
 - **Sideways only:** held upright, the game asks to turn the phone and pauses. On Android it goes full
   screen and sideways by itself when a stage starts; leaving the full screen (the back gesture) or

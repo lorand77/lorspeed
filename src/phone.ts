@@ -19,15 +19,22 @@ function matchMediaIfAny(query: string): { matches: boolean } {
   return typeof matchMedia === 'function' ? matchMedia(query) : { matches: false };
 }
 
+/** The Brave browser: it blocks motion sensors until the player allows them in its settings. */
+export const isBrave = () => 'brave' in navigator;
+
 /** Whether the game can fill the screen by itself (Android; on iPads a swipe down would end it). */
 export const canFillScreen = () => touchFirst() && !apple() && typeof document.documentElement.requestFullscreen === 'function';
 
 /**
- * Full screen, sideways. Browsers allow it only straight after a tap. Refused: the game goes on
- * as it is.
+ * Full screen, sideways. Browsers allow it only shortly after a tap; too late (the player was
+ * asked something first), the next tap does it. Refused: the game goes on as it is.
  */
 export function fillScreen(): void {
   if (!canFillScreen() || document.fullscreenElement || fromHomeScreen()) return;
+  if (navigator.userActivation && !navigator.userActivation.isActive) {
+    window.addEventListener('pointerup', fillScreen, { once: true });
+    return;
+  }
   document.documentElement
     .requestFullscreen({ navigationUI: 'hide' })
     .then(() => (screen.orientation as { lock?: (to: string) => Promise<void> }).lock?.('landscape'))

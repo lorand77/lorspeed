@@ -17,7 +17,7 @@ const REACH = 22;
 const TILT_WAIT = 75;
 
 /** Asking for tilt on an iPhone or iPad: the browser then asks the player. */
-type AsksPermission = { requestPermission?: () => Promise<'granted' | 'denied'> };
+type AsksPermission = { requestPermission?: () => Promise<'granted' | 'denied' | 'prompt'> };
 
 const ICON = (path: string, size: number) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
@@ -34,15 +34,16 @@ export class Touch {
   sensitivity = 5;
   /** performance.now() of the last touch anywhere (for "last used device"). */
   lastUsed = -Infinity;
-  /** Tilt was chosen but doesn't work here; called once, with why, when the driving starts. */
-  onNoTilt: ((why: 'refused' | 'silent') => void) | null = null;
+  /** Tilt was chosen but doesn't work here; called when the driving starts. */
+  onNoTilt: (() => void) | null = null;
 
-  /** off: not asked for yet; waiting: no reading yet; none: refused, or this browser has none. */
+  /** off: not asked for yet; waiting: no reading yet; none: not allowed, or no readings. */
   #tilt: 'off' | 'waiting' | 'working' | 'none' = 'off';
   #degrees = 0;
   #waited = 0;
-  /** Why there is no tilt, until the player has been told. */
-  #untold: 'refused' | 'silent' | null = null;
+  #refused = false;
+  /** There is no tilt, and the player hasn't been told. */
+  #untold = false;
   /** Fingers on the pedals: which pedal each is on now. */
   readonly #fingers = new Map<number, Pedal | null>();
   /** The finger on the slider, and where it has it: −1 left … 1 right. */
@@ -96,22 +97,29 @@ export class Touch {
     return this.steering === 'tilt' && (this.#tilt === 'waiting' || this.#tilt === 'working') ? 'tilt' : 'touch';
   }
 
+  /** Tilt was tried and doesn't work here (Settings then says how to allow it). */
+  get tiltBlocked(): boolean {
+    return this.#tilt === 'none';
+  }
+
   /**
    * Starts listening to the phone's tilt, if it's wanted and not running yet. Call it straight
-   * from a tap: an iPhone then asks the player for permission (elsewhere nothing is asked).
+   * from a tap: an iPhone then asks the player for permission (elsewhere nothing is asked, or only by newer browsers).
    * Settles when the player has answered.
    */
   async startTilt(): Promise<void> {
-    if (this.steering !== 'tilt' || this.#tilt !== 'off' || !this.available) return;
+    if (this.steering !== 'tilt' || (this.#tilt !== 'off' && !this.#refused) || !this.available) return;
     const Orientation = globalThis.DeviceOrientationEvent as (typeof DeviceOrientationEvent & AsksPermission) | undefined;
-    if (!Orientation) return this.#noTilt('silent');
+    if (!Orientation) return this.#noTilt();
     if (Orientation.requestPermission) {
-      const answer = await Orientation.requestPermission().catch(() => 'not now' as const);
-      if (answer === 'denied') return this.#noTilt('refused');
-      // Not straight after a tap: the next tap asks again.
-      if (answer !== 'granted' || this.#tilt !== 'off') return;
+      const answer = await Orientation.requestPermission().catch(() => 'not after a tap' as const);
+      if (this.#tilt !== 'off' && !this.#refused) return;
+      // Asked again at the next Drive: the player may have allowed it meanwhile.
+      this.#refused = answer !== 'granted';
+      if (this.#refused) return this.#noTilt();
     }
     this.#tilt = 'waiting';
+    this.#waited = 0;
     window.addEventListener('deviceorientation', (e) => {
       if (e.beta === null || e.gamma === null) return;
       this.#tilt = 'working';
@@ -121,9 +129,9 @@ export class Touch {
     });
   }
 
-  #noTilt(why: 'refused' | 'silent'): void {
+  #noTilt(): void {
     this.#tilt = 'none';
-    this.#untold = why;
+    this.#untold = true;
   }
 
   /** The steering and pedals now. */
@@ -154,11 +162,11 @@ export class Touch {
       if (!shown) this.release();
     }
     if (!shown) return;
-    if (this.#tilt === 'waiting' && ++this.#waited > TILT_WAIT) this.#noTilt('silent');
+    if (this.#tilt === 'waiting' && ++this.#waited > TILT_WAIT) this.#noTilt();
     // Told now, not when it was found out: a message would be gone before the stage has loaded.
     if (this.#untold && this.steering === 'tilt') {
-      this.onNoTilt?.(this.#untold);
-      this.#untold = null;
+      this.onNoTilt?.();
+      this.#untold = false;
     }
     const c = this.element.classList;
     c.toggle('tilting', this.device === 'tilt');
