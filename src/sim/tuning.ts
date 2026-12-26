@@ -126,6 +126,17 @@ export const CAR = {
   brakeFront: 0.62,
   /** Handbrake force on the rear wheels, N. */
   handbrakeForce: 7000,
+  /**
+   * Stability control: braking moves the weight to the front wheels, so in a bend the light rear
+   * would slide out and the car spin. While braking, a car turning faster than the steering asks
+   * is held back.
+   */
+  stability: {
+    /** How firmly: the share of the excess turning taken out per second with the pedal fully down (0 = off). */
+    strength: 3,
+    /** The most turning the steering can ask for, as sideways g: about what the tyres can hold. */
+    maxG: 1.1,
+  },
 
   // ---- Air and road -------------------------------------------------------------------------
   /** Air drag: force = drag × speed², N. Sets the top speed (≈ 210 km/h). */

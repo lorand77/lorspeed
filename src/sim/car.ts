@@ -73,6 +73,7 @@ export class Car {
   readonly #v = new Vector3();
   readonly #local = new Vector3();
   readonly #wheelDir = new Vector3();
+  readonly #up = new Vector3();
   readonly #point = { x: 0, y: 0, z: 0 };
   readonly #push = { x: 0, y: 0, z: 0 };
   /** Wheel turn at the previous tick, to tell its rolling speed. */
@@ -237,9 +238,31 @@ export class Car {
     if (wheelsDown > 0) {
       const down = UP.clone().applyQuaternion(this.#q).multiplyScalar(-t.downforce * forwardSpeed * forwardSpeed * dt);
       body.applyImpulse(down, true);
+      // Not with the handbrake: that slide is on purpose.
+      if (brake > 0 && !input.handbrake && forwardSpeed > 3) this.#steady(angle, forwardSpeed, brake, dt);
     }
 
     vc.updateVehicle(dt);
+  }
+
+  /**
+   * Stability control (tuning.ts): when the car turns faster than the front wheels ask for, a
+   * twist the other way holds it back. It never adds turning.
+   */
+  #steady(angle: number, forwardSpeed: number, brake: number, dt: number): void {
+    const t = this.#tuning;
+    const up = this.#up.copy(UP).applyQuaternion(this.#q);
+    const spin = this.body.angvel();
+    // How fast the car turns around its own upright axis, rad/s (positive = left).
+    const yaw = spin.x * up.x + spin.y * up.y + spin.z * up.z;
+    // What the steering asks for: speed × angle ÷ wheelbase, within what the tyres can hold.
+    const wheelbase = t.wheels[0].x - t.wheels[2].x;
+    const most = (t.stability.maxG * GRAVITY) / forwardSpeed;
+    const asked = Math.max(-most, Math.min(most, (forwardSpeed * angle) / wheelbase));
+    const excess = yaw - asked;
+    if (excess * yaw <= 0) return;
+    const twist = -Math.min(1, t.stability.strength * brake * dt) * excess * t.inertia.y;
+    this.body.applyTorqueImpulse(up.multiplyScalar(twist), true);
   }
 
   /** After the physics step: copy the results into `state`. */

@@ -4,8 +4,8 @@ The milestones in order. Work on the first one that isn't done; when every box o
 ticked, mark it done here in the same commit. Decisions and reasons are in [design.md](design.md),
 the visual target in [look.md](look.md). Items for later are in [../TODO.md](../TODO.md).
 
-**Status: milestones 0 to 4a are done (3 approved 2026-12-25). Now: milestone 4b (the Daily
-Stage is built).**
+**Status: milestones 0 to 4a are done (3 approved 2026-12-25), and 6 (phones, brought forward,
+2026-12-26). Now: the rest of milestone 4b (the Daily Stage is built).**
 
 Every milestone ends with: `npm test` and `npm run typecheck` pass; docs updated; screenshots of
 anything visual compared with look.md; the benchmark set run on the real devices and its results
@@ -195,16 +195,20 @@ generated stage, sign up, post the time and race a ghost, on PC and on Xbox.
 
 **Done when:** the user is happy to share the link: **LorSpeed 1.0**.
 
-## Milestone 6: Phones (brought forward, before the rest of 4b)
+## Milestone 6: Phones ✅ (brought forward, before the rest of 4b)
 
 - [x] Touch controls: tilt (default) or a slider, gas, brake and handbrake on the screen; automatic
       gas as a setting.
 - [x] iPhone fixes: permission for tilt, "Add to Home Screen" for full screen.
 - [x] Landscape layout of the HUD and menus for small screens.
 - [x] Device icons for touch and tilt on the leaderboards.
-- [ ] Tried on the iPhone, the Android phone and the iPad: tilt strength, button sizes, the default
-      for automatic gas.
-- [ ] Low preset tuned for mid-range phones, if one needs it (both test phones run Medium).
+- [x] Tried on the iPhone and the Android phone: tilt works on both (Brave blocks motion sensors by
+      default; the game says how to allow them).
+
+Closed 2026-12-26. Lorand doesn't enjoy driving on a phone, so it stays as it is: it works for those
+who want it, and the controller stays the main way to play. Automatic gas stays off by default. Not
+done: trying the new controls on the iPad, and a Low preset for mid-range phones (both test phones
+run Medium).
 
 ## Milestone 7 and on: New regions
 

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Vector3 } from 'three';
 import { shiftHint, wheelRpm } from '../src/sim/drivetrain.ts';
 import { NO_INPUT, type CarInput } from '../src/sim/input.ts';
 import { FixedStep } from '../src/sim/loop.ts';
 import { TICK_SECONDS } from '../src/sim/physics.ts';
 import { testGround } from '../src/sim/testGround.ts';
-import { CAR } from '../src/sim/tuning.ts';
+import { CAR, type CarTuning } from '../src/sim/tuning.ts';
 import { SimWorld } from '../src/sim/world.ts';
 
 /** The test ground without its ramps and bumps: open flat asphalt. */
@@ -57,6 +58,47 @@ test('the brakes stop the car, then holding them reverses', async () => {
   drive(sim, 2, { throttle: 1 });
   assert.ok(sim.car.state.gear > 0, 'gas takes it out of reverse');
   sim.free();
+});
+
+/** The biggest angle between where the car faces and where it goes, degrees, while braking in a bend. */
+async function slideWhileBraking(tuning: CarTuning): Promise<number[]> {
+  const ground = testGround();
+  ground.shapes = [{ kind: 'box', centre: { x: 0, y: -1, z: 0 }, half: { x: 2000, y: 1, z: 2000 }, surface: 'asphalt', look: 'ground' }];
+  const sim = await SimWorld.create(ground, tuning);
+  const forward = new Vector3();
+  const slides: number[] = [];
+  for (const speed of [60, 100, 140]) {
+    for (const steer of [-0.5, 0.3, 0.5, 1]) {
+      for (const brake of [0.5, 1]) {
+        for (const then of [steer, 0, -steer]) {
+          sim.restart();
+          drive(sim, 1, {});
+          sim.car.body.setLinvel({ x: speed / 3.6, y: 0, z: 0 }, true);
+          drive(sim, 1, { steer, throttle: 0.4 });
+          let most = 0;
+          for (let i = 0; i < 360; i++) {
+            sim.tick({ ...NO_INPUT, steer: then, brake });
+            const v = sim.car.body.linvel();
+            if (Math.hypot(v.x, v.z) < 4) break;
+            forward.set(1, 0, 0).applyQuaternion(sim.car.state.rotation);
+            const angle = Math.atan2(forward.x * v.z - forward.z * v.x, forward.x * v.x + forward.z * v.z);
+            most = Math.max(most, Math.abs(angle) * (180 / Math.PI));
+          }
+          slides.push(most);
+        }
+      }
+    }
+  }
+  sim.free();
+  return slides;
+}
+
+test('braking in a bend never spins the car', async () => {
+  const worst = Math.max(...(await slideWhileBraking(CAR)));
+  assert.ok(worst < 30, `slid to ${worst.toFixed(0)}°`);
+  // The same without stability control does spin: the test would notice if it stopped working.
+  const without = Math.max(...(await slideWhileBraking({ ...CAR, stability: { ...CAR.stability, strength: 0 } } as unknown as CarTuning)));
+  assert.ok(without > 60, `without stability control only ${without.toFixed(0)}°`);
 });
 
 test('with nothing pressed the car rolls to a stop', async () => {

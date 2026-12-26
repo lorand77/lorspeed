@@ -26,6 +26,12 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   grip value per surface from the start, so they can be added without rework.
 - **Arcade handling:** forgiving slides, extra downforce, help when steering into a slide. All
   tuning numbers live in one config file.
+- **Stability control while braking** (2026-12-26): braking moves the weight to the front wheels, so
+  in a bend the light rear slid out and the car often spun. Now, while braking, a car that turns
+  faster than the steering asks is held back. Off without the brake and with the handbrake, so
+  power slides and handbrake turns stay. *(Rejected: less braking while steering, which still spun;
+  less front grip or more rear grip while braking, which still slid far; moving the brakes to the
+  front, which made no difference.)*
 - **Gearbox: automatic (default) or manual**, in Settings (manual chosen 2026-12-25). Manual is
   purely manual: RB / E up, LB / Q down, no help with a wrong gear; reverse stays the brake at a
   standstill. It counts from the next start, so a run is wholly one or the other. *(Rejected: a
