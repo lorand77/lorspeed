@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS bests (
   device TEXT NOT NULL,
   gearbox TEXT NOT NULL DEFAULT 'automatic',
   set_at TEXT NOT NULL,                       -- when it was driven: of two equal times, the earlier ranks first
+  ghost BLOB,                                 -- the drive (src/sim/ghost.ts); none from before 2026-12-26
   PRIMARY KEY (user_id, stage)
 );
 CREATE INDEX IF NOT EXISTS idx_bests_board ON bests (stage, time_ms, set_at);
@@ -82,6 +83,10 @@ export function openDb(file: string) {
     if (!columns.some((c) => c.name === 'gearbox')) db.exec(`ALTER TABLE ${table} ADD COLUMN gearbox TEXT NOT NULL DEFAULT 'automatic'`);
   }
 
+  // From before ghosts (2026-12-26): those bests have none.
+  const bestColumns = db.prepare('PRAGMA table_info(bests)').all() as { name: string }[];
+  if (!bestColumns.some((c) => c.name === 'ghost')) db.exec('ALTER TABLE bests ADD COLUMN ghost BLOB');
+
   /** Runs `fn` in one transaction: all of it is written, or none. */
   const tx = <T>(fn: () => T): T => {
     db.exec('BEGIN');
@@ -112,8 +117,11 @@ export function openDb(file: string) {
     insertRun: db.prepare('INSERT INTO runs (user_id, stage, time_ms, splits, resets, device, gearbox) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     bestOf: db.prepare('SELECT stage, time_ms, splits, device, gearbox, set_at FROM bests WHERE user_id = ? AND stage = ?'),
     bestsOf: db.prepare('SELECT stage, time_ms, splits, device, gearbox, set_at FROM bests WHERE user_id = ?'),
-    setBest: db.prepare(`INSERT INTO bests (user_id, stage, time_ms, splits, device, gearbox, set_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (user_id, stage) DO UPDATE SET time_ms = excluded.time_ms, splits = excluded.splits, device = excluded.device, gearbox = excluded.gearbox, set_at = excluded.set_at`),
+    setBest: db.prepare(`INSERT INTO bests (user_id, stage, time_ms, splits, device, gearbox, set_at, ghost) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (user_id, stage) DO UPDATE SET time_ms = excluded.time_ms, splits = excluded.splits, device = excluded.device, gearbox = excluded.gearbox, set_at = excluded.set_at, ghost = excluded.ghost`),
+    ghostOf: db.prepare('SELECT time_ms, ghost FROM bests WHERE user_id = ? AND stage = ? AND ghost IS NOT NULL'),
+    topGhost: db.prepare(`${RANKED} SELECT r.user_id, r.username, r.time_ms, r.rank, b.ghost FROM ranked r JOIN bests b ON b.user_id = r.user_id AND b.stage = ?
+      WHERE b.ghost IS NOT NULL ORDER BY r.pos LIMIT 1`),
     boardTop: db.prepare(`${RANKED} SELECT user_id, username, device, gearbox, time_ms, rank FROM ranked ORDER BY pos LIMIT ?`),
     boardAround: db.prepare(`${RANKED}, me AS (SELECT pos FROM ranked WHERE user_id = ?)
       SELECT user_id, username, device, gearbox, time_ms, rank FROM ranked, me WHERE ranked.pos BETWEEN me.pos - ? AND me.pos + ? ORDER BY ranked.pos`),
@@ -144,8 +152,12 @@ export function openDb(file: string) {
       void s.insertRun.run(userId, stage, timeMs, JSON.stringify(splits), resets, device, gearbox),
     bestOf: (userId: number, stage: string) => s.bestOf.get(userId, stage) as BestRow | undefined,
     bestsOf: (userId: number) => s.bestsOf.all(userId) as BestRow[],
-    setBest: (userId: number, stage: string, timeMs: number, splits: number[], device: string, gearbox: string) =>
-      void s.setBest.run(userId, stage, timeMs, JSON.stringify(splits), device, gearbox, new Date().toISOString()),
+    setBest: (userId: number, stage: string, timeMs: number, splits: number[], device: string, gearbox: string, ghost: Uint8Array | null = null) =>
+      void s.setBest.run(userId, stage, timeMs, JSON.stringify(splits), device, gearbox, new Date().toISOString(), ghost),
+    /** The drive of a player's best, if it has one. */
+    ghostOf: (userId: number, stage: string) => s.ghostOf.get(userId, stage) as { time_ms: number; ghost: Uint8Array } | undefined,
+    /** The fastest best on a stage that has its drive. */
+    topGhost: (stage: string) => s.topGhost.get(stage, stage) as { user_id: number; username: string; time_ms: number; rank: number; ghost: Uint8Array } | undefined,
     boardTop: (stage: string, count: number) => s.boardTop.all(stage, count) as BoardRow[],
     /** The rows from `around` places above the player to `around` below; empty if they have no time. */
     boardAround: (stage: string, userId: number, around: number) => s.boardAround.all(stage, userId, around, around) as BoardRow[],

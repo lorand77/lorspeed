@@ -5,6 +5,7 @@ import { Benchmark, FRAME_PARTS, GraphicsTimer, type FramePart } from './bench.t
 import { Music } from './audio/music.ts';
 import { musicLevel } from './audio/musicLevel.ts';
 import { WorldSound } from './audio/worldSound.ts';
+import { Ghosts } from './ghosts.ts';
 import { byTouch, Controls, type Device } from './input/controls.ts';
 import { Account, type RunPost } from './net/account.ts';
 import { canFillScreen, fillScreen, heldUpright, isBrave } from './phone.ts';
@@ -13,6 +14,7 @@ import { KeepAwake } from './wakeLock.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
 import { CarView } from './render/carView.ts';
 import { createRenderer, Environment, graphicsCardName } from './render/environment.ts';
+import { GhostView } from './render/ghostView.ts';
 import { buildGroundView } from './render/groundView.ts';
 import { QUALITY, startingPreset, type QualityName } from './render/quality.ts';
 import { OFF } from './render/switches.ts';
@@ -23,6 +25,7 @@ import { Autopilot } from './sim/autopilot.ts';
 import { shiftHint } from './sim/drivetrain.ts';
 import { NO_INPUT, type CarInput } from './sim/input.ts';
 import { dayOfDaily } from './sim/daily.ts';
+import { decodeGhost, GhostRecorder } from './sim/ghost.ts';
 import { FixedStep } from './sim/loop.ts';
 import { TICK_SECONDS } from './sim/physics.ts';
 import { RESET_PENALTY_SECONDS, StageRun, type RunEvent } from './sim/run.ts';
@@ -57,6 +60,8 @@ export type GameOptions = {
   debug?: boolean;
   /** Benchmark: the autopilot drives the stage in real time, the results show at the finish. */
   bench?: boolean;
+  /** Demo and benchmark: race a ghost of the autopilot's own drive that started this much earlier, s. */
+  ghostLead?: number;
 };
 
 const STAGE_FILES = import.meta.glob<string>(['../assets/stages/*.json', '!../assets/stages/index.json'], { query: '?url', import: 'default', eager: true });
@@ -217,7 +222,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const world = await WorldSound.load(sound.context, sound.master);
   const music = new Music(sound.context, sound.master);
   const tyres = new TyreEffects();
-  scene.add(session.view.root, carView.root);
+  const ghostView = new GhostView(carView.wholeShape());
+  scene.add(session.view.root, carView.root, ghostView.root);
   if (!OFF.has('effects')) scene.add(tyres.root);
 
   const rig = new CameraRig();
@@ -286,6 +292,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   await prepare(scene);
   applySwitches(scene);
   await upload(session.view.root);
+  await upload(ghostView.root);
   if (options.orbitAngle !== undefined) rig.orbitAngle = options.orbitAngle;
   const followGround = () => {
     const stage = session.stage;
@@ -336,6 +343,12 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let mode: Mode = 'menu';
   let run: StageRun | null = null;
   let best: Best | null = null;
+  const ghosts = new Ghosts(account);
+  let recorder = new GhostRecorder();
+  /** The finished run's drive, as text. */
+  let recording: string | null = null;
+  /** The stage clock the ghost goes by; runs on after the finish. */
+  let ghostTime = 0;
   /** Whose finish screen is showing (its buttons differ). */
   let finishWho: FinishInfo['who'] = 'offline';
   const events: RunEvent[] = [];
@@ -361,6 +374,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     if (mode === 'driving') tyres.tick(state, TICK_SECONDS);
     const event = mode === 'driving' ? run?.update(state) : undefined;
     if (event) events.push(event);
+    if (mode === 'driving' && run?.phase === 'running') recorder.tick(run.time, state);
+    if (event?.kind === 'finish') recording = recorder.finish(state);
     const grounded = state.wheels.filter((w) => w.onGround);
     if (grounded.length === 0) airTicks++;
     else {
@@ -378,6 +393,19 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     landing = 0;
   };
 
+  /** The ghost for this run, as Settings says; it may come a moment later (from the server). */
+  let ghostAsked = 0;
+  let ghostChoice = settings.ghost;
+  const chooseGhost = () => {
+    const asked = ++ghostAsked;
+    ghostChoice = settings.ghost;
+    ghostView.set(null);
+    if (!session.stage || options.bench || options.demoSeconds) return;
+    void ghosts.pick(session.stage.id, settings.ghost).then((r) => {
+      if (r && asked === ghostAsked) ghostView.set(r.ghost, r.time, r.name, formatTime(r.time));
+    });
+  };
+
   /** A new run from the start line (or the test ground's start). */
   const restart = () => {
     // The next song for a new drive; restarting halfway keeps the one playing.
@@ -389,6 +417,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     afterJump();
     run = session.stage ? new StageRun(session.stage) : null;
     best = session.stage ? bestOf(session.stage.id) : null;
+    recorder = new GhostRecorder();
+    chooseGhost();
     events.length = 0;
     hud.reset();
     tyres.clear();
@@ -563,14 +593,17 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   /** A run reached the finish: post it (logged in), keep it for after sign-up (a guest), or keep it here (no server). */
   const finishRun = (stage: Stage, finishedRun: StageRun, time: number) => {
-    const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device, gearbox: session.sim.car.manual ? 'manual' : 'automatic' };
+    const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device, gearbox: session.sim.car.manual ? 'manual' : 'automatic', ghost: recording ?? undefined };
     finishWho = account.user ? 'player' : account.guest ? 'guest' : 'offline';
-    const previous = account.user ? (account.bests[stage.id]?.time ?? null) : (recordRun(stage.id, time, post.splits)?.time ?? null);
+    const previous = account.user ? (account.bests[stage.id]?.time ?? null) : (recordRun(stage.id, time, post.splits, post.ghost)?.time ?? null);
+    if (previous === null || time < previous) ghosts.keep(stage.id, time, recording);
     hud.showFinish({ stageLabel: stageLabel(stage), time, previousBest: previous, resets: finishedRun.resets, device: controls.device, who: finishWho });
     if (finishWho === 'player') {
       void account.post(post).then((r) => {
-        if (r.ok) hud.finishPlace({ kind: 'posted', rank: r.value.rank, total: r.value.total, previousRank: r.value.previousRank, near: r.value.near });
-        else {
+        if (r.ok) {
+          ghosts.forgetTop(stage.id);
+          hud.finishPlace({ kind: 'posted', rank: r.value.rank, total: r.value.total, previousRank: r.value.previousRank, near: r.value.near });
+        } else {
           hud.finishPlace({ kind: 'error', text: r.error });
           // Not taken now (no connection): try again on the next start.
           if (/reached|try again/i.test(r.error)) account.keepForLater(post);
@@ -599,6 +632,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     settingsChanged: () => {
       saveSettings(settings);
       applySettings();
+      if (run && settings.ghost !== ghostChoice) chooseGhost(); // from the pause menu: at once
       if (byTouch(controls.device)) void touch.startTilt(); // tilt chosen just now
     },
   });
@@ -625,8 +659,28 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       if (p?.result.ok) showNotice(`Your ${formatTime(p.run.time)} from last time is posted: #${p.result.value.rank} of ${p.result.value.total}.`, 6000);
     });
   }
+  /** ?ghost=1.5: the autopilot drives the stage in one go, and its drive is the ghost. */
+  const raceAutopilot = (stage: Stage) => {
+    const { sim } = session;
+    const driver = new Autopilot(stage);
+    const drive = new StageRun(stage);
+    const record = new GhostRecorder();
+    sim.restart();
+    for (let i = 0; i < 300 / TICK_SECONDS; i++) {
+      sim.tick(drive.carInput(driver.input(sim.car.state), sim.car.state));
+      const event = drive.update(sim.car.state);
+      if (drive.phase === 'running') record.tick(drive.time, sim.car.state);
+      if (event?.kind === 'finish') {
+        const ghost = decodeGhost(record.finish(sim.car.state));
+        return () => ghostView.set(ghost, event.time, 'AUTOPILOT', formatTime(event.time));
+      }
+    }
+    return () => {};
+  };
+  const showAutopilot = options.ghostLead !== undefined && session.stage ? raceAutopilot(session.stage) : null;
   if (options.stage || options.demoSeconds || options.bench) restart();
   else toMenu(options.menu ?? 'main');
+  showAutopilot?.();
   if (options.camera === 'orbit') rig.mode = 'orbit';
 
   // Screenshot mode: drive a few seconds instantly, then show that moment.
@@ -747,6 +801,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
     carView.shake(mode === 'driving' && !frozen ? offRoad * Math.min(1, Math.abs(state.speed) / 8) : 0, dt);
     carView.update(alpha);
+    // The car is drawn between the last two ticks, so the ghost goes by the clock in between too.
+    if (run?.phase === 'finished') ghostTime += dt;
+    else ghostTime = run && run.time > 0 ? run.time - (1 - alpha) * TICK_SECONDS + (options.ghostLead ?? 0) : 0;
+    ghostView.update(run && mode !== 'menu' ? ghostTime : null, carView.root.position);
     tyres.update(mode === 'paused' ? 0 : dt);
     const holdAngle = options.orbitAngle !== undefined && mode !== 'driving';
     rig.update(carView.root.position, carView.root.quaternion, holdAngle ? 0 : dt, mode === 'driving' && controls.lookingBack());
@@ -799,7 +857,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     if (mode === 'driving' && settings.minimap && run && stage) {
       const { position, quaternion } = carView.root;
       facing.set(1, 0, 0).applyQuaternion(quaternion);
-      hud.map.draw(stage, run.progress, position.x, position.z, facing.x, facing.z, dt);
+      hud.map.draw(stage, run.progress, position.x, position.z, facing.x, facing.z, dt, ghostView.position);
     }
     help.hidden = onTouch || !(mode === 'driving' && (run?.phase === 'countdown' || !run));
     lap('hud');

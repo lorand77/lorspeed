@@ -186,8 +186,19 @@ of Kenney's Input Prompts icons: they match the approved pictures and need no as
 - **Checking times:** at first the server checks **plausibility** (time vs stage length,
   checkpoints in order, top speed). Each run also stores its **input log**, so full **replay
   checking** (the server replays the run headless) can be switched on if cheating appears.
-- **Ghosts** are recorded as the car's **position and rotation about 10 times a second** (a few
-  KB per run). They play back identically in every browser, with no accuracy constraints.
+- **Ghosts** are recorded as the car's **position and rotation 10 times a second** (about 12 KB for
+  a 90 s run, `src/sim/ghost.ts`). They play back the same in every browser, and old ones stay right
+  when the handling changes. *(Rejected: driving the recorded inputs again: a second simulation to
+  run, and every change of the handling would break the old ghosts.)*
+  - **Whose (chosen 2026-12-26):** Settings › Ghost: **your best** (default; the #1 while you have
+    none), **the #1**, or off. One at a time. *(Not chosen: any driver from the leaderboard, several
+    at once.)* Best times from before that day have no ghost; the #1 is then the fastest that has one.
+  - Only each player's best on a stage keeps its ghost, with the best in the database; without an
+    account it stays in the browser. Runs over 5 minutes have none.
+  - It goes by the stage clock: a reset costs 5 s there too, so the ghost gains 5 s when you reset,
+    and waits 5 s where its driver did.
+  - The server checks that a ghost is as long as the time and passes each checkpoint at its split;
+    one that doesn't is left out, and the time still counts.
 
 ## 4. Technology
 

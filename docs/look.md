@@ -119,6 +119,16 @@ scroll, the account beside the logo, no large road map.
 
 ![Phone, stage select](images/menu-phone-stages.png)
 
+## The ghost
+
+Chosen from pictures on 2026-12-26 (two rounds, eleven looks): close up only its edges glow, so the
+road shows through; from about 8 m to 35 m ahead of you it gradually fills in, pale and see-through, and gets a
+clean white outline. A small name tag above it (YOUR BEST or #1 and the name, with the time) fades
+out as you get close, and so does the ghost itself when the cars overlap. No shadow. On the minimap it is a pale
+blue dot. The numbers are at the top of `src/render/ghostView.ts`.
+
+![The ghost, close and further away](images/ghost.png)
+
 ## Finish screens
 
 Logged in:

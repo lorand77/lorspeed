@@ -171,8 +171,8 @@ Goal: everything else online.
 - [x] Daily Stage: generated from the date, changes at midnight UTC; replaces the placeholder,
       with its own leaderboard per day ("That would be #N today"). (The server makes it itself, a
       day early, instead of a nightly cron job: design.md §3 and §4.)
-- [ ] Ghosts: recorded at about 10 Hz, stored with the run, play back your best or a leaderboard
-      ghost.
+- [x] Ghosts: recorded at 10 Hz, stored with each player's best, play back your best or the #1
+      (design.md §3, look.md).
 - [ ] Runs also store the input log (for replay checking later).
 - [ ] Leaderboards: a filter by device.
 - [ ] Saves on the server: settings, paint colour.

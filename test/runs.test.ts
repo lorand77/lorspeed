@@ -7,10 +7,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { ROOT } from '../server/config.ts';
 import { openDb } from '../server/db.ts';
 import { loadStages, MAX_AVERAGE_SPEED, runProblem } from '../server/runs.ts';
 import type { RunPost } from '../server/runs.ts';
+import { GhostRecorder } from '../src/sim/ghost.ts';
+import { Stage, type StageData } from '../src/sim/stage.ts';
 import { withServer } from './serverHelper.ts';
 import type { Started } from './serverHelper.ts';
 
@@ -144,6 +147,51 @@ test('one leaderboard for both gearboxes, each time says which; a run without on
     assert.deepEqual(top.map((r) => [r.username, r.gearbox]), [['Stick', 'manual'], ['Auto', 'automatic'], ['OldPage', 'automatic']]);
   }));
 
+/** The drive of `run(speed)`: along the middle of the road at that speed. */
+function ghostOf(speed: number): string {
+  const stage = new Stage(JSON.parse(readFileSync(path.join(ROOT, 'assets/stages/tuscany-1.json'), 'utf8')) as StageData);
+  const recorder = new GhostRecorder();
+  const finish = run(speed).time;
+  let tick = 0;
+  for (; tick / 60 < finish; tick++) recorder.tick(tick / 60, stage.pose(facts.start + (speed * tick) / 60, 0.4));
+  return recorder.finish(stage.pose(facts.start + (speed * tick) / 60, 0.4))!;
+}
+
+test('ghosts: the player’s own and the fastest one there is; one that doesn’t fit is left out', () =>
+  withServer(async (s) => {
+    type Reply = { time: number; data: string; rank?: number; username?: string; me?: boolean } | null;
+    const ghost = async (whose: string) => (await s.get(`/api/ghosts/tuscany-1/${whose}`)).body.ghost as Reply;
+    assert.equal(await ghost('top'), null);
+    assert.equal((await s.get('/api/ghosts/tuscany-1/me')).status, 401);
+    assert.equal((await s.get('/api/ghosts/nowhere/top')).status, 404);
+
+    const drive = ghostOf(30);
+    await player(s, 'Haunted');
+    assert.equal((await s.post('/api/runs', run(30, { ghost: drive }))).status, 200);
+    assert.deepEqual(await ghost('me'), { time: run(30).time, data: drive });
+    assert.deepEqual(await ghost('top'), { time: run(30).time, data: drive, rank: 1, username: 'Haunted', me: true });
+
+    // Faster, but with someone else's (slower) drive, or none: the time counts, the ghost doesn't.
+    await player(s, 'Borrower');
+    assert.equal((await s.post('/api/runs', run(35, { ghost: drive }))).body.rank, 1);
+    await player(s, 'Garbler');
+    assert.equal((await s.post('/api/runs', run(33, { ghost: 'boo!' }))).body.rank, 2);
+    assert.equal(await ghost('me'), null);
+    const top = await ghost('top');
+    assert.deepEqual([top!.rank, top!.username, top!.me], [3, 'Haunted', undefined]);
+
+    // A better time replaces the old drive, even with none of its own.
+    await s.post('/api/login', { username: 'Haunted', password: 'secret1' });
+    const now = Date.now;
+    Date.now = () => now() + 11_000;
+    try {
+      assert.equal((await s.post('/api/runs', run(31))).body.improved, true);
+    } finally {
+      Date.now = now;
+    }
+    assert.equal(await ghost('me'), null);
+  }));
+
 test('a database from before the manual gearbox opens: its times stay and count as automatic', () => {
   const folder = mkdtempSync(path.join(os.tmpdir(), 'lorspeed-'));
   const file = path.join(folder, 'old.sqlite');
@@ -152,12 +200,13 @@ test('a database from before the manual gearbox opens: its times stay and count 
     const id = old.insertUser('Veteran', 'x');
     old.insertRun(id, 'tuscany-1', 90000, [90], 0, 'gamepad', 'automatic');
     old.setBest(id, 'tuscany-1', 90000, [90], 'gamepad', 'automatic');
-    old.raw.exec('ALTER TABLE runs DROP COLUMN gearbox; ALTER TABLE bests DROP COLUMN gearbox');
+    old.raw.exec('ALTER TABLE runs DROP COLUMN gearbox; ALTER TABLE bests DROP COLUMN gearbox; ALTER TABLE bests DROP COLUMN ghost');
     old.close();
     for (let opened = 0; opened < 2; opened++) {
       const db = openDb(file);
       const [row] = db.boardTop('tuscany-1', 10);
       assert.deepEqual([row.username, row.time_ms, row.gearbox], ['Veteran', 90000, 'automatic']);
+      assert.equal(db.topGhost('tuscany-1'), undefined);
       assert.equal((db.raw.prepare('SELECT gearbox FROM runs').get() as { gearbox: string }).gearbox, 'automatic');
       db.close();
     }

@@ -1,12 +1,16 @@
 /**
  * Runs and leaderboards, under /api (design.md §3):
  *
- *   POST /api/runs  { stage, time, splits, resets, device, gearbox }   (logged in)
+ *   POST /api/runs  { stage, time, splits, resets, device, gearbox, ghost }   (logged in)
  *     -> { improved, best: { time, splits }, previousBest, rank, previousRank, total, near }
  *   GET  /api/bests                                           (logged in)
  *     -> { bests: { [stage]: { time, splits, rank, total } } }
  *   GET  /api/boards/:stage        -> { total, top, me, near }   (me and near only when logged in)
  *   GET  /api/boards/:stage/rank?time=…  -> { rank, total }      ("That would be #N of M", for guests)
+ *   GET  /api/ghosts/:stage/me     -> { ghost: { time, data } | null }                  (logged in)
+ *   GET  /api/ghosts/:stage/top    -> { ghost: { time, data, rank, username, me? } | null }
+ *     the drive (src/sim/ghost.ts) of the player's best, and of the fastest best that has one:
+ *     those from before ghosts (2026-12-26) don't.
  *
  * A stage is a fixed one or a Daily Stage (daily-2026-12-25): each day's has a board of its own, and
  * takes times on its day and for an hour after (daily.ts).
@@ -15,12 +19,14 @@
  * { rank, username, device, gearbox, time, me? }. Equal times share a rank.
  *
  * Plausibility (no replays yet): the stage exists, every checkpoint is there in order, and no
- * stretch between two checkpoints was driven faster on average than the car can go.
+ * stretch between two checkpoints was driven faster on average than the car can go. A ghost that
+ * doesn't belong to the time is left out; the time counts all the same.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import type { Request, Response, Router } from 'express';
+import { decodeGhost, ghostFits } from '../src/sim/ghost.ts';
 import type { StageData } from '../src/sim/stage.ts';
 import type { StageSummary } from '../src/sim/stageIndex.ts';
 import { dayOfDaily } from '../src/sim/daily.ts';
@@ -29,8 +35,19 @@ import type { BoardRow, Db } from './db.ts';
 import { requireAuth, userOf } from './auth/session.ts';
 import type { Logger } from './log.ts';
 
-/** What the server needs to know of a stage to check a run: where the start and checkpoints are, m. */
-export type StageFacts = { id: string; name: string; start: number; checkpoints: number[] };
+/**
+ * What the server needs to know of a stage to check a run: how far along the road the start and the
+ * checkpoints are, m, and where on the map each checkpoint is (gates).
+ */
+export type StageFacts = { id: string; name: string; start: number; checkpoints: number[]; gates: [x: number, z: number][] };
+
+export function factsOf({ id, name, start, checkpoints, road }: StageData): StageFacts {
+  const gates = checkpoints.map((s): [number, number] => {
+    const i = Math.min(road.points.length / 3 - 1, Math.round(s / road.spacing));
+    return [road.points[i * 3], road.points[i * 3 + 2]];
+  });
+  return { id, name, start, checkpoints, gates };
+}
 
 /** The car's top speed is about 58 m/s (210 km/h): no stretch is believable on average above this. */
 export const MAX_AVERAGE_SPEED = 65;
@@ -53,7 +70,7 @@ export function loadStages(root: string): Map<string, StageFacts> {
   const stages = new Map<string, StageFacts>();
   for (const { id } of index) {
     const data = JSON.parse(readFileSync(path.join(dir, `${id}.json`), 'utf8')) as StageData;
-    stages.set(id, { id, name: data.name, start: data.start, checkpoints: data.checkpoints });
+    stages.set(id, factsOf(data));
   }
   return stages;
 }
@@ -61,7 +78,7 @@ export function loadStages(root: string): Map<string, StageFacts> {
 /** Where a stage is looked up by its id. */
 export type StageLookup = { get(id: string): StageFacts | undefined };
 
-export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: string; gearbox?: string };
+export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: string; gearbox?: string; ghost?: string };
 
 /** Why a posted run can't be accepted, or null. `body` is whatever the page sent. */
 export function runProblem(stages: StageLookup, body: unknown): string | null {
@@ -133,12 +150,16 @@ export function runRoutes({ db, stages, daily }: { db: Db; stages: Map<string, S
     const timeMs = ms(run.time);
     const gearbox = run.gearbox ?? 'automatic';
     const splits = run.splits.map((t) => ms(t) / 1000);
+    const ghost = decodeGhost(run.ghost);
+    const fits = ghost !== null && ghostFits(ghost, run.time, splits, all.get(run.stage)!.gates);
+    if (run.ghost != null && !fits) log.warn('run.ghostRefused', { user: user.id, stage: run.stage });
+    const drive = fits ? Buffer.from(run.ghost!, 'base64') : null;
     const result = db.tx(() => {
       const before = db.bestOf(user.id, run.stage);
       const previousRank = before ? db.rankOf(run.stage, before.time_ms) : null;
       db.insertRun(user.id, run.stage, timeMs, splits, run.resets, run.device, gearbox);
       const improved = !before || timeMs < before.time_ms;
-      if (improved) db.setBest(user.id, run.stage, timeMs, splits, run.device, gearbox);
+      if (improved) db.setBest(user.id, run.stage, timeMs, splits, run.device, gearbox, drive);
       const best = improved ? { time: seconds(timeMs), splits } : { time: seconds(before.time_ms), splits: JSON.parse(before.splits) as number[] };
       return { improved, best, previousBest: before ? seconds(before.time_ms) : null, previousRank };
     });
@@ -185,6 +206,21 @@ export function runRoutes({ db, stages, daily }: { db: Db; stages: Map<string, S
     }
     // Counting the guest's own run among the drivers.
     res.json({ rank: db.rankOf(stage.id, ms(time)), total: db.boardSize(stage.id) + 1 });
+  });
+
+  router.get('/ghosts/:stage/me', requireAuth, (req: Request, res: Response) => {
+    const stage = stageOf(req, res);
+    if (!stage) return;
+    const g = db.ghostOf(userOf(res)!.id, stage.id);
+    res.json({ ghost: g ? { time: seconds(g.time_ms), data: Buffer.from(g.ghost).toString('base64') } : null });
+  });
+
+  router.get('/ghosts/:stage/top', (req: Request, res: Response) => {
+    const stage = stageOf(req, res);
+    if (!stage) return;
+    const g = db.topGhost(stage.id);
+    const me = g !== undefined && g.user_id === userOf(res)?.id;
+    res.json({ ghost: g ? { time: seconds(g.time_ms), data: Buffer.from(g.ghost).toString('base64'), rank: g.rank, username: g.username, ...(me ? { me } : {}) } : null });
   });
 
   return router;

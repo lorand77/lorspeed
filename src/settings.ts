@@ -9,6 +9,9 @@ import type { QualityName } from './render/quality.ts';
 export const GRAPHICS: QualityName[] = ['low', 'medium', 'high', 'ultra'];
 
 export type Gearbox = 'automatic' | 'manual';
+/** Whose ghost to race: one's own best (the #1 while there is none), the #1, or nobody's. */
+export const GHOSTS = ['best', 'top', 'off'] as const;
+export type GhostChoice = (typeof GHOSTS)[number];
 
 export type Settings = {
   /** Graphics preset (src/render/quality.ts). */
@@ -17,6 +20,7 @@ export type Settings = {
   vibration: boolean;
   /** The minimap while driving (src/ui/minimap.ts). */
   minimap: boolean;
+  ghost: GhostChoice;
   /** Who changes gear; counts from the next start. The leaderboards show it. */
   gearbox: Gearbox;
   /** Steering on a phone or tablet: by tilting it, or with a slider under the left thumb. */
@@ -33,7 +37,7 @@ export type Settings = {
   music: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
+export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, ghost: 'best', gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -56,6 +60,8 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
     }
     if (saved.gearbox === 'manual') settings.gearbox = 'manual';
     if (saved.touchSteering === 'slider') settings.touchSteering = 'slider';
+    const ghost = GHOSTS.find((g) => g === saved.ghost);
+    if (ghost) settings.ghost = ghost;
     const graphics = GRAPHICS.find((g) => g === saved.graphics);
     if (graphics) settings.graphics = graphics;
     for (const key of ['steering', 'deadZone', 'volume', 'music'] as const) {

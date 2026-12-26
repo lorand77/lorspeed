@@ -19,6 +19,7 @@ import { summarise } from '../src/sim/stageIndex.ts';
 import type { StageSummary } from '../src/sim/stageIndex.ts';
 import { ROOT } from './config.ts';
 import type { Logger } from './log.ts';
+import { factsOf } from './runs.ts';
 import type { StageFacts } from './runs.ts';
 
 /** How often to look whether a stage must be made, ms. */
@@ -57,7 +58,7 @@ export function createDaily({ dir, log, now = Date.now, make = runTool(dir) }: D
     if (known) return known;
     if (!existsSync(fileOf(day))) return undefined;
     const data = JSON.parse(readFileSync(fileOf(day), 'utf8')) as StageData;
-    const entry = { facts: { id, name: data.name, start: data.start, checkpoints: data.checkpoints }, summary: summarise(data) };
+    const entry = { facts: { ...factsOf(data), id }, summary: summarise(data) };
     loaded.set(id, entry);
     return entry;
   };

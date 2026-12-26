@@ -3,7 +3,7 @@ import type { Gamepad } from '../input/gamepad.ts';
 import type { Account } from '../net/account.ts';
 import { isBrave, needsHomeScreen } from '../phone.ts';
 import { loadBest } from '../records.ts';
-import { GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts';
+import { GHOSTS, GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts';
 import { dayOfDaily } from '../sim/daily.ts';
 import type { StageSummary } from '../sim/stageIndex.ts';
 import { boardTable, esc } from './board.ts';
@@ -63,8 +63,9 @@ const BENEFITS = [
 
 /** The settings that are only on or off. */
 const isSwitch = (id: keyof Settings) => id === 'vibration' || id === 'minimap' || id === 'autoGas';
-/** The settings that are one of two. */
-const isPair = (id: keyof Settings) => id === 'gearbox' || id === 'touchSteering';
+/** The settings that are one of a few, with no more or less about them. */
+const isChoice = (id: keyof Settings) => id === 'gearbox' || id === 'touchSteering' || id === 'ghost';
+const GHOST_NAMES: Record<Settings['ghost'], string> = { best: 'Your best', top: 'The #1', off: 'Off' };
 type SettingRow = { id: keyof Settings; label: string; note: string };
 const SETTING_ROWS: SettingRow[] = [
   { id: 'touchSteering', label: 'Steer by', note: 'Tilt: turn the phone like a steering wheel. Slider: slide your left thumb, a little or a lot; it works lying down too.' },
@@ -74,6 +75,7 @@ const SETTING_ROWS: SettingRow[] = [
   { id: 'gearbox', label: 'Gearbox', note: 'Automatic changes gear for you. Manual: RB or E shifts up, LB or Q shifts down, and the game never shifts for you; the gear turns orange when it is time to shift up, blue to shift down. Counts from the next start; the leaderboards show which one you used.' },
   { id: 'graphics', label: 'Graphics', note: 'Low for the Xbox, old tablets and weak laptops, Medium for phones and most computers, High for strong PCs, Ultra for gaming PCs (shadows and full trees far out). Changes how far detail reaches, the grass, shadows and sharpness.' },
   { id: 'minimap', label: 'Minimap', note: 'The round map while driving: the road ahead, with the next checkpoint.' },
+  { id: 'ghost', label: 'Ghost', note: 'A see-through car that drives a recorded run beside you: your best on the stage (the #1’s until you have one), or always the leaderboard’s #1. You can’t bump into it.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },
   { id: 'volume', label: 'Volume', note: 'All game sound, the music too.' },
   { id: 'music', label: 'Music', note: 'Loud at the start and the finish, quiet on the road, so you hear the engine and the tyres. 0 turns it off.' },
@@ -351,7 +353,7 @@ export class Menus {
         return;
       case 'settings': {
         const { id } = this.#settingRow();
-        if (isSwitch(id) || isPair(id)) this.#change(1);
+        if (isSwitch(id) || isChoice(id)) this.#change(1);
         else if (id === 'graphics') {
           // A turns the presets round (left/right step through them).
           this.#settings.graphics = GRAPHICS[(GRAPHICS.indexOf(this.#settings.graphics) + 1) % GRAPHICS.length];
@@ -373,6 +375,7 @@ export class Menus {
     if (row.id === 'vibration' || row.id === 'minimap' || row.id === 'autoGas') s[row.id] = !s[row.id];
     else if (row.id === 'touchSteering') s.touchSteering = s.touchSteering === 'tilt' ? 'slider' : 'tilt';
     else if (row.id === 'gearbox') s.gearbox = s.gearbox === 'manual' ? 'automatic' : 'manual';
+    else if (row.id === 'ghost') s.ghost = GHOSTS[(GHOSTS.indexOf(s.ghost) + direction + GHOSTS.length) % GHOSTS.length];
     else if (row.id === 'graphics') s.graphics = GRAPHICS[Math.min(GRAPHICS.length - 1, Math.max(0, GRAPHICS.indexOf(s.graphics) + direction))];
     else {
       const r = SETTING_RANGES[row.id];
@@ -718,6 +721,7 @@ export class Menus {
       if (row.id === 'vibration' || row.id === 'minimap' || row.id === 'autoGas') value = s[row.id] ? 'On' : 'Off';
       else if (row.id === 'touchSteering') value = s.touchSteering === 'tilt' ? 'Tilt' : 'Slider';
       else if (row.id === 'gearbox') value = s.gearbox === 'manual' ? 'Manual' : 'Automatic';
+      else if (row.id === 'ghost') value = GHOST_NAMES[s.ghost];
       else if (row.id === 'graphics') {
         value = s.graphics[0].toUpperCase() + s.graphics.slice(1);
         fill = GRAPHICS.indexOf(s.graphics) / (GRAPHICS.length - 1);
@@ -727,7 +731,7 @@ export class Menus {
         value = row.id === 'steering' ? String(s.steering) : row.id === 'music' && s.music === 0 ? 'Off' : `${s[row.id]} %`;
         fill = (s[row.id] - r.min) / (r.max - r.min);
       }
-      const bar = isSwitch(row.id) || isPair(row.id) ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;
+      const bar = isSwitch(row.id) || isChoice(row.id) ? '' : `<div class="bar"><div style="width:${(fill * 100).toFixed(0)}%"></div></div>`;
       return `<div class="setting${i === focus ? ' focus' : ''}" data-i="${i}">
         <div class="label">${row.label}</div>
         <div class="value"><span class="arrow" data-step="-1">‹</span><span class="v">${value}</span><span class="arrow" data-step="1">›</span></div>${bar}</div>`;

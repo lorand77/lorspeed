@@ -139,6 +139,38 @@ export class CarView {
     return new CarView(model, state);
   }
 
+  /**
+   * The whole car as one shape, only points and which way they face (no colours or pictures), the
+   * wheels straight and at rest: the ghost is drawn from it (ghostView.ts). Call before driving.
+   */
+  wholeShape(): THREE.BufferGeometry {
+    this.root.updateMatrixWorld(true);
+    const toCar = this.root.matrixWorld.clone().invert();
+    const points: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+    const v = new THREE.Vector3();
+    const matrix = new THREE.Matrix4();
+    const turn = new THREE.Matrix3();
+    this.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const { position, normal } = (o.geometry as THREE.BufferGeometry).attributes;
+      const index = (o.geometry as THREE.BufferGeometry).index;
+      const first = points.length / 3;
+      turn.getNormalMatrix(matrix.multiplyMatrices(toCar, o.matrixWorld));
+      for (let i = 0; i < position.count; i++) {
+        points.push(...v.fromBufferAttribute(position, i).applyMatrix4(matrix));
+        normals.push(...v.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize());
+      }
+      for (let i = 0; i < (index?.count ?? position.count); i++) indices.push(first + (index ? index.getX(i) : i));
+    });
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    shape.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    shape.setIndex(indices);
+    return shape;
+  }
+
   /** After each simulation tick. */
   push(state: CarState): void {
     const older = this.#prev;

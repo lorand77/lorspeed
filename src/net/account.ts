@@ -24,7 +24,9 @@ export type BoardRow = { rank: number; username: string; device: string; gearbox
 export type Board = { total: number; top: BoardRow[]; me: BoardRow | null; near: BoardRow[] };
 export type ServerBest = { time: number; splits: number[]; rank: number; total: number };
 /** A finished run, as posted. */
-export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: Device; gearbox: Gearbox };
+export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: Device; gearbox: Gearbox; ghost?: string };
+/** A recorded drive on the server: its time, and the drive as text (src/sim/ghost.ts). */
+export type ServerGhost = { time: number; data: string; rank?: number; username?: string; me?: true };
 export type Posted = {
   improved: boolean;
   best: { time: number; splits: number[] };
@@ -214,6 +216,13 @@ export class Account {
       return this.#boards.get(stageId)?.value ?? cached?.value;
     }
     return cached.value;
+  }
+
+  /** The drive of the player's best on a stage (logged in), or of the fastest on its leaderboard. */
+  async ghost(stageId: string, whose: 'me' | 'top'): Promise<ServerGhost | null> {
+    if (!this.online || (whose === 'me' && !this.user)) return null;
+    const r = await call<{ ghost: ServerGhost | null }>('GET', `/api/ghosts/${encodeURIComponent(stageId)}/${whose}`);
+    return r.ok ? r.value.ghost : null;
   }
 
   /** Where a guest's time would rank: "That would be #N of M". */

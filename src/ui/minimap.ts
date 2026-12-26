@@ -25,6 +25,7 @@ const TURN_RATE = 10;
 
 const INK = 'rgba(12, 16, 22, 0.85)';
 const ACCENT = '#ffb020';
+const GHOST = '#9fd8ff';
 
 /**
  * From metres in the world (x, z away from the car) to map units (right, down) away from it, when
@@ -53,8 +54,8 @@ export class Minimap {
     this.#upX = this.#upZ = 0;
   }
 
-  /** The car at (x, z), facing (faceX, faceZ), `progress` m along the road; `dt` s since the last frame. */
-  draw(stage: Stage, progress: number, x: number, z: number, faceX: number, faceZ: number, dt: number): void {
+  /** The car at (x, z), facing (faceX, faceZ), `progress` m along the road; `dt` s since the last frame; the ghost, if any. */
+  draw(stage: Stage, progress: number, x: number, z: number, faceX: number, faceZ: number, dt: number, ghost: { x: number; z: number } | null = null): void {
     const ctx = this.#ctx;
     // Sharp on dense screens; checked here, as moving the window to another screen changes it.
     const pixels = Math.round(SIZE * Math.min(2, window.devicePixelRatio));
@@ -117,6 +118,18 @@ export class Minimap {
         ctx.setLineDash([]);
       }
     });
+
+    // The ghost: a dot, under the car's arrow.
+    if (ghost) {
+      const [right, down] = toMap(ghost.x - x, ghost.z - z, upX, upZ);
+      ctx.beginPath();
+      ctx.arc(CAR_X + right, CAR_Y + down, 5.5, 0, 2 * Math.PI);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.fillStyle = GHOST;
+      ctx.fill();
+    }
 
     // The car: an arrow pointing where it faces.
     const [fx, fy] = toMap(faceX, faceZ, upX, upZ);

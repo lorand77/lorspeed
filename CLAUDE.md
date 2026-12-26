@@ -108,10 +108,12 @@ src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2
               (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
-              drives the stage, fps results at the finish: the device benchmark)
+              drives the stage, fps results at the finish: the device benchmark); &ghost=1.5 (with
+              demo or bench: race the autopilot's own drive, started 1.5 s earlier)
 src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
               controls, HUD, applies settings, vibration; the frame loop
 src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now);
+src/ghosts.ts  which ghost to race: your best or the leaderboard's #1;
 src/bench.ts  the benchmark mode's measurements (?bench=1); src/wakeLock.ts  keeps the screen
               awake while driving
 diag.html + src/diag.ts  temporary Xbox diagnostics page (/diag.html: device facts, the game
@@ -121,7 +123,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               drivetrain.ts (engine, automatic and manual gearbox), world.ts (SimWorld: tick, restart,
               reset), ground.ts (shapes the physics is built from), stage.ts (stage file,
               road queries, terrain heights), stageIndex.ts (summaries for stage select),
-              run.ts (countdown, clock, checkpoints, resets), autopilot.ts (simple driver
+              run.ts (countdown, clock, checkpoints, resets), ghost.ts (a drive recorded, as text, played back), autopilot.ts (simple driver
               for tests and demos; a brisk pace for the cut check), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
@@ -130,6 +132,7 @@ src/render/   Three.js: environment.ts (renderer, sky, sun, Ultra's cascaded sha
               start/finish), sceneryView.ts (trees, vines, grass, houses, walls, rails:
               instanced, in squares, near/far versions), bakedShadows.ts (the scenery's shadows
               as shapes on the ground, made while loading), tyreEffects.ts (skid marks, smoke),
+              ghostView.ts (the ghost car and its name tag),
               quality.ts (graphics presets: low, medium, high, ultra), switches.ts (?off=… debugging switches),
               groundView.ts (test ground)
 src/phone.ts  what a phone needs: touch device or not, full screen, held upright, Home Screen
