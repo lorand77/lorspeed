@@ -38,6 +38,16 @@ pm2 restart lorspeed
 pm2 monit                       # live CPU, memory, logs
 ```
 
+pm2 runs `node` directly, with its own copy of the `start` command in `package.json` (`npm start`
+would keep npm in memory beside the game). A deploy doesn't change that copy, so when `start`
+changes, after deploying (the game is down for a few seconds):
+
+```sh
+cd ~/lorspeed && pm2 delete lorspeed && pm2 start node --name lorspeed -- --env-file-if-exists=.env server/index.ts
+pm2 list                        # "online"? then:
+pm2 save                        # or the old command comes back after a reboot
+```
+
 ## Updating Node and pm2
 
 Node and the global pm2 are shared with the other apps on the machine; update them as in

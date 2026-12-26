@@ -245,7 +245,10 @@ Port 3003 **must stay closed** in the EC2 firewall: only Caddy reaches it.
 ### Run it under pm2
 
 ```sh
-pm2 start npm --name lorspeed -- start
+# node directly, not `npm start`: npm would stay in memory beside the game.
+# The same command as "start" in package.json: when that changes, `pm2 delete` it,
+# start it again with the new command, then `pm2 save`.
+pm2 start node --name lorspeed -- --env-file-if-exists=.env server/index.ts
 pm2 save
 pm2 startup     # prints a `sudo env PATH=... pm2 startup ... -u lorspeed --hp /home/lorspeed` line: run that as ubuntu
 pm2 list        # lorspeed "online"
