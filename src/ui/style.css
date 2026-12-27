@@ -1305,6 +1305,52 @@ canvas {
   font-weight: 700;
 }
 
+/* Your car: a row of paint cards under the car, which is not dimmed here. */
+.menus .paints {
+  position: absolute;
+  left: 72px;
+  right: 72px;
+  bottom: 92px;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 8px;
+  max-width: 1400px;
+}
+
+.menus .paint {
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: rgba(12, 16, 22, 0.72);
+  cursor: pointer;
+}
+
+.menus .paint.focus {
+  border-color: var(--accent);
+  transform: translateY(-10px);
+}
+
+.menus .paint i {
+  display: block;
+  height: 62px;
+}
+
+.menus .paint span {
+  display: block;
+  padding: 6px 2px 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* A narrow window (a tablet held upright): two rows. */
+@media (max-width: 1000px) and (min-height: 501px) {
+  .menus .paints {
+    grid-template-columns: repeat(6, 1fr);
+    row-gap: 16px;
+  }
+}
+
 /* Terms & Privacy: one page of text, a comfortable line long. */
 .menus .legal {
   position: absolute;
@@ -1801,9 +1847,9 @@ button.btn {
 }
 
 /* A low window (720p, a small laptop's browser): the main menu's rows closer together. */
-@media (min-height: 501px) and (max-height: 770px) {
+@media (min-height: 501px) and (max-height: 800px) {
   .sidebar.with-chip .item {
-    padding: 8px 40px;
+    padding: 6px 40px;
   }
 }
 
@@ -1825,9 +1871,15 @@ button.btn {
   }
 }
 
-@media (min-height: 501px) and (max-height: 630px) {
+@media (min-height: 501px) and (max-height: 665px) {
   .sidebar.with-chip .item {
     padding: 3px 40px;
+  }
+}
+
+@media (min-height: 501px) and (max-height: 605px) {
+  .sidebar.with-chip .item {
+    padding: 0 40px;
   }
 }
 
@@ -2132,6 +2184,31 @@ button.btn {
     left: var(--left);
     right: var(--right);
     columns: 1;
+  }
+
+  .menus .paints {
+    left: var(--left);
+    right: var(--right);
+    bottom: 10px;
+    gap: 4px;
+  }
+
+  .menus .paint {
+    border-width: 2px;
+    border-radius: 8px;
+  }
+
+  .menus .paint i {
+    height: 34px;
+  }
+
+  .menus .paint span {
+    display: grid;
+    place-items: center;
+    height: 26px;
+    padding: 2px 0;
+    font-size: 10.5px;
+    line-height: 1.15;
   }
 
   .menus .legal {

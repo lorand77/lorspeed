@@ -5,8 +5,7 @@ import carUrl from '../../assets/cars/asti-stradale-89.glb?url';
 import type { CarState } from '../sim/car.ts';
 import { CAR } from '../sim/tuning.ts';
 
-/** The car's paint until the colour picker exists (milestone 5). */
-export const DEFAULT_PAINT = '#1e5bd8';
+/** The body's material: its colour is the paint (paints.ts). */
 const PAINT_MATERIAL = 'APGRPA89_Bodymat';
 /** Parody badges and number plates: hidden until the asset tool removes them. */
 
@@ -88,10 +87,12 @@ export class CarView {
   readonly #jiggleQ = new THREE.Quaternion();
   readonly root = new THREE.Group();
   readonly #wheels: WheelRig[] = [];
+  readonly #paint: THREE.MeshStandardMaterial;
   #prev: Snapshot;
   #curr: Snapshot;
 
-  private constructor(model: THREE.Object3D, state: CarState) {
+  private constructor(model: THREE.Object3D, state: CarState, paint: THREE.MeshStandardMaterial) {
+    this.#paint = paint;
     this.root.add(model);
     for (const w of CAR.wheels) {
       const wheel = model.getObjectByName(`AstiStradale89_WheelStock_${w.name}`);
@@ -115,19 +116,20 @@ export class CarView {
     this.update(1);
   }
 
-  static async load(state: CarState, paint = DEFAULT_PAINT): Promise<CarView> {
+  static async load(state: CarState): Promise<CarView> {
     const gltf = await new GLTFLoader().loadAsync(carUrl);
     // The model's own frame (node "RootNode") is the car's: +x forward, +y up. Its parents only
     // convert from the modelling tool's axes (and add a tiny tilt), so take RootNode on its own.
     const model = gltf.scene.getObjectByName('RootNode');
     if (!model) throw new Error('Car model: RootNode not found');
     model.removeFromParent();
+    let paint: THREE.MeshStandardMaterial | null = null;
     model.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.castShadow = true;
       o.receiveShadow = true;
       const material = o.material as THREE.MeshStandardMaterial;
-      if (material.name === PAINT_MATERIAL) material.color.set(paint);
+      if (material.name === PAINT_MATERIAL) paint = material;
       // Once a picture is on the graphics card, free the browser's decoded copy (memory: the Xbox).
       for (const value of Object.values(material)) {
         if (value instanceof THREE.Texture && typeof ImageBitmap !== 'undefined' && value.image instanceof ImageBitmap) {
@@ -136,7 +138,13 @@ export class CarView {
         }
       }
     });
-    return new CarView(model, state);
+    if (!paint) throw new Error('Car model: paint not found');
+    return new CarView(model, state, paint);
+  }
+
+  /** The body's colour, "#rrggbb": seen from the next frame on. */
+  setPaint(colour: string): void {
+    this.#paint.color.set(colour);
   }
 
   /**

@@ -67,7 +67,8 @@ Two stages on Medium, Low, and a vineyard from above:
 
 ## The car
 
-The Asti Stradale '89. The paint colour is set from code, and the player picks it.
+The Asti Stradale '89. The player picks one of 12 colours (`src/render/paints.ts`), all tried in the
+Tuscan light. Silver is darker than real silver paint: in the sun it looked white.
 
 ![Paint colours](images/car-colours.png)
 
@@ -207,6 +208,12 @@ of the controller, keyboard or phone, dim, with its buttons in the accent colour
 they are with the player's settings (tilt or slider, automatic gas).
 
 ![Controls](images/menu-controls.png)
+
+**Your car** (chosen 2026-12-27 from four layouts): the one menu screen that doesn't dim the scene. Twelve
+paint cards with their names in a row under the car (two rows on a tablet held upright), the chosen one
+raised with an accent border. Moving onto a card paints the car and keeps the colour; with the mouse, a click.
+
+![Your car](images/menu-car.png)
 
 **Terms & Privacy** (chosen 2026-12-27 from pictures): one panel of text, at most 860 px wide, with tabs
 at the top right as on Controls; up and down scroll. Two small underlined links, Terms and Privacy, at the

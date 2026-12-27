@@ -106,7 +106,7 @@ Folders not created yet are marked *(later)*.
 index.html    the page Vite serves and builds; loads src/main.ts
 src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2 drives it
               straight away (test: the test ground; daily: the Daily Stage, needs npm start), ?debug=1 (information line, I toggles
-              it); for screenshots ?menu=stages|boards|account|controls|settings|credits|legal|pause, ?demo=20&cam=bonnet
+              it); for screenshots ?menu=stages|boards|car|account|controls|settings|credits|legal|pause, ?demo=20&cam=bonnet
               (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
@@ -129,7 +129,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               for tests and demos; a brisk pace for the cut check), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), roadside.ts (posts and flags the car knocks over, the banners' solid poles), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
-src/render/   Three.js: environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
+src/render/   Three.js: paints.ts (the car's colours), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
               start/finish), polesView.ts (posts and checkpoint flags, standing or knocked over), sceneryView.ts (trees, vines, grass, houses, walls, rails:
               instanced, in squares, near/far versions), bakedShadows.ts (the scenery's shadows
@@ -145,7 +145,7 @@ src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.t
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
               logged in, guest or offline)
 src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map), menus.ts (main with the account chip,
-              stage select, leaderboards, account, controls, settings, credits, terms & privacy, pause),
+              stage select, leaderboards, your car, account, controls, settings, credits, terms & privacy, pause),
               legal.ts (loads the two texts from public/ for the menus), controlsHelp.ts (the
               Controls screen: what every button does, the device drawings), board.ts (the
               leaderboard table), prompts.ts (button prompts), credits.ts, errors.ts (the error

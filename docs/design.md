@@ -58,7 +58,10 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   midnight UTC, rotating through the released regions *(default)*.
 - **Stage names:** real place names, e.g. Tuscany: Val d'Orcia, Crete Senesi, Chianti, Montalcino *(default)*.
 - **Car:** one fictional car at first, the **Asti Stradale '89** (see §6). The player picks the paint
-  colour from a palette; liveries (stripes, numbers) later *(default)*.
+  colour from **12 fixed colours** (`src/render/paints.ts`) on the **Your car** screen (chosen 2026-12-27);
+  it is kept in the browser with the settings until those move to the account. Ghosts keep their own look.
+  Liveries (stripes, numbers) later. *(Not chosen: a row in Settings, where the car is dimmed; colours
+  in the main menu itself; sliders for any colour.)*
 - **Sound:** engine (pitch follows RPM), tyres and wind. Engine *(chosen by ear in
   milestone 1, over a synthesised engine and a single pitched loop)*: six real loops of a
   4-cylinder on a dynamometer (on and off throttle at ~1000, 2500 and 6300 rpm, distant

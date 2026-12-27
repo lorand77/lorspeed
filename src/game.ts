@@ -13,6 +13,7 @@ import { loadBest, recordRun, type Best } from './records.ts';
 import { KeepAwake } from './wakeLock.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
 import { CarView } from './render/carView.ts';
+import { paintOf } from './render/paints.ts';
 import { createRenderer, Environment, graphicsCardName } from './render/environment.ts';
 import { GhostView } from './render/ghostView.ts';
 import { buildGroundView } from './render/groundView.ts';
@@ -319,6 +320,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   /** The graphics preset the current drawing was made with. */
   let drawnWith = settings.graphics;
   const applySettings = () => {
+    carView.setPaint(paintOf(settings.paint).colour);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().pixelRatio));
     environment.setQuality(quality());
     environment.prepareMaterials(scene);

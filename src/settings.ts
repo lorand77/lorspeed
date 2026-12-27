@@ -4,6 +4,7 @@
  */
 
 import type { TouchSteering } from './input/touch.ts';
+import { type PaintId, PAINTS } from './render/paints.ts';
 import type { QualityName } from './render/quality.ts';
 
 export const GRAPHICS: QualityName[] = ['low', 'medium', 'high', 'ultra'];
@@ -14,6 +15,8 @@ export const GHOSTS = ['best', 'top', 'off'] as const;
 export type GhostChoice = (typeof GHOSTS)[number];
 
 export type Settings = {
+  /** The car's colour (src/render/paints.ts). */
+  paint: PaintId;
   /** Graphics preset (src/render/quality.ts). */
   graphics: QualityName;
   /** Controller vibration (Chrome and Edge only). */
@@ -37,7 +40,7 @@ export type Settings = {
   music: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { graphics: 'medium', vibration: true, minimap: true, ghost: 'best', gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
+export const DEFAULT_SETTINGS: Settings = { paint: 'blue', graphics: 'medium', vibration: true, minimap: true, ghost: 'best', gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -62,6 +65,8 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
     if (saved.touchSteering === 'slider') settings.touchSteering = 'slider';
     const ghost = GHOSTS.find((g) => g === saved.ghost);
     if (ghost) settings.ghost = ghost;
+    const paint = PAINTS.find((p) => p.id === saved.paint);
+    if (paint) settings.paint = paint.id;
     const graphics = GRAPHICS.find((g) => g === saved.graphics);
     if (graphics) settings.graphics = graphics;
     for (const key of ['steering', 'deadZone', 'volume', 'music'] as const) {

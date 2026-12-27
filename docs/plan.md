@@ -188,7 +188,7 @@ generated stage, sign up, post the time and race a ghost, on PC and on Xbox.
 - [ ] 5 fixed Tuscany stages (hand-picked seeds, real place names).
 - [ ] Headless AI driver (tools/) at several skill levels: rejects undrivable stages and sets
       gold/silver/bronze times; medal gaps in the checkpoint panel and finish screen.
-- [ ] Paint colour picker.
+- [x] Paint colour picker (the Your car screen: 12 colours, kept in the browser).
 - [ ] Credits page (every CC-BY asset).
 - [ ] Polish pass with the user on all screens; the benchmark set (design.md §7) plus a quick
       play on the other devices.

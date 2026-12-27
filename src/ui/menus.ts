@@ -1,6 +1,7 @@
 import { byTouch, type Controls, type Device, type Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
 import type { Account } from '../net/account.ts';
+import { PAINTS } from '../render/paints.ts';
 import { isBrave, needsHomeScreen } from '../phone.ts';
 import { loadBest } from '../records.ts';
 import { GHOSTS, GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts';
@@ -13,7 +14,7 @@ import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
 import { LEGAL, LEGAL_PAGES, type LegalPage, legalPageOf, legalText, loadLegal } from './legal.ts';
 
-export type MenuScreen = 'main' | 'stages' | 'boards' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
+export type MenuScreen = 'main' | 'stages' | 'boards' | 'car' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
 /** The account screen's tabs (when logged out). */
 export type AccountTab = 'login' | 'signup';
 
@@ -42,13 +43,14 @@ const MAIN_ITEMS = [
   { id: 'daily', label: 'Daily Stage', note: 'One new stage a day for everyone' },
   { id: 'stages', label: 'Stages', note: 'Drive any stage against your best time' },
   { id: 'boards', label: 'Leaderboards', note: 'The fastest times on every stage' },
+  { id: 'car', label: 'Your car', note: 'Choose its colour' },
   CONTROLS_ITEM,
   { id: 'settings', label: 'Settings', note: 'Steering, graphics and sound' },
   { id: 'credits', label: 'Credits', note: 'The people behind the car, music and fonts' },
 ] as const;
 /** The main menu's small links under its items: their first row (the account chip is row 0). */
 const FIRST_LINK = MAIN_ITEMS.length + 1;
-const LEGAL_LINKS: Record<LegalPage, string> = { terms: 'Terms', privacy: 'Privacy' };
+const LINKS = [{ id: 'terms', label: 'Terms' }, { id: 'privacy', label: 'Privacy' }] as const;
 
 const CAMERA_ITEM = { id: 'camera', label: 'Change camera', note: 'Behind the car or on the bonnet' } as const;
 const PAUSE_ITEMS = [
@@ -75,7 +77,7 @@ const isSwitch = (id: keyof Settings) => id === 'vibration' || id === 'minimap' 
 /** The settings that are one of a few, with no more or less about them. */
 const isChoice = (id: keyof Settings) => id === 'gearbox' || id === 'touchSteering' || id === 'ghost';
 const GHOST_NAMES: Record<Settings['ghost'], string> = { best: 'Your best', top: 'The #1', off: 'Off' };
-type SettingRow = { id: keyof Settings; label: string; note: string };
+type SettingRow = { id: Exclude<keyof Settings, 'paint'>; label: string; note: string };
 const SETTING_ROWS: SettingRow[] = [
   { id: 'touchSteering', label: 'Steer by', note: 'Tilt: turn the phone like a steering wheel. Slider: slide your left thumb, a little or a lot; it works lying down too.' },
   { id: 'autoGas', label: 'Automatic gas', note: 'The car drives by itself: you only steer and brake. It stops pushing while you brake.' },
@@ -111,7 +113,7 @@ export class Menus {
   #screen: MenuScreen | null = null;
   /** Screens to go back to. */
   #stack: MenuScreen[] = [];
-  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, account: 1, controls: 0, settings: 0, credits: 0, legal: 0, pause: 0 };
+  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, car: 0, account: 1, controls: 0, settings: 0, credits: 0, legal: 0, pause: 0 };
   #device: Device = 'keyboard';
   #pauseLabel = '';
   /** The Controls screen's tab. */
@@ -139,7 +141,8 @@ export class Menus {
     this.#root.addEventListener('mousemove', (e) => {
       if (this.#finger) return;
       const row = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
-      if (row && this.#screen && Number(row.dataset.i) !== this.#focus[this.#screen]) {
+      // (Not on Your car: only a click paints it.)
+      if (row && this.#screen && this.#screen !== 'car' && Number(row.dataset.i) !== this.#focus[this.#screen]) {
         this.#focus[this.#screen] = Number(row.dataset.i);
         this.#render();
       }
@@ -171,6 +174,7 @@ export class Menus {
       if (target.closest('[data-confirm]')) return this.#activate();
       // Tapping a stage shows it; a setting's arrows change it.
       if (this.#finger && (this.#screen === 'stages' || this.#screen === 'boards' || this.#screen === 'settings')) return;
+      if (row && this.#screen === 'car') return this.#paint(Number(row.dataset.i));
       if (row) this.#activate();
     });
     // Typing: kept as it is typed, without drawing again (that would lose the cursor).
@@ -251,6 +255,7 @@ export class Menus {
       this.#root.querySelector('.legal')?.scrollBy({ top: nav.up ? -LEGAL_STEP : LEGAL_STEP, behavior: 'smooth' });
       return;
     }
+    if (this.#screen === 'car' && (nav.up || nav.down || nav.left || nav.right)) return this.#movePaint(nav);
     const count = this.#count();
     const f = this.#focus[this.#screen];
     if (nav.up && count > 0) this.#setFocus((f - 1 + count) % count);
@@ -273,6 +278,7 @@ export class Menus {
     this.#screen = screen;
     this.#root.hidden = false;
     if (screen === 'legal') this.#loadLegal();
+    if (screen === 'car') this.#focus.car = PAINTS.findIndex((p) => p.id === this.#settings.paint);
   }
 
   #go(screen: MenuScreen): void {
@@ -295,7 +301,7 @@ export class Menus {
   #count(): number {
     switch (this.#screen) {
       case 'main':
-        return FIRST_LINK + LEGAL_PAGES.length; // the account chip, the items, the small links
+        return FIRST_LINK + LINKS.length; // the account chip, the items, the small links
       case 'pause':
         return this.#pauseItems().length;
       case 'stages':
@@ -350,7 +356,7 @@ export class Menus {
           }
           return;
         }
-        if (i >= FIRST_LINK) return this.#openLegal(LEGAL_PAGES[i - FIRST_LINK]);
+        if (i >= FIRST_LINK) return this.#openLegal(LINKS[i - FIRST_LINK].id);
         const item = MAIN_ITEMS[i - 1];
         if (item.id === 'daily') {
           if (!this.#account.daily) return;
@@ -383,6 +389,8 @@ export class Menus {
         }
         return;
       }
+      case 'car':
+        return this.#back(); // it is painted already
       case 'account':
         if (this.#account.user) void this.#logout();
         else if (FORM_ROWS[i] === 'tabs') this.#setTab(this.#form.tab === 'login' ? 'signup' : 'login');
@@ -407,8 +415,8 @@ export class Menus {
 
   /** Left/right on a setting (and on the main menu's links, and the tabs of the account, Controls and Terms & Privacy screens). */
   #change(direction: number): void {
-    // The main menu's two links are side by side.
-    if (this.#screen === 'main' && this.#focus.main >= FIRST_LINK) return this.#setFocus(direction < 0 ? FIRST_LINK : FIRST_LINK + LEGAL_PAGES.length - 1);
+    // The main menu's links are side by side.
+    if (this.#screen === 'main' && this.#focus.main >= FIRST_LINK) return this.#setFocus(Math.min(this.#count() - 1, Math.max(FIRST_LINK, this.#focus.main + direction)));
     if (this.#screen === 'account' && FORM_ROWS[this.#focus.account] === 'tabs') return this.#setTab(direction < 0 ? 'login' : 'signup');
     if (this.#screen === 'controls') {
       const tabs = this.#helpTabs();
@@ -458,6 +466,7 @@ export class Menus {
     if (screen === 'main' || screen === 'pause') this.#root.innerHTML = this.#sidebar(screen);
     else if (screen === 'stages') this.#root.innerHTML = this.#stageSelect();
     else if (screen === 'boards') this.#root.innerHTML = this.#boards();
+    else if (screen === 'car') this.#root.innerHTML = this.#carScreen();
     else if (screen === 'account') this.#root.innerHTML = this.#accountScreen();
     else if (screen === 'controls') this.#root.innerHTML = this.#controlsScreen();
     else if (screen === 'settings') this.#root.innerHTML = this.#settingsScreen();
@@ -498,7 +507,7 @@ export class Menus {
       })
       .join('');
     const chip = main ? this.#chip(focus === 0) : '';
-    const links = main ? `<div class="links">${LEGAL_PAGES.map((p, n) => `<span class="link${focus === FIRST_LINK + n ? ' focus' : ''}" data-i="${FIRST_LINK + n}">${LEGAL_LINKS[p]}</span>`).join('')}</div>` : '';
+    const links = main ? `<div class="links">${LINKS.map((l, n) => `<span class="link${focus === FIRST_LINK + n ? ' focus' : ''}" data-i="${FIRST_LINK + n}">${l.label}</span>`).join('')}</div>` : '';
     const prompts = screen === 'main' ? [SELECT] : [SELECT, { ...BACK, label: 'Resume' }];
     // Every row is a button already on a touch screen.
     const foot = byTouch(this.#device) ? '' : `<div class="foot">${this.#prompts(prompts)}</div>`;
@@ -857,6 +866,31 @@ export class Menus {
     return `${this.#header('', 'Credits')}
       <div class="credits panel scrolls">${rows}</div>
       <div class="foot">${this.#prompts([BACK])}</div>`;
+  }
+
+  /** Your car: paint cards under the car itself, which is painted as one moves over them. */
+  #carScreen(): string {
+    const focus = this.#focus.car;
+    const paints = PAINTS.map((p, i) => `<div class="paint${i === focus ? ' focus' : ''}" data-i="${i}"><i style="background:${p.colour}"></i><span>${p.name}</span></div>`).join('');
+    return `<div class="header"><div class="title">Your car</div></div>
+      <div class="paints">${paints}</div>
+      <div class="foot">${this.#prompts([{ ...CHANGE, label: 'Colour' }, { ...SELECT, label: 'Done' }, BACK])}</div>`;
+  }
+
+  /** Paints the car, and keeps it. */
+  #paint(i: number): void {
+    this.#settings.paint = PAINTS[i].id;
+    this.#actions.settingsChanged();
+    this.#setFocus(i);
+  }
+
+  /** The d-pad on the colours, however many the screen has beside each other. */
+  #movePaint(nav: Nav): void {
+    const grid = this.#root.querySelector('.paints');
+    const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 1;
+    const step = nav.left ? -1 : nav.right ? 1 : nav.up ? -columns : columns;
+    const i = this.#focus.car + step;
+    if (i >= 0 && i < PAINTS.length) this.#paint(i);
   }
 
   #openLegal(page: LegalPage): void {
