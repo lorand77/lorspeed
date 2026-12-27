@@ -200,5 +200,13 @@ an explanation on the right; the dead-zone and sensitivity rows show a live stic
 
 ![Settings](images/menu-settings.png)
 
+**Controls** (chosen 2026-12-27 from five mockups in `prototype/help/`), from the main and the pause
+menu: the actions with their buttons on the left; on the right what the chosen one does, and a drawing
+of the controller, keyboard or phone, dim, with its buttons in the accent colour. Tabs at the top right
+(LB/RB or left/right); it opens on the device used last. On a phone the drawing shows the buttons where
+they are with the player's settings (tilt or slider, automatic gas).
+
+![Controls](images/menu-controls.png)
+
 Prompts at the bottom left, in the style of the finish screen: controller buttons as coloured
 circles (the d-pad as a grey ◂▸ pill) or key caps, after whichever device was used last.

@@ -134,6 +134,10 @@ moves (held: repeats), A / Enter selects, B / Esc goes back; the mouse hovers an
 prompts are drawn in CSS (coloured circles for A B X Y, key caps), as in the HUD mockups, instead
 of Kenney's Input Prompts icons: they match the approved pictures and need no asset.
 
+**Controls screen** (main and pause menu): what every driving button does, a tab per device (Touch only
+where there is a touch screen). Its texts are in `src/ui/controlsHelp.ts`: a changed button is changed
+there too. The I key (information line) is left out: it is for development.
+
 **Later (not planned yet):** a controls-mapping screen, driving assists, phone-as-steering-wheel.
 
 ### Cameras

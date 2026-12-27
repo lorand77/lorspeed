@@ -70,3 +70,16 @@ test('the music swells at the start and the finish and is quiet on the road', ()
   assert.equal(musicLevel({ driving: false, run: null }), menu);
   assert.equal(musicLevel({ driving: true, run: null }), road); // the test ground
 });
+
+test('the Controls screen: every button of every action is lit on the picture, and no other', async () => {
+  const { helpPicture, helpRows } = await import('../src/ui/controlsHelp.ts');
+  const phones = (['tilt', 'slider'] as const).flatMap((steering) => [false, true].map((autoGas) => ({ steering, autoGas })));
+  for (const phone of phones) {
+    for (const device of ['gamepad', 'keyboard', 'touch'] as const) {
+      for (const row of helpRows(device, phone)) {
+        const lit = helpPicture(device, row, phone).split('class="part lit"').length - 1;
+        assert.equal(lit, row.parts.length + (row.or?.length ?? 0), `${device}, ${row.label}, ${JSON.stringify(phone)}`);
+      }
+    }
+  }
+});

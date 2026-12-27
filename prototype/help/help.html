@@ -1,0 +1,136 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Controls help screen mockups (reference only). ?v=table|picture|split|cards|sidebar&d=pad|key
+     npm run shot -- "/prototype/help/help.html?v=split&d=pad" -->
+<style>
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url('/assets/fonts/barlow-semi-condensed-600.woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url('/assets/fonts/barlow-semi-condensed-700.woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 400 700; src: url('/assets/fonts/inter-400-700.woff2'); }
+:root { --accent: #ffb020; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1280px; height: 720px; overflow: hidden; position: relative; font-family: Inter, sans-serif; color: #fff; }
+#bg { position: absolute; inset: 0; background: url(../menus/bg.png) center/cover; }
+.shade { position: absolute; inset: 0; background: rgba(8,12,18,.45); backdrop-filter: blur(2px); }
+.title { font-family: 'Barlow Semi Condensed'; font-weight: 700; }
+.head { position: absolute; left: 72px; right: 72px; top: 56px; display: flex; justify-content: space-between; align-items: center; }
+.head .title { font-size: 44px; line-height: 1.1; text-transform: uppercase; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.tabs { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 700; }
+.tab { padding: 8px 16px; border-radius: 8px; background: rgba(12,16,22,.6); }
+.tab.on { background: var(--accent); color: #1a1200; }
+.foot { position: absolute; left: 72px; bottom: 40px; display: flex; gap: 18px; font-size: 14px; font-weight: 600; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.foot span.p { display: inline-flex; gap: 8px; align-items: center; }
+.panel { position: absolute; background: rgba(12,16,22,.6); backdrop-filter: blur(8px); border-radius: 10px; }
+.g { display: inline-flex; gap: 5px; align-items: center; }
+.pad, .key, .wide { display: inline-grid; place-items: center; height: 24px; font-size: 13px; font-weight: 800; text-shadow: none; }
+.pad { width: 24px; border-radius: 50%; }
+.A { background: #3fae49; } .B { background: #d8403a; } .X { background: #2f6fd6; } .Y { background: #e0b316; color: #222; }
+.wide { min-width: 34px; padding: 0 6px; border-radius: 6px; background: rgba(255,255,255,.85); color: #111; font-size: 11px; }
+.stick { width: 24px; border-radius: 50%; border: 2px solid #fff; font-size: 11px; }
+.key { min-width: 24px; padding: 0 6px; border: 1px solid rgba(255,255,255,.6); border-bottom-width: 3px; border-radius: 5px; font-size: 12px; font-weight: 700; }
+.or { opacity: .55; font-size: 12px; }
+.name { font-weight: 700; } .note { font-size: 13px; opacity: .8; }
+.big .g { zoom: 1.75; }
+svg { display: block; } svg text { font-family: Inter; font-weight: 700; }
+</style>
+</head>
+<body><div id="bg"></div><div id="ui"></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const v = q.get('v') || 'split', d = q.get('d') || 'pad', pad = d === 'pad';
+const ui = document.getElementById('ui');
+const FACE = { A: '#3fae49', B: '#d8403a', X: '#2f6fd6', Y: '#e0b316' };
+// name, note, controller parts, keys (alternatives split by '/')
+const ROWS = [
+  ['Steer', pad ? 'A small movement steers a little' : 'Hold for more; let go to straighten', ['LS'], ['A', 'D', '/', '←', '→']],
+  ['Gas', pad ? 'The further you pull, the more gas' : 'All or nothing', ['RT'], ['W', '/', '↑']],
+  ['Brake / reverse', 'Hold at a standstill to reverse', ['LT'], ['S', '/', '↓']],
+  ['Handbrake', 'Slides the back round tight bends', ['A'], ['Space']],
+  ['Back to the road', 'Costs 5 seconds', ['X'], ['Backspace']],
+  ['Restart', 'From the start line, clock at zero', ['View'], ['R']],
+  ['Change camera', 'Behind the car or on the bonnet', ['Y'], ['C']],
+  ['Look back', 'As long as you hold it', ['B'], ['B']],
+  ['Shift down / up', 'Only with the manual gearbox', ['LB', 'RB'], ['Q', 'E']],
+  ['Pause', 'Resume, settings or quit', ['Menu'], ['Esc']],
+];
+const cap = (k) => k === '/' ? '<span class="or">or</span>'
+  : !pad ? `<span class="key">${k}</span>`
+  : FACE[k] ? `<span class="pad ${k}">${k}</span>`
+  : k === 'LS' ? '<span class="pad stick">L</span>' : `<span class="wide">${k}</span>`;
+const caps = (r) => `<span class="g">${(pad ? r[2] : r[3]).map(cap).join('')}</span>`;
+const parts = (r) => (pad ? r[2] : r[3]).filter((k) => k !== '/');
+const tabs = `<div class="tabs">${pad ? cap('LB') : ''}<span class="tab${pad ? ' on' : ''}">Controller</span><span class="tab${pad ? '' : ' on'}">Keyboard</span>${pad ? cap('RB') : ''}</div>`;
+const prompt = (k, t) => `<span class="p">${cap(k)}${t}</span>`;
+const foot = (more = '') => `<div class="foot">${more}${pad ? prompt('B', 'Back') : prompt('← →', 'Controller / keyboard') + prompt('Esc', 'Back')}</div>`;
+const frame = (body, more) => `<div class="shade"></div><div class="head"><div class="title">Controls</div>${tabs}</div>${body}${foot(more)}`;
+
+/** The controller. lit: parts drawn bright (null = all used ones); focus: parts in the accent colour. */
+function padSvg(focus = []) {
+  const on = (k) => focus.includes(k), dim = focus.length > 0;
+  const st = (k, fill = 'rgba(255,255,255,.85)') => on(k) ? 'fill="#ffb020"' : `fill="${fill}" opacity="${dim ? .38 : 1}"`;
+  const face = (k, x, y) => `<g ${dim && !on(k) ? 'opacity=".38"' : ''}><circle cx="${x}" cy="${y}" r="16" fill="${FACE[k]}" ${on(k) ? 'stroke="#ffb020" stroke-width="5"' : ''}/><text x="${x}" y="${y + 5.5}" text-anchor="middle" font-size="15" fill="${k === 'Y' ? '#222' : '#fff'}">${k}</text></g>`;
+  const box = (k, x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" ${st(k)}/><text x="${x + w / 2}" y="${y + h / 2 + 4.5}" text-anchor="middle" font-size="13" fill="#111">${k}</text>`;
+  const small = (k, x, icon) => `<circle cx="${x}" cy="165" r="11" ${st(k)}/><path d="${icon}" fill="none" stroke="#111" stroke-width="1.6"/>`;
+  return `${box('LT', 165, 14, 62, 40, 12)}${box('RT', 413, 14, 62, 40, 12)}${box('LB', 150, 60, 100, 22, 9)}${box('RB', 390, 60, 100, 22, 9)}
+  <path d="M190 90C140 90 110 120 95 170C75 240 50 320 62 360C72 392 110 392 135 360C160 328 180 300 215 296L425 296C460 300 480 328 505 360C530 392 568 392 578 360C590 320 565 240 545 170C530 120 500 90 450 90Z" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.55)" stroke-width="2.5"/>
+  <circle cx="195" cy="165" r="36" fill="rgba(0,0,0,.35)" stroke="${on('LS') ? '#ffb020' : '#fff'}" stroke-width="3" opacity="${dim && !on('LS') ? .38 : 1}"/><circle cx="195" cy="165" r="22" ${st('LS')}/><path d="M183 165h24M187 160l-5 5 5 5M203 160l5 5-5 5" fill="none" stroke="#111" stroke-width="2"/>
+  <path d="M245 212h20v18h18v20h-18v18h-20v-18h-18v-20h18z" fill="rgba(255,255,255,.14)"/><circle cx="375" cy="240" r="28" fill="rgba(255,255,255,.14)"/>
+  ${small('View', 298, 'M293 161h7v6h-7zM296 164h7v6h-7z')}${small('Menu', 342, 'M337 161h10M337 165h10M337 169h10')}
+  ${face('Y', 445, 133)}${face('X', 413, 165)}${face('B', 477, 165)}${face('A', 445, 197)}`;
+}
+
+/** The keyboard with the game's keys lit. */
+function keySvg(focus = []) {
+  const U = 44, used = new Set(ROWS.flatMap((r) => r[3]).filter((k) => k !== '/')), dim = focus.length > 0;
+  const rows = [
+    [['Esc', 1]], [['`', 1], ...'1234567890-='.split('').map((k) => [k, 1]), ['Backspace', 2]],
+    [['', 1.5], ...'QWERTYUIOP[]'.split('').map((k) => [k, 1]), ['', 1.5]],
+    [['', 1.75], ...'ASDFGHJKL;\''.split('').map((k) => [k, 1]), ['', 2.25]],
+    [['', 2.25], ...'ZXCVBNM,./'.split('').map((k) => [k, 1]), ['', 2.75]],
+    [['', 1.25], ['', 1.25], ['', 1.25], ['Space', 6.25], ['', 1.25], ['', 1.25], ['', 1.25], ['', 1.25]],
+  ];
+  const key = (k, x, y, w) => {
+    const lit = used.has(k), f = focus.includes(k);
+    const fill = f ? '#ffb020' : lit ? `rgba(255,255,255,${dim ? .4 : .88})` : 'rgba(255,255,255,.08)';
+    return `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${U - 4}" rx="6" fill="${fill}"/>${lit ? `<text x="${x + w / 2}" y="${y + U / 2 + 5}" text-anchor="middle" font-size="${k.length > 1 ? 12 : 16}" fill="#111">${k}</text>` : ''}`;
+  };
+  let s = '';
+  rows.forEach((row, i) => { let x = 0; const y = i * U + (i ? 10 : 0); for (const [k, w] of row) { s += key(k, x, y, w * U); x += w * U; } });
+  const ax = 15.5 * U, ay = 4 * U + 10;
+  return s + key('↑', ax + U, ay, U) + ['←', '↓', '→'].map((k, i) => key(k, ax + i * U, ay + U, U)).join('');
+}
+
+if (v === 'table') {
+  const row = (r) => `<div style="display:grid;grid-template-columns:250px 250px 1fr;align-items:center;height:42px;border-bottom:1px solid rgba(255,255,255,.12);font-size:16px"><span class="name">${r[0]}</span>${caps(r)}<span style="opacity:.8;font-size:15px">${r[1]}</span></div>`;
+  ui.innerHTML = frame(`<div class="panel" style="left:72px;right:72px;top:150px;padding:14px 28px 18px">${ROWS.map(row).join('')}</div>`);
+} else if (v === 'picture' && pad) {
+  // Lines from each button to its label. Coordinates are the controller drawing's.
+  const L = [['LT', 2, [[165, 34], [60, 14]], 1], ['LB', 8, [[150, 71], [60, 84]], 1, 'Shift down'], ['LS', 0, [[159, 165], [60, 165]], 1],
+    ['RT', 1, [[475, 34], [580, 14]], 0], ['RB', 8, [[490, 71], [580, 80]], 0, 'Shift up'], ['Y', 6, [[461, 133], [540, 133], [580, 146]], 0],
+    ['B', 7, [[493, 165], [540, 165], [580, 212]], 0], ['A', 3, [[461, 197], [540, 197], [580, 278]], 0], ['X', 4, [[413, 181], [413, 272], [540, 272], [580, 344]], 0]];
+  const lab = (x, y, end, n, note) => `<text x="${x}" y="${y}" text-anchor="${end}" font-size="17" fill="#fff">${n}</text><text x="${x}" y="${y + 18}" text-anchor="${end}" font-size="12.5" style="font-weight:400" fill="#fff" opacity=".8">${note}</text>`;
+  const lines = L.map(([, i, p, left, n]) => `<polyline points="${p.join(' ')}" fill="none" stroke="#ffb020" stroke-width="1.6"/><circle cx="${p[0][0]}" cy="${p[0][1]}" r="3" fill="#ffb020"/>${lab(left ? 50 : 590, p.at(-1)[1] + 2, left ? 'end' : 'start', n || ROWS[i][0], n ? 'Manual gearbox only' : ROWS[i][1])}`).join('');
+  const under = [[298, 5, 'end', 310], [342, 9, 'start', 330]].map(([x, i, end, tx]) => `<path d="M${x} 176V322" stroke="#ffb020" stroke-width="1.6"/><circle cx="${x}" cy="176" r="3" fill="#ffb020"/>${lab(tx, 342, end, ROWS[i][0], i === 5 ? 'Clock at zero' : 'Settings, quit')}`).join('');
+  ui.innerHTML = frame(`<div class="panel" style="left:72px;right:72px;top:140px;height:480px"><svg width="1136" height="480" viewBox="-248 -22 1136 430">${padSvg()}${lines}${under}</svg></div>`);
+} else if (v === 'picture') {
+  ui.innerHTML = frame(`<div class="panel" style="left:72px;right:72px;top:140px;height:480px"><svg width="814" height="276" style="position:absolute;left:161px;top:22px">${keySvg()}</svg>
+    <div style="position:absolute;left:28px;right:28px;top:320px;display:grid;grid-template-columns:repeat(5,1fr);gap:16px 14px">${ROWS.map((r) => `<div>${caps(r)}<div class="name" style="font-size:15px;margin-top:5px">${r[0]}</div></div>`).join('')}</div></div>`);
+} else if (v === 'split') {
+  const f = 4, r = ROWS[f];
+  const list = ROWS.map((r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;height:41px;margin-bottom:5.5px;padding:0 14px;border-radius:10px;border:2px solid ${i === f ? 'var(--accent)' : 'transparent'};background:rgba(12,16,22,${i === f ? .75 : .6});font-size:16px"><span class="name">${r[0]}</span>${caps(r)}</div>`).join('');
+  ui.innerHTML = frame(`<div style="position:absolute;left:72px;top:150px;width:400px">${list}</div>
+    <div class="panel" style="left:510px;right:72px;top:150px;height:460px;padding:22px 26px"><div class="title" style="font-size:38px">${r[0]}</div><div style="font-size:16px;margin-top:6px;opacity:.9">Puts the car back on the road where you left it. Costs 5 seconds.</div>
+    ${pad ? `<svg width="560" height="330" viewBox="30 0 580 400" style="margin:12px auto 0">${padSvg(parts(r))}</svg>` : `<svg width="646" height="219" viewBox="0 0 814 276" style="margin-top:50px">${keySvg(parts(r))}</svg>`}</div>`, prompt(pad ? 'LS' : '↑ ↓', 'Choose'));
+} else if (v === 'cards') {
+  ui.innerHTML = frame(`<div style="position:absolute;left:72px;right:72px;top:150px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px">${ROWS.map((r) => `<div class="panel" style="position:static;height:222px;padding:20px 16px;display:flex;flex-direction:column"><div class="${!pad && r[3].length > 3 ? '' : 'big'}" style="height:84px;display:flex;align-items:center">${caps(r)}</div><div class="name" style="font-size:18px;margin-top:12px">${r[0]}</div><div class="note" style="margin-top:5px;line-height:1.4">${r[1]}</div></div>`).join('')}</div>`);
+} else {
+  ui.innerHTML = `<div style="position:absolute;left:0;top:0;bottom:0;width:480px;background:rgba(10,14,20,.62);backdrop-filter:blur(10px);padding:44px 40px"><div class="title" style="font-size:44px;line-height:1;text-transform:uppercase">Controls</div><div style="margin:18px 0 12px">${tabs}</div>
+    ${ROWS.map((r) => `<div style="display:flex;justify-content:space-between;align-items:center;height:49px;border-bottom:1px solid rgba(255,255,255,.12)"><div><div class="name" style="font-size:16px">${r[0]}</div><div class="note" style="font-size:12px">${r[1]}</div></div>${caps(r)}</div>`).join('')}</div>${foot().replace('class="foot"', 'class="foot" style="left:40px;bottom:20px"')}`;
+}
+await document.fonts.ready;
+await Promise.all([...document.fonts].map((f) => f.load()));
+document.documentElement.dataset.ready = '1';
+</script>
+</body>
+</html>

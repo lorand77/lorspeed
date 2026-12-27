@@ -104,7 +104,7 @@ Folders not created yet are marked *(later)*.
 index.html    the page Vite serves and builds; loads src/main.ts
 src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2 drives it
               straight away (test: the test ground; daily: the Daily Stage, needs npm start), ?debug=1 (information line, I toggles
-              it); for screenshots ?menu=stages|boards|account|settings|credits|pause, ?demo=20&cam=bonnet
+              it); for screenshots ?menu=stages|boards|account|controls|settings|credits|pause, ?demo=20&cam=bonnet
               (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
@@ -143,7 +143,8 @@ src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.t
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
               logged in, guest or offline)
 src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map), menus.ts (main with the account chip,
-              stage select, leaderboards, account, settings, credits, pause), board.ts (the
+              stage select, leaderboards, account, controls, settings, credits, pause), controlsHelp.ts (the
+              Controls screen: what every button does, the device drawings), board.ts (the
               leaderboard table), prompts.ts (button prompts), credits.ts, errors.ts (the error
               panel: errors and a lost graphics context shown on screen; short notices),
               style.css

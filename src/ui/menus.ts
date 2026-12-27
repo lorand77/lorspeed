@@ -7,11 +7,12 @@ import { GHOSTS, GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts'
 import { dayOfDaily } from '../sim/daily.ts';
 import type { StageSummary } from '../sim/stageIndex.ts';
 import { boardTable, esc } from './board.ts';
+import { HELP_NAMES, type HelpDevice, helpCaps, helpPicture, type HelpRow, helpRows, type PhoneSetup } from './controlsHelp.ts';
 import { CREDITS } from './credits.ts';
 import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
 
-export type MenuScreen = 'main' | 'stages' | 'boards' | 'account' | 'settings' | 'credits' | 'pause';
+export type MenuScreen = 'main' | 'stages' | 'boards' | 'account' | 'controls' | 'settings' | 'credits' | 'pause';
 /** The account screen's tabs (when logged out). */
 export type AccountTab = 'login' | 'signup';
 
@@ -28,25 +29,29 @@ export type MenuActions = {
   settingsChanged(): void;
 };
 
-/** A footer prompt: the controller button (a, b, x, y or dir for the d-pad) or key, and what it does. */
+/** A footer prompt: the controller button (a, b, x, y, dir or updown for the d-pad) or key, and what it does. */
 type Prompt = { pad: string; key: string; label: string; back?: true; /** On a touch screen: a button. */ tap?: true };
 const SELECT: Prompt = { pad: 'a', key: 'Enter', label: 'Select' };
 const BACK: Prompt = { pad: 'b', key: 'Esc', label: 'Back', back: true, tap: true };
 const CHANGE: Prompt = { pad: 'dir', key: '← →', label: 'Change' };
+const CHOOSE: Prompt = { pad: 'updown', key: '↑ ↓', label: 'Choose' };
 
+const CONTROLS_ITEM = { id: 'controls', label: 'Controls', note: 'What every button does' } as const;
 const MAIN_ITEMS = [
   { id: 'daily', label: 'Daily Stage', note: 'One new stage a day for everyone' },
-  { id: 'stages', label: 'Stages', note: 'Drive a stage of your choice against your best time' },
+  { id: 'stages', label: 'Stages', note: 'Drive any stage against your best time' },
   { id: 'boards', label: 'Leaderboards', note: 'The fastest times on every stage' },
-  { id: 'settings', label: 'Settings', note: 'Controls, vibration and sound' },
-  { id: 'credits', label: 'Credits', note: 'The people whose car, sounds and fonts are in the game' },
+  CONTROLS_ITEM,
+  { id: 'settings', label: 'Settings', note: 'Steering, graphics and sound' },
+  { id: 'credits', label: 'Credits', note: 'The people behind the car, music and fonts' },
 ] as const;
 
 const CAMERA_ITEM = { id: 'camera', label: 'Change camera', note: 'Behind the car or on the bonnet' } as const;
 const PAUSE_ITEMS = [
   { id: 'resume', label: 'Resume', note: 'Back to the stage' },
   { id: 'restart', label: 'Restart', note: 'From the start line; the clock starts again' },
-  { id: 'settings', label: 'Settings', note: 'Controls, vibration and sound' },
+  CONTROLS_ITEM,
+  { id: 'settings', label: 'Settings', note: 'Steering, graphics and sound' },
   { id: 'quit', label: 'Quit to menu', note: 'Leave this run' },
 ] as const;
 
@@ -102,9 +107,11 @@ export class Menus {
   #screen: MenuScreen | null = null;
   /** Screens to go back to. */
   #stack: MenuScreen[] = [];
-  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, account: 1, settings: 0, credits: 0, pause: 0 };
+  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, account: 1, controls: 0, settings: 0, credits: 0, pause: 0 };
   #device: Device = 'keyboard';
   #pauseLabel = '';
+  /** The Controls screen's tab. */
+  #help: HelpDevice = 'keyboard';
   /** The log-in / sign-up form: what was typed, the answer, and whether it's being sent. */
   readonly #form = { tab: 'signup' as AccountTab, username: '', password: '', error: '', busy: false };
 
@@ -142,6 +149,8 @@ export class Menus {
       if (target.closest('[data-hide-hint]')) return this.#hideHint();
       const tab = target.closest<HTMLElement>('[data-tab]');
       if (tab) return this.#setTab(tab.dataset.tab as AccountTab);
+      const help = target.closest<HTMLElement>('[data-help]');
+      if (help) return this.#setHelp(help.dataset.help as HelpDevice);
       // A click into a text field is the field's (the browser focuses it).
       if (target instanceof HTMLInputElement) return;
       if (target.closest('[data-confirm]')) return this.#activate();
@@ -222,6 +231,7 @@ export class Menus {
     }
     if (this.#screen === 'account' && this.#typing(nav)) return;
     if (this.#screen === 'account' && (nav.prevTab || nav.nextTab)) return this.#setTab(nav.prevTab ? 'login' : 'signup');
+    if (this.#screen === 'controls' && (nav.prevTab || nav.nextTab)) return this.#change(nav.prevTab ? -1 : 1);
     const count = this.#count();
     const f = this.#focus[this.#screen];
     if (nav.up && count > 0) this.#setFocus((f - 1 + count) % count);
@@ -235,6 +245,12 @@ export class Menus {
   }
 
   #show(screen: MenuScreen): void {
+    // Controls opens on the device in use.
+    if (screen === 'controls') {
+      const { device } = this.#controls;
+      this.#help = byTouch(device) ? 'touch' : (device as 'gamepad' | 'keyboard');
+      this.#focus.controls = 0;
+    }
     this.#screen = screen;
     this.#root.hidden = false;
   }
@@ -267,6 +283,8 @@ export class Menus {
         return this.#stages.length;
       case 'account':
         return this.#account.user ? 1 : this.#account.online ? FORM_ROWS.length : 0;
+      case 'controls':
+        return this.#helpRows().length;
       case 'settings':
         return this.#settingRows().length;
       default:
@@ -321,8 +339,7 @@ export class Menus {
         else if (item.id === 'boards') {
           this.#focus.boards = this.#focus.stages;
           this.#go('boards');
-        } else if (item.id === 'settings') this.#go('settings');
-        else if (item.id === 'credits') this.#go('credits');
+        } else this.#go(item.id);
         return;
       }
       case 'pause': {
@@ -330,8 +347,8 @@ export class Menus {
         if (id === 'resume') this.#actions.resume();
         else if (id === 'restart') this.#actions.restart();
         else if (id === 'camera') this.#actions.camera();
-        else if (id === 'settings') this.#go('settings');
-        else this.#actions.quit();
+        else if (id === 'quit') this.#actions.quit();
+        else this.#go(id);
         return;
       }
       case 'stages':
@@ -366,9 +383,13 @@ export class Menus {
     }
   }
 
-  /** Left/right on a setting (and on the account screen's tabs). */
+  /** Left/right on a setting (and on the tabs of the account and Controls screens). */
   #change(direction: number): void {
     if (this.#screen === 'account' && FORM_ROWS[this.#focus.account] === 'tabs') return this.#setTab(direction < 0 ? 'login' : 'signup');
+    if (this.#screen === 'controls') {
+      const tabs = this.#helpTabs();
+      return this.#setHelp(tabs[Math.min(tabs.length - 1, Math.max(0, tabs.indexOf(this.#help) + direction))]);
+    }
     if (this.#screen !== 'settings') return;
     const row = this.#settingRow();
     const s = this.#settings;
@@ -392,7 +413,7 @@ export class Menus {
       return `<div class="prompts">${buttons.reverse().join('')}</div>`;
     }
     const items = list.map((p) => {
-      const text = p.pad === 'dir' ? '◂▸' : p.pad.toUpperCase();
+      const text = p.pad === 'dir' ? '◂▸' : p.pad === 'updown' ? '▴▾' : p.pad.toUpperCase();
       const badge = this.#device === 'gamepad' ? `<span class="pad pad-${p.pad}">${text}</span>` : `<span class="key">${p.key}</span>`;
       return `<span class="prompt"${p.back ? ' data-back' : ''}>${badge}${p.label}</span>`;
     });
@@ -413,6 +434,7 @@ export class Menus {
     else if (screen === 'stages') this.#root.innerHTML = this.#stageSelect();
     else if (screen === 'boards') this.#root.innerHTML = this.#boards();
     else if (screen === 'account') this.#root.innerHTML = this.#accountScreen();
+    else if (screen === 'controls') this.#root.innerHTML = this.#controlsScreen();
     else if (screen === 'settings') this.#root.innerHTML = this.#settingsScreen();
     else this.#root.innerHTML = this.#credits();
     this.#root.querySelectorAll('.scrolls').forEach((e, i) => (e.scrollTop = scrolled[i] ?? 0));
@@ -708,6 +730,46 @@ export class Menus {
     this.#form.username = '';
     this.#openForm('login');
     if (this.#screen === 'account') this.#back();
+  }
+
+  /** The Controls screen's tabs: touch only where there is a touch screen. */
+  #helpTabs(): HelpDevice[] {
+    return this.#controls.touch.available ? ['gamepad', 'keyboard', 'touch'] : ['gamepad', 'keyboard'];
+  }
+
+  /** How the phone is driven: as set, but with the slider where tilt doesn't work. */
+  #phoneSetup(): PhoneSetup {
+    const { touchSteering, autoGas } = this.#settings;
+    return { steering: this.#controls.touch.tiltBlocked ? 'slider' : touchSteering, autoGas };
+  }
+
+  #helpRows(): HelpRow[] {
+    return helpRows(this.#help, this.#phoneSetup());
+  }
+
+  /** Another tab of the Controls screen; the same action stays chosen. */
+  #setHelp(device: HelpDevice): void {
+    if (device === this.#help) return;
+    const { id } = this.#helpRows()[this.#focus.controls];
+    this.#help = device;
+    this.#setFocus(Math.max(0, this.#helpRows().findIndex((r) => r.id === id)));
+  }
+
+  /** Controls (mockup 3 in prototype/help/): the actions, and the chosen one's button on a picture. */
+  #controlsScreen(): string {
+    const focus = this.#focus.controls;
+    const rows = this.#helpRows();
+    const row = rows[focus];
+    const list = rows.map((r, i) => `<div class="setting${i === focus ? ' focus' : ''}" data-i="${i}"><div class="label">${r.label}</div>${helpCaps(this.#help, r)}</div>`).join('');
+    const names = this.#helpTabs();
+    const tabs = names.map((d) => `<div class="help-tab${d === this.#help ? ' on' : ''}" data-help="${d}">${HELP_NAMES[d]}</div>`).join('');
+    const pad = this.#device === 'gamepad';
+    const prompts = pad ? [CHOOSE, BACK] : [CHOOSE, { ...CHANGE, label: names.map((d) => HELP_NAMES[d]).join(' / ') }, BACK];
+    return `${this.#header('', 'Controls')}
+      <div class="help-tabs">${pad ? '<span class="pad pad-lb">LB</span>' : ''}${tabs}${pad ? '<span class="pad pad-rb">RB</span>' : ''}</div>
+      <div class="list settings-list help-list scrolls">${list}</div>
+      <div class="detail panel explain help-detail"><div class="title">${row.label}</div><p>${row.note}</p>${helpPicture(this.#help, row, this.#phoneSetup())}</div>
+      <div class="foot">${this.#prompts(prompts)}</div>`;
   }
 
   #settingsScreen(): string {

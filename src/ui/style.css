@@ -769,7 +769,8 @@ canvas {
   cursor: pointer;
 }
 
-.pad-dir {
+.pad-dir,
+.pad-updown {
   width: 34px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.22);
@@ -1067,6 +1068,191 @@ canvas {
 
 .menus .stick + .note {
   margin-top: 12px;
+}
+
+/* Controls: the actions with their buttons on the left, the chosen one on a picture on the right. */
+.menus .help-tabs {
+  position: absolute;
+  right: 72px;
+  top: 62px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.menus .help-tab {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(12, 16, 22, 0.6);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.menus .help-tab.on {
+  background: var(--accent);
+  color: #1a1200;
+}
+
+/* On a low window the rows come closer together, so all ten stay on screen. */
+.menus .help-list {
+  bottom: 110px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.menus .help-list .setting {
+  flex: 0 1 41px;
+  min-height: 0;
+  box-sizing: border-box;
+  align-content: center;
+  margin: 0;
+  padding: 0 14px;
+}
+
+.menus .help-detail p {
+  max-width: 600px;
+  margin-bottom: 14px;
+}
+
+.menus .help-detail .title {
+  margin-bottom: 4px;
+}
+
+.caps {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.caps .or {
+  font-size: 12px;
+  opacity: 0.55;
+}
+
+.pad-wide {
+  width: auto;
+  min-width: 34px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #111;
+  font-size: 11px;
+}
+
+.pad-stick {
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  font-size: 11px;
+}
+
+.touch-cap {
+  display: inline-grid;
+  place-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* The pictures: dim, the chosen buttons in the accent colour. */
+.menus .help-picture {
+  flex: 1;
+  width: 100%;
+  max-width: 660px;
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.help-picture text {
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.help-picture .part {
+  opacity: 0.4;
+}
+
+.help-picture .part.lit {
+  opacity: 1;
+}
+
+.help-picture .cap {
+  fill: #fff;
+}
+
+.help-picture .lit .cap {
+  fill: var(--accent);
+}
+
+.help-picture .body {
+  fill: rgba(255, 255, 255, 0.1);
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 2.5;
+}
+
+.help-picture .unused {
+  fill: rgba(255, 255, 255, 0.1);
+}
+
+.help-picture .well {
+  fill: rgba(0, 0, 0, 0.35);
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.help-picture .lit .well {
+  stroke: var(--accent);
+}
+
+.help-picture .sign,
+.help-picture .turn {
+  fill: none;
+  stroke: #111;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.help-picture .sign.light {
+  stroke: #fff;
+}
+
+.help-picture .turn {
+  stroke: #fff;
+  stroke-width: 6;
+}
+
+.help-picture .lit .turn {
+  stroke: var(--accent);
+}
+
+.help-picture circle.face-a {
+  fill: #3fae49;
+}
+.help-picture circle.face-b {
+  fill: #d8403a;
+}
+.help-picture circle.face-x {
+  fill: #2f6fd6;
+}
+.help-picture circle.face-y {
+  fill: #e0b316;
+}
+
+.help-picture .lit .face {
+  stroke: var(--accent);
+  stroke-width: 5;
+}
+
+.help-picture text.face-a,
+.help-picture text.face-b,
+.help-picture text.face-x {
+  fill: #fff;
 }
 
 /* Credits: one panel with every asset. */
@@ -1524,6 +1710,21 @@ button.btn {
   }
 }
 
+/* A low window (a small laptop's browser): the main menu's rows closer together. */
+@media (min-height: 501px) and (max-height: 700px) {
+  .sidebar.with-chip {
+    padding-top: 24px;
+  }
+
+  .sidebar.with-chip .item {
+    padding: 7px 40px;
+  }
+
+  .sidebar.with-chip .foot {
+    bottom: 16px;
+  }
+}
+
 /* ---- Small screens: phones held sideways, about 300 px high ----
    The same menus, closer together. Back and Drive move to the top right, lists scroll. */
 @media (max-height: 500px) {
@@ -1776,6 +1977,34 @@ button.btn {
   .menus .stick {
     width: 90px;
     height: 90px;
+  }
+
+  /* Between the heading and the Back button. */
+  .menus .help-tabs {
+    left: calc(var(--left) + 140px);
+    right: auto;
+    top: 13px;
+    gap: 6px;
+  }
+
+  .menus .help-tab {
+    padding: 7px 12px;
+    font-size: 14px;
+  }
+
+  .menus .help-list {
+    width: 290px;
+  }
+
+  .menus .help-list .setting {
+    flex: none;
+    height: 40px;
+    padding: 0 12px;
+  }
+
+  .menus .help-detail {
+    left: calc(var(--left) + 304px);
+    display: flex;
   }
 
   .menus .credits {
