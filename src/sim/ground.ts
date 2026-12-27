@@ -1,3 +1,4 @@
+import type { Pole } from './roadside.ts';
 import type { Surface } from './surfaces.ts';
 
 export type Vec = { x: number; y: number; z: number };
@@ -25,6 +26,8 @@ export type GroundShape =
 
 export type Ground = {
   shapes: GroundShape[];
+  /** Stages: the posts and flags the car knocks over (roadside.ts). */
+  poles?: Pole[];
   /** Where the car starts, and which way it faces (default: +x). */
   start: Vec;
   startRotation?: Rotation;

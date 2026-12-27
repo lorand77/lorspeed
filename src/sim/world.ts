@@ -3,12 +3,13 @@ import { Quaternion, Vector3 } from 'three';
 import { Car } from './car.ts';
 import type { CarInput } from './input.ts';
 import { GRAVITY, loadPhysics, TICK_SECONDS, type Rapier } from './physics.ts';
+import { KnockablePoles } from './roadside.ts';
 import { VERGE_WIDTH, type Surface } from './surfaces.ts';
 import type { Ground } from './ground.ts';
 import { CAR, type CarTuning } from './tuning.ts';
 
 /**
- * Posts and blocks (tree trunks, road posts, walls, rails, buildings) are sorted into squares this
+ * Posts and blocks (tree trunks, the banners' poles, walls, rails, buildings) are sorted into squares this
  * many metres across, and only the squares around the car are in the physics world. Rapier spends
  * a little time on every collider at every step, even on ones that never move: on Tuscany 1, its
  * 7,174 colliders made a step cost 0.73 ms against 0.08 ms for the terrain and road alone
@@ -33,6 +34,8 @@ export class SimWorld {
   readonly world: World;
   readonly ground: Ground;
   readonly car: Car;
+  /** The posts and flags beside the road, and which are knocked over. */
+  readonly poles: KnockablePoles;
   /** Ticks since the start. */
   ticks = 0;
   readonly #surfaces = new Map<number, Surface>();
@@ -102,6 +105,7 @@ export class SimWorld {
     this.#startPosition = new Vector3(ground.start.x, ground.start.y, ground.start.z);
     if (ground.startRotation) this.#startRotation.copy(ground.startRotation);
     this.car = new Car(rapier, this.world, tuning, this.#startPosition, this.#startRotation);
+    this.poles = new KnockablePoles(ground.poles ?? [], tuning);
     this.#updateSquares();
   }
 
@@ -145,11 +149,13 @@ export class SimWorld {
     this.world.step();
     this.car.readState();
     this.ticks++;
+    this.poles.tick(this.car, this.ticks);
   }
 
-  /** Back to the start line, standing still. */
+  /** Back to the start line, standing still, with every post and flag up again. */
   restart(): void {
     this.car.place(this.#startPosition, this.#startRotation);
+    this.poles.restart();
     this.ticks = 0;
   }
 

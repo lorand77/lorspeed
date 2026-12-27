@@ -42,8 +42,8 @@ Round 1 showed the variants the choice was made from:
 | Vineyards near the road | Code: rows of cut-out leaf layers with trunks below (canvas texture), plain boxes far away | ✅ milestone 3; to check with the user |
 | Farmhouses | Code-built Tuscan houses: cream/ochre walls with windows and green shutters (canvas texture), terracotta hip roofs, a barn, sometimes a tower | ✅ milestone 3; to check with the user |
 | Hill towns with a tower | Code, seen as silhouettes | ✅ |
-| Roadside posts (white, black band) every 40 m | Code | ✅ |
-| Checkpoints: a tall feather flag on each side of the road, accent orange, with the number | Code (canvas texture); not solid, like the start and finish banners' poles | ✅ picked (B, 2026-12-24) |
+| Roadside posts (white, black band) every 40 m; they fly off when hit | Code | ✅ |
+| Checkpoints: a tall feather flag on each side of the road, accent orange, with the number | Code (canvas texture); they fall over when hit; the start and finish banners' poles are solid | ✅ picked (B, 2026-12-24) |
 | Stone walls, guard rails | Code, along the road; rails where the land drops beside it | ✅ milestone 3 |
 | Round toy-like shrubs | — | ❌ **rejected** |
 

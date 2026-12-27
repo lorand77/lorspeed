@@ -38,8 +38,13 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   manual that shifts down by itself, an automatic with override, a clutch.)* Good shifting beats
   the automatic by about 1 s on a 90 s stage (measured with the autopilot); the automatic stays as
   it is.
-- **Leaving the road is allowed;** trees and rocks are solid. **Reset to road** costs a 5-second
+- **Leaving the road is allowed;** tree trunks, buildings, walls, rails, vine rows and the start and
+  finish banners' poles are solid. **Reset to road** costs a 5-second
   penalty and puts the car back where it left the road. **No damage** at first *(default)*.
+- **Roadside posts and checkpoint flags are knocked over** *(chosen 2026-12-27, over fixed solid
+  posts, knocking them over at no cost, loose physics objects, and posts that bend and spring back;
+  until then the car went through them)*: each costs 2.5 km/h, with a knock and a short vibration,
+  and stays down until the next start.
 - **Cutting across the fields never pays** *(chosen 2026-12-24, over walls along the road, time
   penalties, and putting the car back on the road automatically, which makes it jump)*. Two zones
   off the asphalt: a **verge** of dry grass 3 m wide, which costs some speed (two wheels on it
@@ -271,7 +276,9 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   spatial hash keeps everything apart and off the road. Saving it in the file means the
   renderer and the physics see exactly the same things and the browser does no placing.
   Colliders are simple: a cylinder per trunk, a box per building, wall, rail or vine-row piece;
-  olive crowns and grass have none. Only those within 100–150 m of the car are in the physics
+  olive crowns and grass have none. The banners' poles are cylinders too; the posts and flags aren't
+  in the physics world: each tick the car's body is checked against those still standing
+  (`src/sim/roadside.ts`), and their flight is only drawn (`src/render/polesView.ts`). Only those within 100–150 m of the car are in the physics
   world (squares of 50 m, `src/sim/world.ts`): Rapier spends time on every collider at every
   step, even still ones, and a stage's ~7,000 made each step ten times dearer (most of each
   frame on the Xbox). Runs come out identical to the tick.

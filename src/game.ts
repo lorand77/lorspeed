@@ -93,8 +93,8 @@ const SETTLE_SECONDS = 1.5;
 const HOLD: CarInput = { ...NO_INPUT, handbrake: true };
 
 /**
- * Vibration (subtle): a light buzz off the road, a thump on landing after a jump, a tap at
- * checkpoints and a longer one at the finish.
+ * Vibration (subtle): a light buzz off the road, a thump on landing after a jump, a knock at a post
+ * or flag hit, a tap at checkpoints and a longer one at the finish.
  */
 const RUMBLE = {
   offRoadEvery: 100, // ms between buzz updates (each lasts a little longer, so they overlap)
@@ -360,6 +360,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let airTicks = 0;
   let landing = 0;
   let offRoad = 0;
+  /** A post or flag knocked over since the last frame: how hard, 0..1 (sound and vibration). */
+  let knocked = 0;
   let nextBuzz = 0;
   // Benchmark mode: who drives and what is measured (both new for each run).
   let autopilot: Autopilot | null = null;
@@ -369,7 +371,9 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const tick = (input: CarInput) => {
     const { sim } = session;
     const state = sim.car.state;
+    const down = sim.poles.knocks.length;
     sim.tick(mode !== 'driving' ? HOLD : run ? run.carInput(input, state) : input);
+    if (sim.poles.knocks.length > down) knocked = Math.min(1, 0.3 + Math.abs(state.speed) / 30);
     carView.push(state);
     if (mode === 'driving') tyres.tick(state, TICK_SECONDS);
     const event = mode === 'driving' ? run?.update(state) : undefined;
@@ -391,6 +395,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     loop.reset();
     airTicks = 0;
     landing = 0;
+    knocked = 0;
   };
 
   /** The ghost for this run, as Settings says; it may come a moment later (from the server). */
@@ -791,6 +796,9 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
         vibrate(0.35 + 0.65 * landing, 0.3, 120 + 180 * landing);
         landing = 0;
         nextBuzz = time + 250;
+      } else if (knocked > 0) {
+        vibrate(0.5 * knocked, 0.6 * knocked, 100);
+        nextBuzz = time + 120;
       } else if (offRoad > 0 && Math.abs(state.speed) > 3 && time >= nextBuzz) {
         // Full already at walking-pace-plus: the fields keep the car slow, and should still shake.
         const strength = offRoad * Math.min(1, Math.abs(state.speed) / 12);
@@ -816,6 +824,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     lap('car');
     if (!replacing) {
       session.view.update(rig.camera.position);
+      // Like the car, drawn between the last two ticks.
+      session.view.updatePoles?.(session.sim.poles.knocks, session.sim.ticks - 1 + alpha);
       lap('scenery');
       if (benchmark) graphicsTimer?.begin();
       renderer.render(scene, rig.camera);
@@ -831,12 +841,14 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       sound.update(state.rpm, state.load);
       world.setMuted(mode !== 'driving' || busy);
       world.update(state);
+      if (knocked > 0) world.knock(knocked);
       const toFinish = run && stage ? stage.data.checkpoints[stage.data.checkpoints.length - 1] - run.progress : 0;
       music.update(musicLevel({
         driving: mode === 'driving' && !busy,
         run: run && { phase: run.phase, sinceGo: run.time - run.penalty, toFinish, sinceFinish: (performance.now() - finishedAt) / 1000 },
       }));
     }
+    knocked = 0;
     lap('sound');
     keepAwake.want(mode === 'driving');
 

@@ -7,6 +7,7 @@
 
 import { Quaternion, Vector3 } from 'three';
 import type { Ground } from './ground.ts';
+import { bannerShapes, knockablePoles } from './roadside.ts';
 import { sceneryShapes, type SceneryData } from './scenery.ts';
 
 /** The file format (assets/stages/*.json). */
@@ -247,7 +248,7 @@ export class Stage {
     return { vertices, indices };
   }
 
-  /** What the physics needs: the terrain grid, the road surface and the solid scenery. */
+  /** What the physics needs: the terrain grid, the road surface, the solid scenery and what stands beside the road. */
   ground(): Ground {
     const t = this.data.terrain;
     const road = this.roadMesh();
@@ -257,7 +258,9 @@ export class Stage {
         { kind: 'heightfield', x0: t.x0, z0: t.z0, cell: t.cell, nx: t.nx, nz: t.nz, heights: this.heights, surface: 'field', look: 'ground' },
         { kind: 'mesh', vertices: road.vertices, indices: road.indices, surface: 'asphalt', look: 'road' },
         ...sceneryShapes(this.data.scenery, (x, z) => this.terrainHeight(x, z)),
+        ...bannerShapes(this),
       ],
+      poles: knockablePoles(this),
       start: start.position,
       startRotation: start.rotation,
       halfSize: 0,

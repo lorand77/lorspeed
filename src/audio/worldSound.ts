@@ -1,11 +1,13 @@
 /**
- * Sounds besides the engine: tyre squeal, wind and grass under the wheels.
+ * Sounds besides the engine: tyre squeal, wind, grass under the wheels, posts knocked over.
  *
  * - Tyre squeal: a recorded loop, louder (and a little higher) the harder the tyres slide on
  *   asphalt.
  * - Wind and grass: made here from noise (random samples) through filters. A filter keeps some
  *   pitches and drops others: wind is noise with the highs cut, opening up with speed; grass is
  *   a narrow band of low-middle noise.
+ * - Knocks (a post or flag hit): made here too, a short hollow tone that drops in pitch, with a
+ *   click of noise on top.
  *
  * Recording: tyre squeal loop by audible-edge (Tom Haigh, CC-BY 3.0), from OpenGameArt.
  */
@@ -22,6 +24,8 @@ import { makeSeamless, rms } from './engineSound.ts';
 const SQUEAL = { from: 2, full: 9, level: 0.18 };
 const WIND = { level: 0.22, fullSpeed: 45 };
 const GRASS = { level: 0.3, fullSpeed: 12 };
+/** A knock: loudness at full strength, its tone's start and end pitch (Hz), how long it rings (s). */
+const KNOCK = { level: 0.7, from: 260, to: 95, rings: 0.16 };
 const SMOOTH = 0.06;
 
 export class WorldSound {
@@ -31,6 +35,7 @@ export class WorldSound {
   readonly #squeal: { gain: GainNode; source: AudioBufferSourceNode; level: number };
   readonly #wind: { gain: GainNode; filter: BiquadFilterNode };
   readonly #grass: { gain: GainNode };
+  readonly #noise: AudioBuffer;
   #muted = false;
 
   private constructor(context: AudioContext, output: AudioNode, squeal: AudioBuffer) {
@@ -42,7 +47,7 @@ export class WorldSound {
     this.#squeal.gain.gain.value = 0;
     this.#squeal.source.connect(this.#squeal.gain).connect(this.#car);
 
-    const noise = noiseBuffer(context);
+    const noise = (this.#noise = noiseBuffer(context));
     const windFilter = context.createBiquadFilter();
     windFilter.type = 'lowpass';
     windFilter.frequency.value = 300;
@@ -85,6 +90,34 @@ export class WorldSound {
 
     const grass = (onGrass / state.wheels.length) * Math.min(1, speed / GRASS.fullSpeed);
     this.#grass.gain.gain.setTargetAtTime(GRASS.level * grass, now, SMOOTH);
+  }
+
+  /** The car knocked something over; `strength` 0..1. */
+  knock(strength: number): void {
+    const c = this.#context;
+    const now = c.currentTime;
+    const fade = (level: number, seconds: number) => {
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(level * strength, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + seconds);
+      gain.connect(this.#car);
+      return gain;
+    };
+    const tone = c.createOscillator();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(KNOCK.from, now);
+    tone.frequency.exponentialRampToValueAtTime(KNOCK.to, now + KNOCK.rings);
+    tone.connect(fade(KNOCK.level, KNOCK.rings));
+    tone.start(now);
+    tone.stop(now + KNOCK.rings);
+    const click = c.createBufferSource();
+    click.buffer = this.#noise;
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1600;
+    click.connect(filter).connect(fade(KNOCK.level, 0.05));
+    click.start(now, Math.random());
+    click.stop(now + 0.05);
   }
 
   /** Off in the menus and on pause. */

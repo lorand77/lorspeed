@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import asphaltUrl from '../../assets/textures/clean_asphalt_diff.jpg?url';
 import grassUrl from '../../assets/textures/grass_ground_diff.jpg?url';
+import { BANNER_POLE, knockablePoles, type Knock } from '../sim/roadside.ts';
 import { fieldAt } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Quality } from './quality.ts';
 import { VERGE_WIDTH } from '../sim/surfaces.ts';
 import { OFF } from './switches.ts';
 import { bakedShadows } from './bakedShadows.ts';
+import { PolesView } from './polesView.ts';
 import { SceneryView } from './sceneryView.ts';
 
 /**
@@ -19,20 +21,19 @@ const CHUNK = 128;
 const GRASS_TILE = 8;
 /** One copy of the road texture covers this length of road, m (one dash and one gap). */
 const ROAD_TILE = 12;
-/** Roadside posts: every this many metres, this far from the road's edge. */
-const POST_SPACING = 40;
-const POST_OFFSET = 1.0;
 
 /** What the game holds of a stage's (or the test ground's) drawing. */
 export type GroundDrawing = {
   root: THREE.Group;
   /** Every frame, with the camera's position (near/far detail). */
   update(camera: THREE.Vector3): void;
+  /** Every frame: the posts and flags knocked over, at this tick count (with a fraction). */
+  updatePoles?(knocks: readonly Knock[], ticks: number): void;
 };
 
 /**
- * Draws a stage: terrain with the field patchwork, road with painted lines, roadside posts,
- * start and finish, the checkpoints' flags, and the scenery (sceneryView.ts).
+ * Draws a stage: terrain with the field patchwork, road with painted lines, start and finish,
+ * the roadside posts and the checkpoints' flags (polesView.ts), and the scenery (sceneryView.ts).
  */
 export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer, quality: Quality): Promise<GroundDrawing> {
   const group = new THREE.Group();
@@ -50,7 +51,8 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   // Named parts: the diagnostics page (src/diag.ts) adds them one at a time.
   const named = (name: string, objects: THREE.Object3D[]) => objects.map((o) => Object.assign(o, { name }));
   if (!OFF.has('terrain')) group.add(...named('terrain', [...terrainChunks(stage, terrainMaterial), landBeyond(stage)]));
-  if (!OFF.has('road')) group.add(...named('road', [road(stage, asphalt, anisotropy), posts(stage), ...lines(stage), ...checkpointFlags(stage)]));
+  const poles = new PolesView(stage, knockablePoles(stage));
+  if (!OFF.has('road')) group.add(...named('road', [road(stage, asphalt, anisotropy), poles.root, ...lines(stage)]));
   if (!OFF.has('terrain')) group.add(...named('verge', [verge(stage, grass)]));
   const view = await scenery;
   view.root.name = 'scenery';
@@ -60,7 +62,7 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   // Every preset: the scenery's shadows to the horizon, worked out once (bakedShadows.ts).
   if (!OFF.has('scenery') && !OFF.has('baked')) group.add(bakedShadows(stage));
   freeCopiesOnceDrawn(group);
-  return { root: group, update: (camera) => view.update(camera) };
+  return { root: group, update: (camera) => view.update(camera), updatePoles: (knocks, ticks) => poles.update(knocks, ticks) };
 }
 
 /**
@@ -68,7 +70,8 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
  * that the arrays are only memory (about 25 MB for a stage). Let them go once copied: the Xbox's
  * Edge has little memory, and phones gain too. Bounds are computed first (drawing skips what is
  * out of view by them). Nothing draws a stage again from these arrays: a new graphics preset
- * builds the stage anew, and a lost graphics card reloads the page (src/game.ts).
+ * builds the stage anew, and a lost graphics card reloads the page (src/game.ts). The posts are
+ * the exception: they move when the car hits them, so their places are marked as changing.
  */
 function freeCopiesOnceDrawn(root: THREE.Object3D): void {
   const free = function (this: { array: unknown }) {
@@ -83,7 +86,7 @@ function freeCopiesOnceDrawn(root: THREE.Object3D): void {
     const instanced = o as THREE.InstancedMesh;
     if (instanced.isInstancedMesh) {
       if (!instanced.boundingSphere) instanced.computeBoundingSphere();
-      instanced.instanceMatrix.onUpload(free);
+      if (instanced.instanceMatrix.usage === THREE.StaticDrawUsage) instanced.instanceMatrix.onUpload(free);
       instanced.instanceColor?.onUpload(free);
     }
   });
@@ -296,32 +299,7 @@ function roadCanvas(asphalt: HTMLImageElement, width: number): HTMLCanvasElement
   return canvas;
 }
 
-/** White posts with a black band, both sides of the road (they also help judge speed). */
-function posts(stage: Stage): THREE.Group {
-  const spots: THREE.Vector3[] = [];
-  for (let s = 0; s < stage.length; s += POST_SPACING) {
-    const p = stage.at(s);
-    for (const side of [-1, 1]) {
-      const off = side * (stage.width / 2 + POST_OFFSET);
-      spots.push(new THREE.Vector3(p.position.x - p.direction.z * off, p.position.y, p.position.z + p.direction.x * off));
-    }
-  }
-  const group = new THREE.Group();
-  const parts = [
-    { geometry: new THREE.BoxGeometry(0.12, 1.0, 0.12), colour: '#f4f4f0', y: 0.45 },
-    { geometry: new THREE.BoxGeometry(0.13, 0.2, 0.13), colour: '#151515', y: 0.75 },
-  ];
-  const m = new THREE.Matrix4();
-  for (const part of parts) {
-    const mesh = new THREE.InstancedMesh(part.geometry, new THREE.MeshStandardMaterial({ color: part.colour, roughness: 0.6 }), spots.length);
-    spots.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(p.x, p.y + part.y, p.z)));
-    mesh.castShadow = true;
-    group.add(mesh);
-  }
-  return group;
-}
-
-/** Chequered lines across the road at the start and the finish, with a banner over each. */
+/** Chequered lines across the road at the start and the finish, with a banner over each (its poles are solid: roadside.ts). */
 function lines(stage: Stage): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
   const checker = document.createElement('canvas');
@@ -348,7 +326,7 @@ function lines(stage: Stage): THREE.Object3D[] {
     line.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
     line.position.copy(p.position);
     out.push(line);
-    out.push(banner(label, stage.width + 2 * (POST_OFFSET + 0.4), p.position, yaw));
+    out.push(banner(label, stage.width + 2 * BANNER_POLE.offset, p.position, yaw));
   }
   return out;
 }
@@ -357,8 +335,8 @@ function banner(label: string, span: number, at: THREE.Vector3, yaw: number): TH
   const group = new THREE.Group();
   const poleMaterial = new THREE.MeshStandardMaterial({ color: '#d9d9d4', roughness: 0.5, metalness: 0.3 });
   for (const side of [-1, 1]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5.6, 10), poleMaterial);
-    pole.position.set(0, 2.8, (side * span) / 2);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(BANNER_POLE.radius, BANNER_POLE.radius, BANNER_POLE.height, 10), poleMaterial);
+    pole.position.set(0, BANNER_POLE.height / 2, (side * span) / 2);
     pole.castShadow = true;
     group.add(pole);
   }
@@ -385,67 +363,4 @@ function banner(label: string, span: number, at: THREE.Vector3, yaw: number): TH
   group.position.copy(at);
   group.rotation.y = yaw;
   return group;
-}
-
-/**
- * A tall feather flag on each side of the road at every checkpoint (look.md; the finish has its
- * banner). Only to be seen: like the banners' poles, they don't stop the car.
- */
-function checkpointFlags(stage: Stage): THREE.Object3D[] {
-  const pole = new THREE.CylinderGeometry(0.04, 0.06, 4.7, 8);
-  const poleMaterial = new THREE.MeshStandardMaterial({ color: '#e8e8e4', roughness: 0.6 });
-  const cloth = new THREE.PlaneGeometry(FLAG_WIDTH, 4);
-  return stage.data.checkpoints.slice(0, -1).map((s, i) => {
-    const texture = flagTexture(i + 1);
-    // Slightly self-lit, like the banners: orange from far away in any light.
-    const clothMaterial = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.7, emissive: '#ffffff', emissiveMap: texture, emissiveIntensity: 0.55, side: THREE.DoubleSide, alphaTest: 0.5 });
-    const p = stage.at(s);
-    const group = new THREE.Group();
-    for (const side of [-1, 1]) {
-      const across = side * (stage.width / 2 + POST_OFFSET + 0.4);
-      const mast = new THREE.Mesh(pole, poleMaterial);
-      mast.position.set(0, 2.35, across);
-      // Both blow to the right, as in one wind.
-      const flag = new THREE.Mesh(cloth, clothMaterial);
-      flag.position.set(0, 2.65, across + FLAG_WIDTH / 2);
-      flag.rotation.y = -Math.PI / 2;
-      mast.castShadow = flag.castShadow = true;
-      group.add(mast, flag);
-    }
-    group.position.copy(p.position);
-    group.rotation.y = Math.atan2(-p.direction.z, p.direction.x);
-    return group;
-  });
-}
-
-/** m */
-const FLAG_WIDTH = 1.05;
-
-/** The flag's shape (cut out by its see-through parts), the checkpoint's number and the word. */
-function flagTexture(number: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 1024;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = '#ffb020';
-  g.beginPath();
-  g.moveTo(0, 1024);
-  g.lineTo(0, 0);
-  g.bezierCurveTo(170, 10, 256, 130, 256, 300);
-  g.lineTo(256, 930);
-  g.closePath();
-  g.fill();
-  g.fillStyle = '#16130c';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = '700 230px "Barlow Semi Condensed", sans-serif';
-  g.fillText(String(number), 128, 330);
-  g.translate(128, 690);
-  g.rotate(-Math.PI / 2);
-  g.font = '700 100px "Barlow Semi Condensed", sans-serif';
-  g.fillText('CHECKPOINT', 0, 6);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
 }
