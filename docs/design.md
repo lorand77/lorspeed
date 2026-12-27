@@ -192,6 +192,15 @@ there too. The I key (information line) is left out: it is for development.
   Without the server (a static copy of the game, or no connection at the start) the game works
   as before accounts: every stage open, bests kept in the browser. A run that couldn't be posted
   for lack of a connection is kept and posted at the next start.
+- **Terms and privacy (2026-12-27):** two plain pages, `public/terms.html` and `public/privacy.html`,
+  readable without an account, with the structure of LorChess's and LorConquest's. The game's Terms &
+  Privacy screen shows the same files, so each text exists once and the Xbox can read them with the
+  controller; two small links at the bottom of the main menu and the line under the Sign up button
+  open it. Signing up agrees to them; that isn't recorded. The policy states facts the code and
+  the server's setup decide: what the database holds, log-ins of a year, addresses in memory for 15
+  minutes and logged only when an attempt is refused, logs kept 14 days, backups 90, and that the
+  leaderboards and the #1 ghost are public. `test/legal.test.ts` checks what it can.
+  *(Not chosen: only pages, awkward on the Xbox; only a screen, not readable outside the game.)*
 - **Checking times:** at first the server checks **plausibility** (time vs stage length,
   checkpoints in order, top speed). Each run also stores its **input log**, so full **replay
   checking** (the server replays the run headless) can be switched on if cheating appears.

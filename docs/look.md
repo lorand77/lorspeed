@@ -208,5 +208,12 @@ they are with the player's settings (tilt or slider, automatic gas).
 
 ![Controls](images/menu-controls.png)
 
+**Terms & Privacy** (chosen 2026-12-27 from pictures): one panel of text, at most 860 px wide, with tabs
+at the top right as on Controls; up and down scroll. Two small underlined links, Terms and Privacy, at the
+bottom of the main menu open it (filled with the accent colour when focused; up/down reach them after
+Credits, left/right switch between them), and so does the line under the Sign up button.
+
+![Terms & Privacy](images/menu-legal.png)
+
 Prompts at the bottom left, in the style of the finish screen: controller buttons as coloured
 circles (the d-pad as a grey ◂▸ pill) or key caps, after whichever device was used last.

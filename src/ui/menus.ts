@@ -11,8 +11,9 @@ import { HELP_NAMES, type HelpDevice, helpCaps, helpPicture, type HelpRow, helpR
 import { CREDITS } from './credits.ts';
 import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
+import { LEGAL, LEGAL_PAGES, type LegalPage, legalPageOf, legalText, loadLegal } from './legal.ts';
 
-export type MenuScreen = 'main' | 'stages' | 'boards' | 'account' | 'controls' | 'settings' | 'credits' | 'pause';
+export type MenuScreen = 'main' | 'stages' | 'boards' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
 /** The account screen's tabs (when logged out). */
 export type AccountTab = 'login' | 'signup';
 
@@ -45,6 +46,9 @@ const MAIN_ITEMS = [
   { id: 'settings', label: 'Settings', note: 'Steering, graphics and sound' },
   { id: 'credits', label: 'Credits', note: 'The people behind the car, music and fonts' },
 ] as const;
+/** The main menu's small links under its items: their first row (the account chip is row 0). */
+const FIRST_LINK = MAIN_ITEMS.length + 1;
+const LEGAL_LINKS: Record<LegalPage, string> = { terms: 'Terms', privacy: 'Privacy' };
 
 const CAMERA_ITEM = { id: 'camera', label: 'Change camera', note: 'Behind the car or on the bonnet' } as const;
 const PAUSE_ITEMS = [
@@ -55,8 +59,8 @@ const PAUSE_ITEMS = [
   { id: 'quit', label: 'Quit to menu', note: 'Leave this run' },
 ] as const;
 
-/** The account screen's rows when logged out: tabs, the two fields, the button. */
-const FORM_ROWS = ['tabs', 'username', 'password', 'submit'] as const;
+/** The account screen's rows when logged out: tabs, the two fields, the button; signing up, the terms. */
+const FORM_ROWS = ['tabs', 'username', 'password', 'submit', 'legal'] as const;
 
 /** What an account gives (account screen, right-hand panel; mockup C). */
 const BENEFITS = [
@@ -107,11 +111,14 @@ export class Menus {
   #screen: MenuScreen | null = null;
   /** Screens to go back to. */
   #stack: MenuScreen[] = [];
-  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, account: 1, controls: 0, settings: 0, credits: 0, pause: 0 };
+  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, account: 1, controls: 0, settings: 0, credits: 0, legal: 0, pause: 0 };
   #device: Device = 'keyboard';
   #pauseLabel = '';
   /** The Controls screen's tab. */
   #help: HelpDevice = 'keyboard';
+  /** The Terms & Privacy screen's tab, and whether its text couldn't be loaded. */
+  #legal: LegalPage = 'terms';
+  #legalFailed = false;
   /** The log-in / sign-up form: what was typed, the answer, and whether it's being sent. */
   readonly #form = { tab: 'signup' as AccountTab, username: '', password: '', error: '', busy: false };
 
@@ -151,6 +158,14 @@ export class Menus {
       if (tab) return this.#setTab(tab.dataset.tab as AccountTab);
       const help = target.closest<HTMLElement>('[data-help]');
       if (help) return this.#setHelp(help.dataset.help as HelpDevice);
+      const legal = target.closest<HTMLElement>('[data-legal]')?.dataset.legal as LegalPage | undefined;
+      if (legal) return this.#screen === 'legal' ? this.#setLegal(legal) : this.#openLegal(legal);
+      // A link from one of the two texts to the other stays in the game.
+      const linked = legalPageOf(target.closest('a')?.getAttribute('href') ?? null);
+      if (linked) {
+        e.preventDefault();
+        return this.#setLegal(linked);
+      }
       // A click into a text field is the field's (the browser focuses it).
       if (target instanceof HTMLInputElement) return;
       if (target.closest('[data-confirm]')) return this.#activate();
@@ -231,7 +246,11 @@ export class Menus {
     }
     if (this.#screen === 'account' && this.#typing(nav)) return;
     if (this.#screen === 'account' && (nav.prevTab || nav.nextTab)) return this.#setTab(nav.prevTab ? 'login' : 'signup');
-    if (this.#screen === 'controls' && (nav.prevTab || nav.nextTab)) return this.#change(nav.prevTab ? -1 : 1);
+    if ((this.#screen === 'controls' || this.#screen === 'legal') && (nav.prevTab || nav.nextTab)) return this.#change(nav.prevTab ? -1 : 1);
+    if (this.#screen === 'legal' && (nav.up || nav.down)) {
+      this.#root.querySelector('.legal')?.scrollBy({ top: nav.up ? -LEGAL_STEP : LEGAL_STEP, behavior: 'smooth' });
+      return;
+    }
     const count = this.#count();
     const f = this.#focus[this.#screen];
     if (nav.up && count > 0) this.#setFocus((f - 1 + count) % count);
@@ -253,6 +272,7 @@ export class Menus {
     }
     this.#screen = screen;
     this.#root.hidden = false;
+    if (screen === 'legal') this.#loadLegal();
   }
 
   #go(screen: MenuScreen): void {
@@ -275,14 +295,14 @@ export class Menus {
   #count(): number {
     switch (this.#screen) {
       case 'main':
-        return MAIN_ITEMS.length + 1; // the account chip first
+        return FIRST_LINK + LEGAL_PAGES.length; // the account chip, the items, the small links
       case 'pause':
         return this.#pauseItems().length;
       case 'stages':
       case 'boards':
         return this.#stages.length;
       case 'account':
-        return this.#account.user ? 1 : this.#account.online ? FORM_ROWS.length : 0;
+        return this.#account.user ? 1 : this.#account.online ? FORM_ROWS.length - (this.#form.tab === 'signup' ? 0 : 1) : 0;
       case 'controls':
         return this.#helpRows().length;
       case 'settings':
@@ -330,6 +350,7 @@ export class Menus {
           }
           return;
         }
+        if (i >= FIRST_LINK) return this.#openLegal(LEGAL_PAGES[i - FIRST_LINK]);
         const item = MAIN_ITEMS[i - 1];
         if (item.id === 'daily') {
           if (!this.#account.daily) return;
@@ -366,6 +387,7 @@ export class Menus {
         if (this.#account.user) void this.#logout();
         else if (FORM_ROWS[i] === 'tabs') this.#setTab(this.#form.tab === 'login' ? 'signup' : 'login');
         else if (FORM_ROWS[i] === 'submit') void this.#submit();
+        else if (FORM_ROWS[i] === 'legal') this.#openLegal('terms');
         else this.#field(FORM_ROWS[i])?.focus();
         return;
       case 'settings': {
@@ -383,13 +405,16 @@ export class Menus {
     }
   }
 
-  /** Left/right on a setting (and on the tabs of the account and Controls screens). */
+  /** Left/right on a setting (and on the main menu's links, and the tabs of the account, Controls and Terms & Privacy screens). */
   #change(direction: number): void {
+    // The main menu's two links are side by side.
+    if (this.#screen === 'main' && this.#focus.main >= FIRST_LINK) return this.#setFocus(direction < 0 ? FIRST_LINK : FIRST_LINK + LEGAL_PAGES.length - 1);
     if (this.#screen === 'account' && FORM_ROWS[this.#focus.account] === 'tabs') return this.#setTab(direction < 0 ? 'login' : 'signup');
     if (this.#screen === 'controls') {
       const tabs = this.#helpTabs();
       return this.#setHelp(tabs[Math.min(tabs.length - 1, Math.max(0, tabs.indexOf(this.#help) + direction))]);
     }
+    if (this.#screen === 'legal') return this.#setLegal(LEGAL_PAGES[Math.min(LEGAL_PAGES.length - 1, Math.max(0, LEGAL_PAGES.indexOf(this.#legal) + direction))]);
     if (this.#screen !== 'settings') return;
     const row = this.#settingRow();
     const s = this.#settings;
@@ -436,6 +461,7 @@ export class Menus {
     else if (screen === 'account') this.#root.innerHTML = this.#accountScreen();
     else if (screen === 'controls') this.#root.innerHTML = this.#controlsScreen();
     else if (screen === 'settings') this.#root.innerHTML = this.#settingsScreen();
+    else if (screen === 'legal') this.#root.innerHTML = this.#legalScreen();
     else this.#root.innerHTML = this.#credits();
     this.#root.querySelectorAll('.scrolls').forEach((e, i) => (e.scrollTop = scrolled[i] ?? 0));
     if (!this.#finger) this.#root.querySelector('.scrolls .focus')?.scrollIntoView({ block: 'nearest' });
@@ -472,10 +498,11 @@ export class Menus {
       })
       .join('');
     const chip = main ? this.#chip(focus === 0) : '';
+    const links = main ? `<div class="links">${LEGAL_PAGES.map((p, n) => `<span class="link${focus === FIRST_LINK + n ? ' focus' : ''}" data-i="${FIRST_LINK + n}">${LEGAL_LINKS[p]}</span>`).join('')}</div>` : '';
     const prompts = screen === 'main' ? [SELECT] : [SELECT, { ...BACK, label: 'Resume' }];
     // Every row is a button already on a touch screen.
     const foot = byTouch(this.#device) ? '' : `<div class="foot">${this.#prompts(prompts)}</div>`;
-    return `<div class="sidebar scrolls${main ? ' with-chip' : ''}"><div class="head">${head}</div>${chip}${rows}${foot}</div>${main ? this.#homeScreenHint() : ''}`;
+    return `<div class="sidebar scrolls${main ? ' with-chip' : ''}"><div class="head">${head}</div>${chip}${rows}${links}${foot}</div>${main ? this.#homeScreenHint() : ''}`;
   }
 
   /** On an iPhone, once: how to play without the browser's bars. */
@@ -641,6 +668,7 @@ export class Menus {
           <div class="hint">${signup ? 'At least 6 characters · there’s no email, so keep it safe' : '&nbsp;'}</div></label>
         <div class="err">${esc(f.error)}</div>
         <button type="submit" class="btn primary wide${row('submit')}" data-i="3"${f.busy ? ' disabled' : ''}>${f.busy ? (signup ? 'Signing up…' : 'Logging in…') : signup ? 'Sign up' : 'Log in'}</button>
+        ${signup ? `<div class="agree${row('legal')}" data-i="4">By signing up you agree to the <u data-legal="terms">Terms of Service</u> and the <u data-legal="privacy">Privacy Policy</u>.</div>` : ''}
       </form>
       <div class="panel account-side"><div class="lbl">With an account</div>${benefits}</div>
       <div class="foot">${this.#prompts([...(this.#device === 'gamepad' ? [{ pad: 'lb', key: '', label: 'Log in' }, { pad: 'rb', key: '', label: 'Sign up' }] : []), SELECT, BACK])}</div>`;
@@ -662,6 +690,8 @@ export class Menus {
     if (this.#screen !== 'account' || this.#account.user || this.#form.busy || tab === this.#form.tab) return;
     this.#form.tab = tab;
     this.#form.error = '';
+    // Only signing up has the row about the terms.
+    this.#focus.account = Math.min(this.#focus.account, this.#count() - 1);
     this.#render();
   }
 
@@ -829,10 +859,51 @@ export class Menus {
       <div class="foot">${this.#prompts([BACK])}</div>`;
   }
 
+  #openLegal(page: LegalPage): void {
+    this.#legal = page;
+    this.#go('legal');
+  }
+
+  /** The other tab of the Terms & Privacy screen, from its top. */
+  #setLegal(page: LegalPage): void {
+    if (page === this.#legal) return;
+    this.#legal = page;
+    this.#render();
+    this.#root.querySelector('.legal')?.scrollTo(0, 0);
+    this.#loadLegal();
+  }
+
+  #loadLegal(): void {
+    const page = this.#legal;
+    this.#legalFailed = false;
+    if (legalText(page) !== undefined) return;
+    void loadLegal(page).then((ok) => {
+      if (this.#screen !== 'legal' || this.#legal !== page) return;
+      this.#legalFailed = !ok;
+      this.#render();
+    });
+  }
+
+  /** Terms & Privacy: the same texts as /terms.html and /privacy.html (legal.ts). Up and down scroll. */
+  #legalScreen(): string {
+    const text = legalText(this.#legal) ?? `<p>${this.#legalFailed ? 'This text can’t be loaded right now. Check your connection and open it again.' : 'Loading…'}</p>`;
+    const pad = this.#device === 'gamepad';
+    const tabs = LEGAL_PAGES.map((p) => `<div class="help-tab${p === this.#legal ? ' on' : ''}" data-legal="${p}">${LEGAL[p]}</div>`).join('');
+    const scroll = { ...CHOOSE, label: 'Scroll' };
+    const prompts = pad ? [scroll, BACK] : [scroll, { ...CHANGE, label: LEGAL_PAGES.map((p) => LEGAL[p]).join(' / ') }, BACK];
+    return `${this.#header('', 'Terms & Privacy')}
+      <div class="help-tabs">${pad ? '<span class="pad pad-lb">LB</span>' : ''}${tabs}${pad ? '<span class="pad pad-rb">RB</span>' : ''}</div>
+      <div class="legal panel scrolls">${text}</div>
+      <div class="foot">${this.#prompts(prompts)}</div>`;
+  }
+
   #header(small: string, big: string): string {
     return `<div class="shade"></div><div class="header"><div class="lbl">${small}</div><div class="title">${big}</div></div>`;
   }
 }
+
+/** How far one press of up or down scrolls the Terms & Privacy texts, px. */
+const LEGAL_STEP = 140;
 
 /** Set once the player has read how to put the game on an iPhone's Home Screen. */
 const HINT_HIDDEN = 'lorspeed.homeScreenHint';

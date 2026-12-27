@@ -48,6 +48,8 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
   keyboard work too on PC. Button prompts follow the device used last.
 - **Assets:** glTF/GLB only, licence CC0 or CC-BY (credited in `assets/CREDITS.md` in the same
   commit), no real brands or logos, about ≤ 20,000 triangles for a car and ≤ 3,000 for a tree.
+- **`public/privacy.html` says what is stored, who sees it, how long it is kept and what the logs hold.**
+  Change any of that and the page and its date change in the same commit (`test/legal.test.ts` checks part of it).
 - Plain HTML/CSS for UI; no UI framework. TypeScript `strict` and `erasableSyntaxOnly` (no `enum`,
   no `namespace`), so Node runs the same `.ts` files without a build.
 - **Packages: never install anything published less than 7 days ago, and never work around that
@@ -104,7 +106,7 @@ Folders not created yet are marked *(later)*.
 index.html    the page Vite serves and builds; loads src/main.ts
 src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2 drives it
               straight away (test: the test ground; daily: the Daily Stage, needs npm start), ?debug=1 (information line, I toggles
-              it); for screenshots ?menu=stages|boards|account|controls|settings|credits|pause, ?demo=20&cam=bonnet
+              it); for screenshots ?menu=stages|boards|account|controls|settings|credits|legal|pause, ?demo=20&cam=bonnet
               (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
@@ -143,7 +145,8 @@ src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.t
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
               logged in, guest or offline)
 src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map), menus.ts (main with the account chip,
-              stage select, leaderboards, account, controls, settings, credits, pause), controlsHelp.ts (the
+              stage select, leaderboards, account, controls, settings, credits, terms & privacy, pause),
+              legal.ts (loads the two texts from public/ for the menus), controlsHelp.ts (the
               Controls screen: what every button does, the device drawings), board.ts (the
               leaderboard table), prompts.ts (button prompts), credits.ts, errors.ts (the error
               panel: errors and a lost graphics context shown on screen; short notices),
@@ -161,7 +164,8 @@ tools/        shot.py (screenshots), prepare_models.py (shrink models' textures,
               the server), user.ts (accounts by hand),
               backup.ts (a copy of the database); later AI driver
 scripts/      backup.sh (the nightly backup to B2, run by cron on the server)
-public/       copied into the build as it is: the Home Screen icon and manifest
+public/       copied into the build as it is: the Home Screen icon and manifest, the Privacy Policy and
+              Terms (privacy.html, terms.html, legal.css)
 test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,
               physics terrain, a full run with the autopilot)
 assets/       cars, models, textures, sky, sounds, music, fonts, stages (see assets/CREDITS.md);
