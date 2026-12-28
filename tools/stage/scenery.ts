@@ -64,8 +64,8 @@ class Occupancy {
 }
 
 /** Rounded (and never -0, which JSON would save as 0). */
-const r1 = (v: number) => Math.round(v * 10) / 10 || 0;
-const r3 = (v: number) => Math.round(v * 1000) / 1000 || 0;
+export const r1 = (v: number) => Math.round(v * 10) / 10 || 0;
+export const r3 = (v: number) => Math.round(v * 1000) / 1000 || 0;
 
 export function placeScenery(stage: Stage, seed: number): SceneryData {
   const random = new Random(seed * 2654435761 + 97);
@@ -289,19 +289,46 @@ export function placeScenery(stage: Stage, seed: number): SceneryData {
     }
   }
 
-  // Guard rails where the land drops away beside the road, stone walls along some stretches.
+  const { rails, hasRail } = guardRails(stage);
+
+  // Stone walls along some stretches.
   const points = stage.road;
-  const dirs = stage.directions;
+  const W = SCENERY.walls;
+  const walls: number[] = [];
+  const spacing = stage.data.road.spacing;
+  const nearLine = (i: number) => [stage.data.start, stage.data.checkpoints.at(-1)!].some((s) => Math.abs(i * spacing - s) < SCENERY.clearLines);
+  const stretches = random.int(W.stretches[0], W.stretches[1]);
+  for (let n = 0; n < stretches; n++) {
+    const length = random.range(W.length[0], W.length[1]);
+    const from = random.int(0, Math.max(0, points.length - 1 - Math.round(length / spacing)));
+    const side = random.next() < 0.5 ? -1 : 1;
+    const marks = hasRail[side < 0 ? 0 : 1];
+    for (let a = from; a < from + length / spacing && a + 2 < points.length; a += 2) {
+      if (marks[a] || marks[a + 2] || nearLine(a) || nearLine(a + 2)) continue;
+      const p = beside(stage, a, side, W.offset);
+      const q = beside(stage, a + 2, side, W.offset);
+      // Not where another part of the road comes close (tight bends).
+      if (stage.roadDistance(p.x, p.z) < width / 2 + W.offset - 0.3 || stage.roadDistance(q.x, q.z) < width / 2 + W.offset - 0.3) continue;
+      walls.push(r1(p.x), r1(p.z), r1(q.x), r1(q.z));
+    }
+  }
+
+  return { fields, cypresses, olives, vines, buildings, walls, rails };
+}
+
+/** The place `offset` m out from the road's edge at road point i (side: 1 right, -1 left). */
+function beside(stage: Stage, i: number, side: number, offset: number): { x: number; z: number } {
+  const off = stage.width / 2 + offset;
+  return { x: stage.road[i].x - stage.directions[i].z * side * off, z: stage.road[i].z + stage.directions[i].x * side * off };
+}
+
+/** Guard rails where the land drops away beside the road; `hasRail`: which road points have one, left and right. */
+export function guardRails(stage: Stage): { rails: number[]; hasRail: Uint8Array[] } {
+  const points = stage.road;
   const R = SCENERY.rails;
   const railAt = (i: number, side: number) => {
-    const p = points[i];
-    const d = dirs[i];
-    const off = width / 2 + R.probe;
-    return p.y - height(p.x - d.z * side * off, p.z + d.x * side * off) > R.drop;
-  };
-  const along = (i: number, side: number, offset: number) => {
-    const off = width / 2 + offset;
-    return { x: points[i].x - dirs[i].z * side * off, z: points[i].z + dirs[i].x * side * off };
+    const p = beside(stage, i, side, R.probe);
+    return points[i].y - stage.terrainHeight(p.x, p.z) > R.drop;
   };
   const rails: number[] = [];
   const hasRail = [new Uint8Array(points.length), new Uint8Array(points.length)];
@@ -317,34 +344,13 @@ export function placeScenery(stage: Stage, seed: number): SceneryData {
       while (j + 1 < points.length && marks[j + 1]) j++;
       if ((j - i) * stage.data.road.spacing >= 16) {
         for (let a = i; a < j; a += 2) {
-          const p = along(a, side, R.offset);
-          const q = along(Math.min(j, a + 2), side, R.offset);
+          const p = beside(stage, a, side, R.offset);
+          const q = beside(stage, Math.min(j, a + 2), side, R.offset);
           rails.push(r1(p.x), r1(p.z), r1(q.x), r1(q.z));
         }
       } else marks.fill(0, i, j + 1);
       i = j + 1;
     }
   }
-
-  const W = SCENERY.walls;
-  const walls: number[] = [];
-  const spacing = stage.data.road.spacing;
-  const nearLine = (i: number) => [stage.data.start, stage.data.checkpoints.at(-1)!].some((s) => Math.abs(i * spacing - s) < SCENERY.clearLines);
-  const stretches = random.int(W.stretches[0], W.stretches[1]);
-  for (let n = 0; n < stretches; n++) {
-    const length = random.range(W.length[0], W.length[1]);
-    const from = random.int(0, Math.max(0, points.length - 1 - Math.round(length / spacing)));
-    const side = random.next() < 0.5 ? -1 : 1;
-    const marks = hasRail[side < 0 ? 0 : 1];
-    for (let a = from; a < from + length / spacing && a + 2 < points.length; a += 2) {
-      if (marks[a] || marks[a + 2] || nearLine(a) || nearLine(a + 2)) continue;
-      const p = along(a, side, W.offset);
-      const q = along(a + 2, side, W.offset);
-      // Not where another part of the road comes close (tight bends).
-      if (stage.roadDistance(p.x, p.z) < width / 2 + W.offset - 0.3 || stage.roadDistance(q.x, q.z) < width / 2 + W.offset - 0.3) continue;
-      walls.push(r1(p.x), r1(p.z), r1(q.x), r1(q.z));
-    }
-  }
-
-  return { fields, cypresses, olives, vines, buildings, walls, rails };
+  return { rails, hasRail };
 }

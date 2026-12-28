@@ -2,20 +2,27 @@
  * The stage generator: a seed gives a road and the land around it.
  *
  * 1. The road's shape from above: straights and curves, each curve eased in and out (the
- *    curvature changes gradually, like real roads), never sharper than ROAD.minRadius, never
+ *    curvature changes gradually, like real roads), never sharper than the land allows, never
  *    heading back the way it came, never passing near itself.
  * 2. The road's height: the hills under it, smoothed, then the slope limited to ROAD.maxGrade.
  * 3. The terrain: the hills, cut and filled near the road so the road sits flat in it.
  * 4. Checks; a seed that fails one is skipped and the next seed is tried. The last check, that
  *    cutting across the grass never pays, drives the real car (cuts.ts, generateCheckedStage).
- * 5. The scenery (scenery.ts): fields, towns, farms, trees, vineyards, walls, guard rails.
+ * 5. The scenery (scenery.ts): fields, towns, farms, trees, vineyards, walls, guard rails;
+ *    Monument Valley's buttes (desert.ts).
+ *
+ * How long, how twisty and how hilly depends on the land (LANDS).
  *
  * Runs in Node only (tools; the server's Daily Stage job, tools/makeDaily.ts); the browser only loads results.
  */
 
 import { Random } from '../../src/sim/random.ts';
 import { Stage, type StageData } from '../../src/sim/stage.ts';
+import { smooth } from '../../src/sim/buttes.ts';
+import { landOf, type LandId } from '../../src/sim/lands.ts';
+import type { SceneryData } from '../../src/sim/scenery.ts';
 import { cutProblem } from './cuts.ts';
+import { placeDesert } from './desert.ts';
 import { Noise } from './noise.ts';
 import { placeScenery } from './scenery.ts';
 
@@ -23,10 +30,6 @@ export const ROAD = {
   width: 7.2,
   /** Distance between road points, m. */
   spacing: 2,
-  /** Length range, m (2.5–3 minutes). */
-  length: [2800, 3400],
-  /** Tightest curve radius, m. */
-  minRadius: 35,
   /** Steepest slope (0.09 = 9 %). */
   maxGrade: 0.09,
   /** Gentlest allowed crest radius, m (sharper crests throw the car in the air). */
@@ -36,7 +39,6 @@ export const ROAD = {
 };
 
 const TERRAIN = {
-  cell: 4,
   /** Terrain around the road, m (the fog hides what is further). */
   margin: 500,
   /** Flat ground either side of the road, from the road's edge, m. */
@@ -51,7 +53,51 @@ const TERRAIN = {
   edgeFade: 200,
 };
 
-export type StageSpec = { id: string; name: string; region: string; seed: number };
+/** What differs from land to land. */
+type Land = {
+  /** Length range, m (2.5–3 minutes). */
+  length: [number, number];
+  /** The main direction, radians (0 = +x). */
+  heading: [number, number];
+  /** How often a straight comes instead of a bend, and how long it is, m. */
+  straights: { chance: number; length: [number, number] };
+  /** Bends: radius, m; how far they turn, radians; the longest, m; and the furthest the road turns from the main direction. */
+  bends: { radius: [number, number]; angle: [number, number]; longest: number; away: number };
+  /** Distance between the terrain's heights, m. */
+  cell: number;
+  /** Heights of the land, m, before the road is cut into it. */
+  hills(noise: Noise): (x: number, z: number) => number;
+  place(stage: Stage, seed: number): SceneryData;
+};
+
+const LANDS: Record<LandId, Land> = {
+  tuscany: {
+    length: [2800, 3400],
+    heading: [0, 2 * Math.PI],
+    straights: { chance: 0.22, length: [30, 160] },
+    bends: { radius: [35, 320], angle: [0.35, 1.9], longest: 350, away: 1.4 },
+    cell: 4,
+    hills: (noise) => (x, z) => 62 * noise.fbm(x / 650, z / 650, 4) + 10 * noise.fbm(x / 130 + 40, z / 130 - 40, 3),
+    place: placeScenery,
+  },
+  // Wide open and fast: long straights with dips, long sweeping bends. The road runs towards +x,
+  // away from the evening sun, which then lights every butte ahead (src/sim/lands.ts); it starts on
+  // a rise, with the whole valley in view.
+  'monument-valley': {
+    length: [4300, 4700],
+    heading: [-0.1, 0.1],
+    straights: { chance: 0.36, length: [120, 420] },
+    bends: { radius: [75, 520], angle: [0.25, 1.15], longest: 420, away: 0.95 },
+    cell: 5, // smooth sand, and all of it in view at once: fewer triangles
+    hills: (noise) => (x, z) => {
+      const ledge = noise.fbm(x / 210 + 9, z / 210 - 9, 3);
+      return 30 * (1 - smooth(0, 520, x)) + 20 * noise.fbm(x / 420, z / 420, 3) + 7 * noise.fbm(x / 95 + 40, z / 95 - 40, 3) + 7 * smooth(0.16, 0.24, ledge);
+    },
+    place: placeDesert,
+  },
+};
+
+export type StageSpec = { id: string; name: string; region: string; land?: LandId; seed: number };
 
 export type Generated = { data: StageData; tried: { seed: number; problem: string }[] };
 
@@ -88,9 +134,10 @@ export async function generateCheckedStage(spec: StageSpec, attempts = 50): Prom
 function attempt(spec: StageSpec, seed: number): StageData | string {
   const random = new Random(seed);
   const noise = new Noise(seed * 7919 + 13);
-  const hills = (x: number, z: number) => 62 * noise.fbm(x / 650, z / 650, 4) + 10 * noise.fbm(x / 130 + 40, z / 130 - 40, 3);
+  const land = LANDS[landOf(spec)];
+  const hills = land.hills(noise);
 
-  const plan = planRoad(random);
+  const plan = planRoad(random, land);
   const problem = checkClearance(plan);
   if (problem) return problem;
 
@@ -112,11 +159,12 @@ function attempt(spec: StageSpec, seed: number): StageData | string {
     id: spec.id,
     name: spec.name,
     region: spec.region,
+    ...(spec.land && { land: spec.land }),
     seed,
     road: { width: ROAD.width, spacing: ROAD.spacing, points },
     start,
     checkpoints,
-    terrain: buildTerrain(plan, ys, hills),
+    terrain: buildTerrain(plan, ys, hills, land.cell),
     scenery: { fields: { x0: 0, z0: 0, size: 1, nx: 0, nz: 0, cells: [] }, cypresses: [], olives: [], vines: [], buildings: [], walls: [], rails: [] },
   };
 
@@ -131,17 +179,18 @@ function attempt(spec: StageSpec, seed: number): StageData | string {
       if (stage.terrainHeight(x, z) > p.y - 0.02) return `terrain above the road at ${i * ROAD.spacing} m`;
     }
   }
-  data.scenery = placeScenery(stage, seed);
+  data.scenery = land.place(stage, seed);
   return data;
 }
 
 type Point = { x: number; z: number };
 
 /** The road from above, one point every ROAD.spacing metres. */
-function planRoad(random: Random): Point[] {
+function planRoad(random: Random, land: Land): Point[] {
   const ds = ROAD.spacing;
-  const length = random.range(ROAD.length[0], ROAD.length[1]);
-  const mainHeading = random.range(0, 2 * Math.PI);
+  const length = random.range(...land.length);
+  const mainHeading = random.range(...land.heading);
+  const { straights, bends } = land;
   // Curvature (1 / radius, signed) for each step of the road.
   const curvature: number[] = [];
   const straight = (metres: number) => {
@@ -151,17 +200,17 @@ function planRoad(random: Random): Point[] {
   let heading = 0; // relative to mainHeading
   straight(70); // start area
   while (curvature.length * ds < length - 90) {
-    if (random.next() < 0.22) {
-      straight(random.range(30, 160));
+    if (random.next() < straights.chance) {
+      straight(random.range(...straights.length));
       continue;
     }
-    // Radius between minRadius and 320 m, small ones as likely as big ones (log scale).
-    const radius = Math.exp(random.range(Math.log(ROAD.minRadius), Math.log(320)));
-    const angle = Math.min(random.range(0.35, 1.9), 350 / radius);
+    // Small radii as likely as big ones (log scale).
+    const radius = Math.exp(random.range(Math.log(bends.radius[0]), Math.log(bends.radius[1])));
+    const angle = Math.min(random.range(...bends.angle), bends.longest / radius);
     // Turn back towards the main direction more often the further the road has turned away,
-    // and never further than 80° from it.
-    let sign = random.next() < 0.5 + Math.max(-0.45, Math.min(0.45, heading / 1.4)) ? -1 : 1;
-    if (Math.abs(heading + sign * angle) > 1.4) sign = -sign;
+    // and never further than `away` from it.
+    let sign = random.next() < 0.5 + Math.max(-0.45, Math.min(0.45, heading / bends.away)) ? -1 : 1;
+    if (Math.abs(heading + sign * angle) > bends.away) sign = -sign;
     // Ease in and out: the curvature grows over `ease` metres, holds, and shrinks again.
     let ease = Math.max(12, Math.min(45, radius * 0.5));
     let arc = angle * radius - ease;
@@ -276,8 +325,8 @@ function minCrestRadius(ys: number[]): number {
 }
 
 /** The terrain grid: the hills, with the road cut and filled into them. */
-function buildTerrain(points: Point[], ys: number[], hills: (x: number, z: number) => number): StageData['terrain'] {
-  const { cell, margin } = TERRAIN;
+function buildTerrain(points: Point[], ys: number[], hills: (x: number, z: number) => number, cell: number): StageData['terrain'] {
+  const { margin } = TERRAIN;
   const xs = points.map((p) => p.x);
   const zs = points.map((p) => p.z);
   const x0 = Math.floor((Math.min(...xs) - margin) / cell) * cell;

@@ -9,8 +9,11 @@ CC-BY assets must also appear on the in-game Credits page.
 | `models/olive-tree.glb` (source: `source/models/`) | Olive tree (texture shrunk to 512 px JPEG by `npm run models`: 2.7 → 0.1 MB) | Poly by Google | **CC-BY 3.0** | https://poly.pizza/m/cKHksYy9jPk |
 | `models/grass-tuft.glb` | Tuft of grass | Poly by Google | **CC-BY 3.0** | https://poly.pizza/m/3tyh15Fbmsx |
 | `sky/kloofendal_48d_partly_cloudy_puresky.hdr` | Partly cloudy sky (2k) | Poly Haven | CC0 | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| `sky/syferfontein_18d_clear_puresky.hdr` | Clear evening sky (2k), for Utah | Poly Haven | CC0 | https://polyhaven.com/a/syferfontein_18d_clear_puresky |
 | `textures/clean_asphalt_*.jpg` | Asphalt (1k diffuse, roughness) | Poly Haven | CC0 | https://polyhaven.com/a/clean_asphalt |
 | `textures/grass_ground_diff.jpg` | Grass ground (1k diffuse) | Poly Haven | CC0 | https://polyhaven.com/a/grass_ground |
+| `textures/red_laterite_soil_stones_diff.jpg` | Red soil with stones (1k diffuse, recompressed) | Poly Haven | CC0 | https://polyhaven.com/a/red_laterite_soil_stones |
+| `textures/cliff_side_diff.jpg` | Cliff (1k diffuse, recompressed): the buttes' cracks | Poly Haven | CC0 | https://polyhaven.com/a/cliff_side |
 | `sounds/engine/*.mp3` | Engine loops, Mercedes-Benz 190E 2.3-16V on a dynamometer, on and off throttle at ~1000–6300 rpm, microphone 9 m in front of the car (Freesound HQ previews, 128 kbit/s) | Chippy569 (Track Time Audio dyno session) | CC0 | https://freesound.org/people/Chippy569/packs/9658/ (sounds 162505, 162508, 162511, 162514, 162517, 162520) |
 | `sounds/tyre-squeal.mp3` | Car tyre squeal, skid loop (3 s; from the 96 kHz WAV, mono 96 kbit/s MP3) | audible-edge (Tom Haigh) | **CC-BY 3.0** | https://opengameart.org/content/car-tire-squeal-skid-loop |
 | `music/the-recon-mission.mp3` | The Recon Mission (all five songs: silence at the ends cut, levelled to −16 LUFS, 128 kbit/s MP3) | Zander Noriega | **CC-BY 3.0** | https://opengameart.org/content/the-recon-mission |

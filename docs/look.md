@@ -65,6 +65,30 @@ Two stages on Medium, Low, and a vineyard from above:
 
 ![Milestone 3 views](images/game-tuscany-m3.png)
 
+## Utah
+
+The look test (2026-12-28, `prototype/utah/`): Monument Valley, Arches and Bryce Canyon, at midday and in
+golden light. **Golden light was picked for all three**; rocks, colours and plants as shown. Design: design.md §5.
+
+![Utah look test](images/look-utah.png)
+
+### Monument Valley
+
+| Topic | Chosen | In the game (`src/render/looks.ts`, `desert.ts`) |
+|---|---|---|
+| Time of day | Golden evening | sun 20° up, behind-left; `#ffb876`, intensity 3.1 |
+| Sky | Clear | Poly Haven `syferfontein_18d_clear_puresky`, turned so its sun is where ours is |
+| Haze | Warm and thin: buttes show on the horizon | fog 350 → 5200 m, colour `#d9b795` |
+| Ground | Red sand, darker in patches, rock where it is steep | `red_laterite_soil_stones` × `#c4683a` / `#ab512b` |
+| Buttes, spires, mesas | Code: layers coloured by height, dark streaks, cracks from a cliff photo | `cliff_side`; shape in `src/sim/buttes.ts` |
+| Plants | Sagebrush in patches, pale dry grass by the road | crossed cut-out pictures drawn in code; not solid |
+| Road | Yellow centre line, white edges, red dust along the sides | centre `#e5a91c`, dust `#b9683f` |
+| Verge | 3 m of paler sand (design.md §1) | `#c08256` by the asphalt, `#c06f42` outside |
+
+In the game (`?stage=utah-1`):
+
+![Monument Valley in the game](images/game-utah-valley.png)
+
 ## The car
 
 The Asti Stradale '89. The player picks one of 12 colours (`src/render/paints.ts`), all tried in the

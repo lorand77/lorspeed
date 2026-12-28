@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import asphaltUrl from '../../assets/textures/clean_asphalt_diff.jpg?url';
-import grassUrl from '../../assets/textures/grass_ground_diff.jpg?url';
 import { BANNER_POLE, knockablePoles, type Knock } from '../sim/roadside.ts';
-import { fieldAt } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
+import { LAND_BRIGHTNESS, type Look, lookOf, smoothNoise } from './looks.ts';
 import type { Quality } from './quality.ts';
 import { VERGE_WIDTH } from '../sim/surfaces.ts';
 import { OFF } from './switches.ts';
@@ -17,8 +16,6 @@ import { SceneryView } from './sceneryView.ts';
  * frame on the Xbox (64-cell pieces made 43–81 draws, mostly far away under the fog).
  */
 const CHUNK = 128;
-/** The grass photo covers this many metres (look.md: 8 m). */
-const GRASS_TILE = 8;
 /** One copy of the road texture covers this length of road, m (one dash and one gap). */
 const ROAD_TILE = 12;
 
@@ -36,31 +33,31 @@ export type GroundDrawing = {
  * the roadside posts and the checkpoints' flags (polesView.ts), and the scenery (sceneryView.ts).
  */
 export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer, quality: Quality): Promise<GroundDrawing> {
+  const look = lookOf(stage);
   const group = new THREE.Group();
   const scenery = SceneryView.build(stage, quality);
   const loader = new THREE.TextureLoader();
-  const [grass, asphalt] = await Promise.all([loader.loadAsync(grassUrl), loader.loadAsync(asphaltUrl)]);
+  const [ground, asphalt] = await Promise.all([loader.loadAsync(look.ground.url), loader.loadAsync(asphaltUrl)]);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-  grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
-  grass.colorSpace = THREE.SRGBColorSpace;
-  grass.anisotropy = anisotropy;
-  // The grass photo is dark: brighten it (look.md: ×2.8) and tint it with vertex colours.
-  const terrainMaterial = new THREE.MeshStandardMaterial({ map: grass, vertexColors: true, roughness: 0.95 });
-  terrainMaterial.color.setScalar(2.8);
+  ground.wrapS = ground.wrapT = THREE.RepeatWrapping;
+  ground.colorSpace = THREE.SRGBColorSpace;
+  ground.anisotropy = anisotropy;
+  // The ground photos are dark: brighten them (grass, look.md: ×2.8) and tint them with vertex colours.
+  const terrainMaterial = new THREE.MeshStandardMaterial({ map: ground, vertexColors: true, roughness: 0.95, color: look.ground.brighten });
   // Named parts: the diagnostics page (src/diag.ts) adds them one at a time.
   const named = (name: string, objects: THREE.Object3D[]) => objects.map((o) => Object.assign(o, { name }));
-  if (!OFF.has('terrain')) group.add(...named('terrain', [...terrainChunks(stage, terrainMaterial), landBeyond(stage)]));
+  if (!OFF.has('terrain')) group.add(...named('terrain', [...terrainChunks(stage, look, terrainMaterial), landBeyond(stage, look)]));
   const poles = new PolesView(stage, knockablePoles(stage));
-  if (!OFF.has('road')) group.add(...named('road', [road(stage, asphalt, anisotropy), poles.root, ...lines(stage)]));
-  if (!OFF.has('terrain')) group.add(...named('verge', [verge(stage, grass)]));
+  if (!OFF.has('road')) group.add(...named('road', [road(stage, look, asphalt, anisotropy), poles.root, ...lines(stage)]));
+  if (!OFF.has('terrain')) group.add(...named('verge', [verge(stage, look, ground)]));
   const view = await scenery;
   view.root.name = 'scenery';
   if (!OFF.has('scenery')) group.add(view.root);
   // Low graphics: only the car casts a shadow (the sun's shadow map is drawn with far less).
   if (!quality.sceneryShadows) group.traverse((o) => (o.castShadow = false));
   // Every preset: the scenery's shadows to the horizon, worked out once (bakedShadows.ts).
-  if (!OFF.has('scenery') && !OFF.has('baked')) group.add(bakedShadows(stage));
+  if (!OFF.has('scenery') && !OFF.has('baked')) group.add(bakedShadows(stage, look, quality));
   freeCopiesOnceDrawn(group);
   return { root: group, update: (camera) => view.update(camera), updatePoles: (knocks, ticks) => poles.update(knocks, ticks) };
 }
@@ -92,7 +89,7 @@ function freeCopiesOnceDrawn(root: THREE.Object3D): void {
   });
 }
 
-function terrainChunks(stage: Stage, material: THREE.Material): THREE.Mesh[] {
+function terrainChunks(stage: Stage, look: Look, material: THREE.Material): THREE.Mesh[] {
   const t = stage.data.terrain;
   const h = stage.heights;
   const meshes: THREE.Mesh[] = [];
@@ -120,8 +117,8 @@ function terrainChunks(stage: Stage, material: THREE.Material): THREE.Mesh[] {
           const hu = h[Math.min(t.nz - 1, iz + 1) * t.nx + ix];
           const n = new THREE.Vector3(hl - hr, 2 * t.cell, hd - hu).normalize();
           normals.set([n.x, n.y, n.z], k * 3);
-          uvs.set([x / GRASS_TILE, z / GRASS_TILE], k * 2);
-          landColour(stage, x, z, colour);
+          uvs.set([x / look.ground.tile, z / look.ground.tile], k * 2);
+          look.land(stage, x, z, n.y, colour);
           colours.set([colour.r, colour.g, colour.b], k * 3);
         }
       }
@@ -147,46 +144,8 @@ function terrainChunks(stage: Stage, material: THREE.Material): THREE.Mesh[] {
   return meshes;
 }
 
-/**
- * Field colours (look.md palette): seven crops, then vineyard soil, olive grove grass, meadow.
- * Hedges darken field boundaries. The verge beside the road is its own strip (verge() below).
- */
-const FIELD_COLOURS = ['#cf9a2c', '#e0b347', '#6f8f22', '#a9a032', '#8f5f35', '#c08a2e', '#5d8226', '#8d7a48', '#a39a55', '#86973a'].map((c) => new THREE.Color(c));
-const HEDGE = new THREE.Color('#4d6532');
-/** Vertex colours × the material's ×2.8 brightening × the grass photo. */
-const LAND_BRIGHTNESS = 0.9;
-/** Field boundaries wander by up to this much, m, so fields aren't straight-edged polygons. */
-const FIELD_WARP = 7;
-
-function landColour(stage: Stage, x: number, z: number, out: THREE.Color): THREE.Color {
-  const wx = x + FIELD_WARP * (2 * smoothNoise(x / 50, z / 50) - 1);
-  const wz = z + FIELD_WARP * (2 * smoothNoise(x / 50 + 17, z / 50 - 9) - 1);
-  const field = fieldAt(stage.data.scenery.fields, wx, wz);
-  out.copy(FIELD_COLOURS[field.kind] ?? FIELD_COLOURS[3]);
-  if (field.edge < 5) out.lerp(HEDGE, 0.55 * (1 - field.edge / 5));
-  out.multiplyScalar(0.85 + 0.3 * smoothNoise(x / 14 + 50, z / 14));
-  return out.multiplyScalar(LAND_BRIGHTNESS);
-}
-
-/** Smooth random values 0..1 (for colours only). */
-function smoothNoise(x: number, z: number): number {
-  const ix = Math.floor(x);
-  const iz = Math.floor(z);
-  const fx = x - ix;
-  const fz = z - iz;
-  const u = fx * fx * (3 - 2 * fx);
-  const v = fz * fz * (3 - 2 * fz);
-  const r = (i: number, j: number) => {
-    const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-    return s - Math.floor(s);
-  };
-  const top = r(ix, iz) + (r(ix + 1, iz) - r(ix, iz)) * u;
-  const bottom = r(ix, iz + 1) + (r(ix + 1, iz + 1) - r(ix, iz + 1)) * u;
-  return top + (bottom - top) * v;
-}
-
 /** Flat land at the edge height all round the terrain, out to the haze, so the land has no visible end. */
-function landBeyond(stage: Stage): THREE.Mesh {
+function landBeyond(stage: Stage, look: Look): THREE.Mesh {
   const t = stage.data.terrain;
   const inset = t.cell; // tucked just under the terrain's edge
   const x0 = t.x0 + inset;
@@ -199,31 +158,26 @@ function landBeyond(stage: Stage): THREE.Mesh {
   shape.holes.push(new THREE.Path([new THREE.Vector2(x0, -z0), new THREE.Vector2(x0, -z1), new THREE.Vector2(x1, -z1), new THREE.Vector2(x1, -z0)]));
   const geometry = new THREE.ShapeGeometry(shape);
   geometry.rotateX(-Math.PI / 2);
-  // The grass photo's average colour (linear) × the brightening × the land tint.
-  const colour = FIELD_COLOURS[3].clone().multiplyScalar(LAND_BRIGHTNESS).multiply(new THREE.Color(0.158, 0.119, 0.049)).multiplyScalar(2.8);
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: colour, roughness: 1 }));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: look.beyond, roughness: 1 }));
   mesh.position.y = t.edgeHeight - 0.2;
   mesh.receiveShadow = true;
   return mesh;
 }
 
-/** The verge's dry grass by the asphalt and at its outer edge (look C, picked 2026-12-24). */
-const VERGE_COLOURS = { inner: '#bcae62', outer: '#b3a55a' };
-
 /**
- * The verge: a strip of short dry grass on both sides of the road, VERGE_WIDTH wide, where the
+ * The verge: a strip of short dry grass (look C, picked 2026-12-24) or, in the desert, gravelly sand on both sides of the road, VERGE_WIDTH wide, where the
  * physics has it (src/sim/surfaces.ts); the fields begin at its outer edge. Its own shape rather
  * than terrain colours: the terrain's 4 m grid can't draw a clean edge.
  */
-function verge(stage: Stage, grass: THREE.Texture): THREE.Mesh {
+function verge(stage: Stage, look: Look, ground: THREE.Texture): THREE.Mesh {
   const half = stage.width / 2;
   const n = stage.road.length;
   // Per road point: left outer, left inner, right inner, right outer.
   const positions = new Float32Array(n * 4 * 3);
   const uvs = new Float32Array(n * 4 * 2);
   const colours = new Float32Array(n * 4 * 3);
-  const inner = new THREE.Color(VERGE_COLOURS.inner).multiplyScalar(LAND_BRIGHTNESS);
-  const outer = new THREE.Color(VERGE_COLOURS.outer).multiplyScalar(LAND_BRIGHTNESS);
+  const inner = new THREE.Color(look.verge.inner).multiplyScalar(LAND_BRIGHTNESS);
+  const outer = new THREE.Color(look.verge.outer).multiplyScalar(LAND_BRIGHTNESS);
   const c = new THREE.Color();
   stage.road.forEach((p, i) => {
     const d = stage.directions[i];
@@ -232,7 +186,7 @@ function verge(stage: Stage, grass: THREE.Texture): THREE.Mesh {
       const z = p.z + d.x * off;
       const v = i * 4 + k;
       positions.set([x, Math.max(p.y - 0.04, stage.terrainHeight(x, z) + 0.02), z], v * 3);
-      uvs.set([x / GRASS_TILE, z / GRASS_TILE], v * 2);
+      uvs.set([x / look.ground.tile, z / look.ground.tile], v * 2);
       c.copy(k === 1 || k === 2 ? inner : outer).multiplyScalar(0.9 + 0.2 * smoothNoise(x / 9, z / 9));
       colours.set([c.r, c.g, c.b], v * 3);
     });
@@ -251,14 +205,13 @@ function verge(stage: Stage, grass: THREE.Texture): THREE.Mesh {
   geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  const material = new THREE.MeshStandardMaterial({ map: grass, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  material.color.setScalar(2.8);
+  const material = new THREE.MeshStandardMaterial({ map: ground, vertexColors: true, roughness: 0.95, color: look.ground.brighten, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   return mesh;
 }
 
-function road(stage: Stage, asphalt: THREE.Texture, anisotropy: number): THREE.Mesh {
+function road(stage: Stage, look: Look, asphalt: THREE.Texture, anisotropy: number): THREE.Mesh {
   const { vertices, indices } = stage.roadMesh();
   const spacing = stage.data.road.spacing;
   const uvs = new Float32Array((vertices.length / 3) * 2);
@@ -269,7 +222,7 @@ function road(stage: Stage, asphalt: THREE.Texture, anisotropy: number): THREE.M
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
 
-  const texture = new THREE.CanvasTexture(roadCanvas(asphalt.image as HTMLImageElement, stage.width));
+  const texture = new THREE.CanvasTexture(roadCanvas(asphalt.image as HTMLImageElement, stage.width, look.road));
   texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = anisotropy;
@@ -280,8 +233,8 @@ function road(stage: Stage, asphalt: THREE.Texture, anisotropy: number): THREE.M
   return mesh;
 }
 
-/** The asphalt photo with the painted lines: solid white edges, a dashed centre line. */
-function roadCanvas(asphalt: HTMLImageElement, width: number): HTMLCanvasElement {
+/** The asphalt photo with the painted lines: solid white edges, a dashed centre line; in the desert, sand blown onto its sides. */
+function roadCanvas(asphalt: HTMLImageElement, width: number, look: Look['road']): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 1024;
@@ -292,9 +245,19 @@ function roadCanvas(asphalt: HTMLImageElement, width: number): HTMLCanvasElement
   g.fillRect(0, 0, 512, 1024);
   const px = 512 / width; // pixels per metre across
   const py = 1024 / ROAD_TILE; // and along
+  if (look.dust) {
+    for (const [from, to] of [[0, 0.8 * px], [512, 512 - 0.8 * px]]) {
+      const drift = g.createLinearGradient(from, 0, to, 0);
+      drift.addColorStop(0, `${look.dust}cc`);
+      drift.addColorStop(1, `${look.dust}00`);
+      g.fillStyle = drift;
+      g.fillRect(Math.min(from, to), 0, 0.8 * px, 1024);
+    }
+  }
   g.fillStyle = '#f2f2ee';
   g.fillRect(0.25 * px, 0, 0.15 * px, 1024);
   g.fillRect(512 - 0.4 * px, 0, 0.15 * px, 1024);
+  g.fillStyle = look.centre;
   g.fillRect(256 - 0.06 * px, 0, 0.12 * px, 4.5 * py); // 4.5 m dash, 7.5 m gap
   return canvas;
 }

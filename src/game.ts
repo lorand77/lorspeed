@@ -13,6 +13,7 @@ import { loadBest, recordRun, type Best } from './records.ts';
 import { KeepAwake } from './wakeLock.ts';
 import { CameraRig, type CameraMode } from './render/cameras.ts';
 import { CarView } from './render/carView.ts';
+import { lookOf } from './render/looks.ts';
 import { paintOf, stripePaintOf } from './render/paints.ts';
 import { createRenderer, Environment, graphicsCardName } from './render/environment.ts';
 import { GhostView } from './render/ghostView.ts';
@@ -219,7 +220,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   }
   let session = await openSession(firstStage, firstStage === 'test' ? null : await loadStage(firstStage));
 
-  const [environment, carView, sound] = await Promise.all([Environment.load(scene), CarView.load(session.sim.car.state), EngineSound.load()]);
+  const [environment, carView, sound] = await Promise.all([Environment.load(scene, lookOf(session.stage)), CarView.load(session.sim.car.state), EngineSound.load()]);
   const world = await WorldSound.load(sound.context, sound.master);
   const music = new Music(sound.context, sound.master);
   const tyres = new TyreEffects();
@@ -297,6 +298,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   if (options.orbitAngle !== undefined) rig.orbitAngle = options.orbitAngle;
   const followGround = () => {
     const stage = session.stage;
+    tyres.setLook(lookOf(stage));
     rig.ground = stage ? (x, z) => stage.terrainHeight(x, z) : null;
   };
   followGround();
@@ -508,6 +510,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const switchStage = async (id: string, stage: Stage) => {
     let next: Session | null = null;
     await replaceDrawing(async () => {
+      await environment.setLook(lookOf(stage));
       next = await openSession(id, stage);
       return next.view;
     });

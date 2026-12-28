@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CSM } from 'three/addons/csm/CSM.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import skyUrl from '../../assets/sky/kloofendal_48d_partly_cloudy_puresky.hdr?url';
+import { type Look, LOOKS } from './looks.ts';
 import type { Quality } from './quality.ts';
 import { OFF, SHADOW_TYPE } from './switches.ts';
 
@@ -29,16 +29,12 @@ export function createRenderer(container: HTMLElement, antialias: boolean): THRE
   return renderer;
 }
 
-/** Where the sun sits relative to the car (high, a little behind and to the left). */
-export const SUN_OFFSET = new THREE.Vector3(-60, 160, 90);
 /**
  * Half-size of the area round the car where shadows are drawn, m: 24 when the scenery casts
  * them, 8 when only the car does (Low; the same map, three times sharper).
  */
 const SHADOW_HALF = 24;
 const CAR_SHADOW_HALF = 8;
-const SUN_COLOUR = '#fff0d6';
-const SUN_INTENSITY = 2.4;
 /**
  * Ultra's cascaded shadows: how far they reach from the camera, m, and where each of the four
  * cascades ends, as shares of that (20, 60, 160, 400 m): the nearest is as sharp as High's.
@@ -66,8 +62,8 @@ function isLit(m: THREE.Material): boolean {
 }
 
 /**
- * Sky, haze and sun, with the settings chosen in docs/look.md. The sun's shadow only covers a
- * small box, so it moves with the car.
+ * Sky, haze and sun, as the stage's land has them (looks.ts, docs/look.md). The sun's shadow only
+ * covers a small box, so it moves with the car.
  */
 export class Environment {
   readonly sun: THREE.DirectionalLight;
@@ -79,16 +75,15 @@ export class Environment {
    * They light the scene in place of the sun (each lights the part of the view it covers).
    */
   #cascades: CSM | null = null;
+  #look: Look;
+  #sky!: THREE.DataTexture;
+  /** The sun's place relative to the car. */
+  readonly #sunOffset = new THREE.Vector3();
 
-  private constructor(scene: THREE.Scene, sky: THREE.DataTexture) {
+  private constructor(scene: THREE.Scene, look: Look, sky: THREE.DataTexture) {
     this.#scene = scene;
-    sky.mapping = THREE.EquirectangularReflectionMapping;
-    scene.background = sky;
-    scene.environment = sky;
-    scene.environmentIntensity = 0.7;
-    scene.fog = new THREE.Fog('#d6dcd6', 120, 1000);
-
-    this.sun = new THREE.DirectionalLight(SUN_COLOUR, SUN_INTENSITY);
+    this.#look = look;
+    this.sun = new THREE.DirectionalLight();
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sun.shadow.camera, {
@@ -104,18 +99,54 @@ export class Environment {
     scene.add(this.sun, this.sun.target);
     // The same matrix object, kept up to date by three.js every frame.
     SHADOW_FADE.box.value = this.sun.shadow.matrix;
+    this.#wear(look, sky);
   }
 
-  static async load(scene: THREE.Scene): Promise<Environment> {
-    const sky = await new HDRLoader().loadAsync(skyUrl);
-    // Once on the graphics card, the 17 MB JavaScript copy isn't needed (memory: the Xbox).
-    sky.onUpdate = () => ((sky.image as { data: unknown }).data = null);
-    return new Environment(scene, sky);
+  static async load(scene: THREE.Scene, look: Look = LOOKS.tuscany): Promise<Environment> {
+    return new Environment(scene, look, await loadSky(look));
+  }
+
+  /** Another land's sky, haze and sun: before its stage is built. */
+  async setLook(look: Look): Promise<void> {
+    if (look === this.#look) return;
+    // The old sky goes first: both at once is more than the Xbox's Edge should hold.
+    this.#sky.dispose();
+    this.#scene.background = this.#scene.environment = null;
+    const sky = await loadSky(look);
+    this.#look = look;
+    this.#wear(look, sky);
+  }
+
+  #wear(look: Look, sky: THREE.DataTexture): void {
+    const scene = this.#scene;
+    this.#sky = sky;
+    scene.background = scene.environment = sky;
+    scene.backgroundRotation.y = scene.environmentRotation.y = look.sky.turn;
+    scene.backgroundIntensity = look.sky.brightness;
+    scene.environmentIntensity = look.sky.light;
+    if (scene.fog instanceof THREE.Fog) {
+      // The same object: shaders already made keep reading it.
+      scene.fog.color.set(look.haze.colour);
+      Object.assign(scene.fog, { near: look.haze.near, far: look.haze.far });
+    } else scene.fog = new THREE.Fog(look.haze.colour, look.haze.near, look.haze.far);
+    this.sun.color.set(look.sun.colour);
+    this.sun.intensity = look.sun.intensity;
+    this.#sunOffset.set(look.sun.x, look.sun.y, look.sun.z);
+    this.#aimCascades();
+    this.#seeTo();
+  }
+
+  /** The camera draws as far as the haze lets one see. */
+  #seeTo(): void {
+    if (!this.#camera) return;
+    this.#camera.far = Math.max(3000, this.#look.haze.far * 1.2);
+    this.#camera.updateProjectionMatrix();
   }
 
   /** The camera the cascaded shadows follow (Ultra). */
   useCamera(camera: THREE.PerspectiveCamera): void {
     this.#camera = camera;
+    this.#seeTo();
   }
 
   /**
@@ -162,18 +193,29 @@ export class Environment {
       mode: 'custom',
       customSplitsCallback: (_amount: number, _near: number, _far: number, target: number[]) => target.push(...CASCADE_ENDS),
       shadowMapSize: mapSize,
-      lightDirection: SUN_OFFSET.clone().negate().normalize(),
-      lightIntensity: SUN_INTENSITY,
       lightNear: 1,
       lightFar: 1200,
       lightMargin: 300,
     });
     cascades.fade = true; // blend from one cascade into the next instead of a visible seam
     for (const light of cascades.lights) {
-      light.color.set(SUN_COLOUR);
       light.shadow.bias = -0.0001;
     }
     this.#cascades = cascades;
+    this.#aimCascades();
+  }
+
+  /**
+   * The cascades shine as the land's sun does. For another land they are changed, not made again:
+   * three.js would reuse the old ones' shaders, whose values are gone by then, and crash.
+   */
+  #aimCascades(): void {
+    if (!this.#cascades) return;
+    this.#cascades.lightDirection.copy(this.#sunOffset).negate().normalize();
+    for (const light of this.#cascades.lights) {
+      light.color.set(this.#look.sun.colour);
+      light.intensity = this.#look.sun.intensity;
+    }
   }
 
   /**
@@ -206,7 +248,7 @@ export class Environment {
   /** Keeps the sun (and its shadow box) over the car; Ultra's cascades follow the camera. */
   follow(target: THREE.Vector3): void {
     this.sun.target.position.copy(target);
-    this.sun.position.copy(target).add(SUN_OFFSET);
+    this.sun.position.copy(target).add(this.#sunOffset);
     const cascades = this.#cascades;
     if (cascades) {
       cascades.camera.updateMatrixWorld();
@@ -220,4 +262,12 @@ export class Environment {
       }
     }
   }
+}
+
+async function loadSky(look: Look): Promise<THREE.DataTexture> {
+  const sky = await new HDRLoader().loadAsync(look.sky.url);
+  sky.mapping = THREE.EquirectangularReflectionMapping;
+  // Once on the graphics card, the 17 MB JavaScript copy isn't needed (memory: the Xbox).
+  sky.onUpdate = () => ((sky.image as { data: unknown }).data = null);
+  return sky;
 }

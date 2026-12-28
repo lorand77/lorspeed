@@ -277,6 +277,8 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   filled under the road: flat 6 m either side, then a 1:3 slope back to the hills. A seed that
   fails a check is skipped (the next one is tried) and the stage records the seed used. The
   fixed stages and their seeds are in `tools/stage/stages.ts`; a test checks the files match.
+  These are Tuscany's numbers; each land has its own (`LANDS` in the generator): Monument Valley's road is about
+  5 km, straighter, with a 5 m grid.
 - **Stage file** (`assets/stages/<id>.json`, `src/sim/stage.ts`): the road centre line (a point
   every 2 m), width 7.2 m, start line, 4 checkpoints and the finish as distances along the road,
   the terrain heights (16-bit, centimetres, base64) and *(format 2)* the scenery: 1.1–1.6 MB,
@@ -331,6 +333,8 @@ which starts on Low; the player's own choice is kept.
 | Baked scenery shadows | everywhere | beyond the square | beyond the square | beyond 400 m |
 | Full olive trees and vine rows up to | 60 m | 120 m | 440 m | 1,200 m |
 | Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 | 260 m / 6 |
+| Utah: rings × points of a near butte (a far one half) | 44 × 128 | 80 × 256 | 130 × 256 | 130 × 256 |
+| Utah: bushes tried per road side per 2 m | 4 | 7 | 10 | 10 |
 | Smoothed edges (antialiasing, applied at the next start) | no | yes | yes | yes |
 | Tyre smoke | half, puffs ≤ 160 px | full, puffs ≤ 512 px | full | full |
 
@@ -427,13 +431,32 @@ All have paved roads. Each gets its own look test (renders, the user picks) when
 | # | Region | Why this position | Main things it needs |
 |---|---|---|---|
 | 1 | Tuscany | Designed | Cypresses, olive trees, grass tufts, vineyards, farmhouses |
-| 2 | Utah red rock (Arches, Monument Valley) | Cheap, different, spectacular | Terraced mesas, red rock textures, a few arch models, sparse shrubs |
+| 2 | Utah: Monument Valley, Arches, Bryce Canyon | Cheap, different, spectacular | Rocks built by code, red ground and rock photos, sagebrush (see below) |
 | 3 | Joshua Tree / Mojave | Reuses the desert | Joshua tree model, boulder piles, desert grass |
 | 4 | Death Valley | Reuses the desert; easiest | Salt flat and dune textures, few objects |
 | 5 | Andalusia | Reuses the olive trees | White village houses, dry hills, olive groves |
 | 6 | Alps | Needs the hairpin road generator | Pines, rock faces, snowy peaks, guard rails, distant mountain backdrop |
 | 7 | Mediterranean coast | Needs water; reuses hairpins | Sea, cliffs, stone walls, coastal shrubs |
 | 8 | Big Sur | Reuses the coast | Pacific cliffs, bridges, coastal grass |
+
+### Utah: three lands (chosen 2026-12-28)
+
+One stage each in **Monument Valley, Arches and Bryce Canyon**, picked over other sets of stages.
+A **region** is what the menus show ("Utah"); a **land** (`src/sim/lands.ts`) is a kind of landscape,
+with its own recipe in the generator and its own look (`src/render/looks.ts`). Built one at a time,
+Monument Valley first, so that it can be driven before the next is started.
+
+- **Golden evening light in all three:** the sun 20° up, behind the driver and to the left, so the
+  rocks ahead are lit. The roads therefore run eastwards. *(Rejected: midday as in Tuscany; a
+  different light for each.)*
+- **The rocks are built by code**, not downloaded models: a butte is a turned shape with cracks and
+  ledges, from a handful of numbers in the stage file. The physics uses the same shape with fewer
+  points, so what you see is what you hit.
+- **No butte's long shadow falls on the road** (the generator checks): the car is lit by the sun
+  everywhere, and would shine inside such a shadow.
+- The road into Bryce goes down among the spires; the real one stays up on the rim. *(Chosen: seen
+  from a flat road, the drop behind the rim doesn't show.)*
+- The bushes and grass are decoration: not solid, not in the stage file.
 
 ### Other regions considered (for later)
 

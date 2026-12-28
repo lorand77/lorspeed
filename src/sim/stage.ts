@@ -7,6 +7,7 @@
 
 import { Quaternion, Vector3 } from 'three';
 import type { Ground } from './ground.ts';
+import type { LandId } from './lands.ts';
 import { bannerShapes, knockablePoles } from './roadside.ts';
 import { sceneryShapes, type SceneryData } from './scenery.ts';
 
@@ -16,6 +17,8 @@ export type StageData = {
   id: string;
   name: string;
   region: string;
+  /** Which kind of land (lands.ts); left out for Tuscany. */
+  land?: LandId;
   /** The seed the generator used (after skipping rejected ones). */
   seed: number;
   road: {
@@ -158,6 +161,12 @@ export class Stage {
     return top + (bottom - top) * v;
   }
 
+  /** How far a point lies beyond the terrain's edge, m (0 on it). */
+  outside(x: number, z: number): number {
+    const t = this.data.terrain;
+    return Math.max(0, t.x0 - x, t.z0 - z, x - t.x0 - (t.nx - 1) * t.cell, z - t.z0 - (t.nz - 1) * t.cell);
+  }
+
   /** The road at a distance from its beginning. */
   at(s: number): RoadPoint {
     const spacing = this.data.road.spacing;
@@ -257,7 +266,7 @@ export class Stage {
       shapes: [
         { kind: 'heightfield', x0: t.x0, z0: t.z0, cell: t.cell, nx: t.nx, nz: t.nz, heights: this.heights, surface: 'field', look: 'ground' },
         { kind: 'mesh', vertices: road.vertices, indices: road.indices, surface: 'asphalt', look: 'road' },
-        ...sceneryShapes(this.data.scenery, (x, z) => this.terrainHeight(x, z)),
+        ...sceneryShapes(this.data.scenery, (x, z) => this.terrainHeight(x, z), (x, z) => this.outside(x, z)),
         ...bannerShapes(this),
       ],
       poles: knockablePoles(this),

@@ -24,6 +24,11 @@ export type Quality = {
   /** Distance up to which grass tufts are drawn, m, and how many per road point and side. */
   tuftRange: number;
   tuftsPerSide: number;
+  /** Monument Valley: a near butte's rings from foot to top, and points round each (a power of two; far ones have half). */
+  rockRows: number;
+  rockAround: number;
+  /** Bushes tried per road point and side. */
+  bushesPerSide: number;
   /**
    * Smoothed edges (antialiasing: each pixel kept 4 times and averaged). Costs memory and time;
    * set when the page starts (the browser decides it once), so a change applies after a reload.
@@ -34,10 +39,10 @@ export type Quality = {
 };
 
 export const QUALITY: Record<QualityName, Quality> = {
-  low: { pixelRatio: 1, shadowMapSize: 1024, sceneryShadows: false, cascades: false, detailRange: 60, tuftRange: 80, tuftsPerSide: 2, antialias: false, lightSmoke: true },
-  medium: { pixelRatio: 1.5, shadowMapSize: 2048, sceneryShadows: true, cascades: false, detailRange: 120, tuftRange: 150, tuftsPerSide: 4, antialias: true, lightSmoke: false },
-  high: { pixelRatio: 2, shadowMapSize: 4096, sceneryShadows: true, cascades: false, detailRange: 440, tuftRange: 260, tuftsPerSide: 6, antialias: true, lightSmoke: false },
-  ultra: { pixelRatio: 2, shadowMapSize: 4096, sceneryShadows: true, cascades: true, detailRange: 1200, tuftRange: 260, tuftsPerSide: 6, antialias: true, lightSmoke: false },
+  low: { pixelRatio: 1, shadowMapSize: 1024, sceneryShadows: false, cascades: false, detailRange: 60, tuftRange: 80, tuftsPerSide: 2, rockRows: 44, rockAround: 128, bushesPerSide: 4, antialias: false, lightSmoke: true },
+  medium: { pixelRatio: 1.5, shadowMapSize: 2048, sceneryShadows: true, cascades: false, detailRange: 120, tuftRange: 150, tuftsPerSide: 4, rockRows: 80, rockAround: 256, bushesPerSide: 7, antialias: true, lightSmoke: false },
+  high: { pixelRatio: 2, shadowMapSize: 4096, sceneryShadows: true, cascades: false, detailRange: 440, tuftRange: 260, tuftsPerSide: 6, rockRows: 130, rockAround: 256, bushesPerSide: 10, antialias: true, lightSmoke: false },
+  ultra: { pixelRatio: 2, shadowMapSize: 4096, sceneryShadows: true, cascades: true, detailRange: 1200, tuftRange: 260, tuftsPerSide: 6, rockRows: 130, rockAround: 256, bushesPerSide: 10, antialias: true, lightSmoke: false },
 };
 
 /**

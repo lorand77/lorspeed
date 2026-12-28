@@ -213,6 +213,15 @@ run Medium).
 
 ## Milestone 7 and on: New regions
 
-One region at a time, in the order in design.md §5 (Utah red rock next). For each: a look test
+One region at a time, in the order in design.md §5. For each: a look test
 first (renders in a few variants, the user picks), then terrain, scenery, models, 3–5 stages, the
 Daily Stage rotation. The Alps bring the hairpin road generator; the Mediterranean coast brings water.
+
+### Utah (brought forward, before the first release)
+
+- [x] Look test: the three places at midday and in golden light (golden picked).
+- [x] Monument Valley (`utah-1`).
+- [ ] Lorand drives it, also on the Xbox.
+- [ ] Arches.
+- [ ] Bryce Canyon.
+- [ ] Utah in the Daily Stage rotation.

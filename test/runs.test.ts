@@ -32,7 +32,7 @@ async function player(s: Started, name: string): Promise<void> {
 }
 
 test('the fixed stages are known to the server, with their checkpoints', () => {
-  assert.deepEqual([...stages.keys()], ['tuscany-1', 'tuscany-2', 'tuscany-3']);
+  assert.deepEqual([...stages.keys()], ['tuscany-1', 'tuscany-2', 'tuscany-3', 'utah-1']);
   assert.ok(facts.checkpoints.length >= 2 && facts.checkpoints.every((c) => c > facts.start));
 });
 

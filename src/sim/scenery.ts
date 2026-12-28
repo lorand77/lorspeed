@@ -7,6 +7,7 @@
  */
 
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { butteBase, butteMesh, buttesOf, footOf } from './buttes.ts';
 import type { GroundShape } from './ground.ts';
 
 /** Field kinds: 0–6 crop colours (the region's palette), then these. */
@@ -34,6 +35,8 @@ export type SceneryData = {
   walls: number[];
   /** Guard rails: [x1, z1, x2, z2] per straight piece. */
   rails: number[];
+  /** Monument Valley's buttes (buttes.ts). */
+  buttes?: number[];
 };
 
 export const STRIDE = { cypresses: 3, olives: 4, vines: 4, buildings: 8, walls: 4, rails: 4 } as const;
@@ -75,8 +78,11 @@ export function pieceBlock(heightAt: HeightAt, p: { x1: number; z1: number; x2: 
   return { centre, half: new Vector3(length / 2, height / 2, width / 2), rotation };
 }
 
-/** Colliders for everything solid: trunks, buildings, walls, rails, vine rows. */
-export function sceneryShapes(s: SceneryData, heightAt: HeightAt): GroundShape[] {
+/**
+ * Colliders for everything solid: trunks, buildings, walls, rails, vine rows, buttes. `outside`:
+ * how far a point lies beyond the terrain, m.
+ */
+export function sceneryShapes(s: SceneryData, heightAt: HeightAt, outside: HeightAt): GroundShape[] {
   const shapes: GroundShape[] = [];
   const post = (x: number, z: number, radius: number, height: number) =>
     shapes.push({ kind: 'post', centre: { x, y: heightAt(x, z) + height / 2 - 0.5, z }, radius, halfHeight: height / 2, surface: 'concrete', look: 'scenery' });
@@ -100,6 +106,11 @@ export function sceneryShapes(s: SceneryData, heightAt: HeightAt): GroundShape[]
   blocks(s.walls, SIZES.wall.height, SIZES.wall.width);
   blocks(s.rails, SIZES.rail.height, SIZES.rail.width);
   blocks(s.vines, SIZES.vine.height, SIZES.vine.width);
+  for (const b of buttesOf(s.buttes)) {
+    if (outside(b.x, b.z) > footOf(b)) continue; // out of the car's reach
+    const { vertices, indices } = butteMesh(b, butteBase(b, heightAt), 16, 64);
+    shapes.push({ kind: 'mesh', vertices, indices, surface: 'field', look: 'scenery' });
+  }
   return shapes;
 }
 

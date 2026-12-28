@@ -1969,6 +1969,19 @@ button.btn {
   }
 }
 
+/* More stages than fit above the button prompts: the list scrolls, keeping the focused card
+   in view; its thin scrollbar shows that there are more. */
+@media (min-height: 501px) {
+  .menus .list.scrolls {
+    max-height: calc(100vh - 150px - 100px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.55) transparent;
+  }
+}
+
 /* ---- Small screens: phones held sideways, about 300 px high ----
    The same menus, closer together. Back and Drive move to the top right, lists scroll. */
 @media (max-height: 500px) {

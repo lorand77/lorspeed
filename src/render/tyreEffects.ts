@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CarState } from '../sim/car.ts';
 import { SURFACES } from '../sim/surfaces.ts';
+import { type Look, LOOKS } from './looks.ts';
 
 /** Slip (m/s) where tyres start leaving marks, and where they start smoking. */
 const MARK_SLIP = 2;
@@ -59,6 +60,11 @@ export class TyreEffects {
   /** Low graphics: half the smoke, smaller puffs close up. */
   setLight(light: boolean): void {
     this.#smoke.light = light;
+  }
+
+  /** The land driven on: what colour its dust and clods are. */
+  setLook(look: Look): void {
+    this.#smoke.ground = look.clods;
   }
 
   /** A new run: no old marks or smoke. */
@@ -168,6 +174,8 @@ class Smoke {
   readonly #dustCarry = [0, 0, 0, 0];
   /** Half the puffs, and at most LIGHT_PUFF_PIXELS across (Low graphics). */
   light = false;
+  /** The colours of what the wheels throw up off the road (looks.ts). */
+  ground: Look['clods'] = LOOKS.tuscany.clods;
 
   constructor() {
     const n = SMOKE.count;
@@ -255,7 +263,7 @@ class Smoke {
       this.#age[i] = 0;
       this.#life[i] = SMOKE.life[0] + Math.random() * (SMOKE.life[1] - SMOKE.life[0]);
       // White-grey tyre smoke on the road, light brown dust off it.
-      const c = onRoad ? [0.85, 0.85, 0.85] : [0.62, 0.52, 0.38];
+      const c = onRoad ? [0.85, 0.85, 0.85] : this.ground.dust;
       this.#colour.set(c, i * 3);
       this.#clod[i] = 0;
     }
@@ -277,7 +285,7 @@ class Smoke {
       this.#life[i] = KICK.clodLife[0] + Math.random() * (KICK.clodLife[1] - KICK.clodLife[0]);
       this.#size[i] = KICK.clodSize[0] + Math.random() * (KICK.clodSize[1] - KICK.clodSize[0]);
       const shade = 0.85 + Math.random() * 0.3;
-      const c = field ? [0.29 * shade, 0.25 * shade, 0.15 * shade] : [0.55 * shade, 0.5 * shade, 0.28 * shade];
+      const c = (field ? this.ground.field : this.ground.verge).map((v) => v * shade);
       this.#colour.set(c, i * 3);
       this.#clod[i] = 1;
     }
@@ -288,7 +296,7 @@ class Smoke {
       this.#position.set([at.x + (Math.random() - 0.5) * 0.4, at.y + 0.2, at.z + (Math.random() - 0.5) * 0.4], i * 3);
       this.#velocity.set([back.x * 1.5 + (Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.4, back.z * 1.5 + (Math.random() - 0.5) * 0.6], i * 3);
       this.#life[i] = 0.8 + Math.random() * 0.8;
-      this.#colour.set([0.66, 0.58, 0.42], i * 3);
+      this.#colour.set(this.ground.dust, i * 3);
       this.#clod[i] = 0;
     }
   }

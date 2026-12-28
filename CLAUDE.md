@@ -127,9 +127,10 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               road queries, terrain heights), stageIndex.ts (summaries for stage select),
               run.ts (countdown, clock, checkpoints, resets), ghost.ts (a drive recorded, as text, played back), autopilot.ts (simple driver
               for tests and demos; a brisk pace for the cut check), scenery.ts (the stage file's scenery: sizes, colliders,
-              fields), roadside.ts (posts and flags the car knocks over, the banners' solid poles), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
+              fields), lands.ts (the kinds of landscape and their sun; a region can have several), buttes.ts (Monument Valley's rocks as shapes),
+              roadside.ts (posts and flags the car knocks over, the banners' solid poles), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
-src/render/   Three.js: paints.ts (the car's colours and stripe designs), stripes.ts (draws the stripes in the paint's shader), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
+src/render/   Three.js: looks.ts (each land's sky, light, haze, ground and dust), desert.ts (Utah: buttes, bushes, dry grass), paints.ts (the car's colours and stripe designs), stripes.ts (draws the stripes in the paint's shader), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
               start/finish), polesView.ts (posts and checkpoint flags, standing or knocked over), sceneryView.ts (trees, vines, grass, houses, walls, rails:
               instanced, in squares, near/far versions), bakedShadows.ts (the scenery's shadows
@@ -159,7 +160,7 @@ server/       Express: app.ts (the app: security headers, /health, /api, the bui
               runs, plausibility check, leaderboards), daily.ts (the Daily Stage: has it made, hands it out)
 tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges),
               makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
-              scenery.ts places the scenery, cuts.ts checks that cutting across the grass
+              scenery.ts places the scenery, desert.ts Monument Valley's, cuts.ts checks that cutting across the grass
               never pays); on the server: makeDaily.ts (one day's Daily Stage, started by
               the server), user.ts (accounts by hand),
               backup.ts (a copy of the database); later AI driver
@@ -171,6 +172,6 @@ test/         node --test (car.test.ts drives the car headless; stage.test.ts: g
 assets/       cars, models, textures, sky, sounds, music, fonts, stages (see assets/CREDITS.md);
               source/: originals that
               a tool turns into the game's copies (never imported)
-prototype/    the look-test scene and HUD mockup from the planning phase (reference only)
+prototype/    look-test scenes and mockups (reference only); utah/ has the recipes for Arches and Bryce
 shots/        screenshots from npm run shot (git-ignored)
 ```

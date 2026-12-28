@@ -3,9 +3,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import grassTuftUrl from '../../assets/models/grass-tuft.glb?url';
 import oliveTreeUrl from '../../assets/models/olive-tree.glb?url';
+import { landOf } from '../sim/lands.ts';
 import { Random } from '../sim/random.ts';
 import { buildingBase, pieceBlock, pieces, SIZES, STRIDE } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
+import { bushPicture, buttes, crossedCards, desertPlants, grassPicture, type Plant, plantMaterial } from './desert.ts';
 import type { Quality } from './quality.ts';
 import { VERGE_WIDTH } from '../sim/surfaces.ts';
 import { OFF } from './switches.ts';
@@ -37,6 +39,7 @@ export class SceneryView {
 
   static async build(stage: Stage, quality: Quality): Promise<SceneryView> {
     const view = new SceneryView();
+    if (landOf(stage.data) === 'monument-valley') return view.#desert(stage, quality);
     const s = stage.data.scenery;
     const heightAt = (x: number, z: number) => stage.terrainHeight(x, z);
     const random = new Random(stage.data.seed * 7 + 3);
@@ -91,6 +94,22 @@ export class SceneryView {
 
     if (!OFF.has('buildings')) view.root.add(Object.assign(buildings(stage, heightAt), { name: 'buildings' }), Object.assign(walls(stage, heightAt), { name: 'walls' }), Object.assign(rails(stage, heightAt), { name: 'rails' }));
     return view;
+  }
+
+  /** Monument Valley: buttes, bushes, dry grass and guard rails (desert.ts). */
+  async #desert(stage: Stage, quality: Quality): Promise<SceneryView> {
+    const heightAt = (x: number, z: number) => stage.terrainHeight(x, z);
+    const random = new Random(stage.data.seed * 7 + 3);
+    if (!OFF.has('buildings')) {
+      this.root.add(await buttes(stage, quality));
+      this.root.add(Object.assign(rails(stage, heightAt), { name: 'rails' }));
+    }
+    const plants = desertPlants(stage, quality);
+    const list = (from: Plant[], tint: string, wide: number): Instance[] =>
+      from.map((p) => ({ x: p.x, y: heightAt(p.x, p.z) - 0.05, z: p.z, turn: p.turn, scale: p.scale * wide, scaleY: p.tall / wide, colour: new THREE.Color(tint).multiplyScalar(p.light) }));
+    if (!OFF.has('olives')) this.#add('bushes', crossedCards(4, 0.25), plantMaterial(bushPicture(random)), list(plants.bushes, '#c9caa8', 1.25), null, quality.tuftRange * 2.5, true);
+    if (!OFF.has('tufts')) this.#add('grass tufts', crossedCards(3, 0.12), plantMaterial(grassPicture(random)), list(plants.grass, '#ffffff', 1), null, quality.tuftRange, false);
+    return this;
   }
 
   /** Every frame: near or far versions by distance from the camera. */
