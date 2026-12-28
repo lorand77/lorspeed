@@ -189,6 +189,7 @@ generated stage, sign up, post the time and race a ghost, on PC and on Xbox.
 - [ ] Headless AI driver (tools/) at several skill levels: rejects undrivable stages and sets
       gold/silver/bronze times; medal gaps in the checkpoint panel and finish screen.
 - [x] Paint colour picker (the Your car screen: 12 colours, kept in the browser).
+- [x] Racing stripes (its second tab: none, twin, wide, offset, in any of the 12 colours).
 - [ ] Credits page (every CC-BY asset).
 - [ ] Polish pass with the user on all screens; the benchmark set (design.md §7) plus a quick
       play on the other devices.

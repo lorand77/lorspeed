@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { HOLD_AFTER_FINISH, HOLD_AFTER_GO, MUSIC_LEVEL, musicLevel } from '../src/audio/musicLevel.ts';
 import { formatGap, formatTime } from '../src/ui/hud.ts';
 import { toMap } from '../src/ui/minimap.ts';
+import { PAINTS, STRIPES, stripePaintOf } from '../src/render/paints.ts';
 
 test('times and gaps are shown as m:ss.cc and ±s.cc', () => {
   assert.equal(formatTime(0), '0:00.00');
@@ -21,9 +22,9 @@ test('settings: saved values are kept, broken or out-of-range ones fall back to 
   });
   const { loadSettings, saveSettings, DEFAULT_SETTINGS } = await import('../src/settings.ts');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
-  saveSettings({ paint: 'sand', graphics: 'high', vibration: false, minimap: false, ghost: 'top', gearbox: 'manual', touchSteering: 'slider', autoGas: true, steering: 8, deadZone: 20, volume: 50, music: 0 });
-  assert.deepEqual(loadSettings(), { paint: 'sand', graphics: 'high', vibration: false, minimap: false, ghost: 'top', gearbox: 'manual', touchSteering: 'slider', autoGas: true, steering: 8, deadZone: 20, volume: 50, music: 0 });
-  store.set('lorspeed.settings', JSON.stringify({ paint: 'rainbow', graphics: 'extreme', vibration: 'yes', minimap: 1, ghost: 'casper', gearbox: 'cvt', touchSteering: 'joystick', autoGas: 1, steering: 99, deadZone: 4, volume: -1, music: 101 }));
+  saveSettings({ paint: 'sand', stripes: 'offset', stripeColour: 'red', graphics: 'high', vibration: false, minimap: false, ghost: 'top', gearbox: 'manual', touchSteering: 'slider', autoGas: true, steering: 8, deadZone: 20, volume: 50, music: 0 });
+  assert.deepEqual(loadSettings(), { paint: 'sand', stripes: 'offset', stripeColour: 'red', graphics: 'high', vibration: false, minimap: false, ghost: 'top', gearbox: 'manual', touchSteering: 'slider', autoGas: true, steering: 8, deadZone: 20, volume: 50, music: 0 });
+  store.set('lorspeed.settings', JSON.stringify({ paint: 'rainbow', stripes: 'zebra', stripeColour: 'pink', graphics: 'extreme', vibration: 'yes', minimap: 1, ghost: 'casper', gearbox: 'cvt', touchSteering: 'joystick', autoGas: 1, steering: 99, deadZone: 4, volume: -1, music: 101 }));
   assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, deadZone: 4 });
   store.set('lorspeed.settings', 'not json');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
@@ -82,4 +83,14 @@ test('the Controls screen: every button of every action is lit on the picture, a
       }
     }
   }
+});
+
+test('stripes: the recommended colour is one of the paints, never the car\'s own, and follows the paint', () => {
+  for (const p of PAINTS) {
+    assert.notEqual(p.stripes, p.id);
+    assert.equal(stripePaintOf(p.id, 'match').id, p.stripes);
+    assert.equal(stripePaintOf(p.id, 'red').id, 'red');
+  }
+  // The shader has room for two bands.
+  for (const s of STRIPES) assert.ok(s.bands.length <= 2 && s.bands.every(([from, to]) => from < to));
 });

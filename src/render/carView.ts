@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import carUrl from '../../assets/cars/asti-stradale-89.glb?url';
 import type { CarState } from '../sim/car.ts';
 import { CAR } from '../sim/tuning.ts';
+import type { StripesId } from './paints.ts';
+import { Stripes } from './stripes.ts';
 
 /** The body's material: its colour is the paint (paints.ts). */
 const PAINT_MATERIAL = 'APGRPA89_Bodymat';
@@ -88,11 +90,13 @@ export class CarView {
   readonly root = new THREE.Group();
   readonly #wheels: WheelRig[] = [];
   readonly #paint: THREE.MeshStandardMaterial;
+  readonly #stripes: Stripes;
   #prev: Snapshot;
   #curr: Snapshot;
 
   private constructor(model: THREE.Object3D, state: CarState, paint: THREE.MeshStandardMaterial) {
     this.#paint = paint;
+    this.#stripes = new Stripes(paint);
     this.root.add(model);
     for (const w of CAR.wheels) {
       const wheel = model.getObjectByName(`AstiStradale89_WheelStock_${w.name}`);
@@ -145,6 +149,11 @@ export class CarView {
   /** The body's colour, "#rrggbb": seen from the next frame on. */
   setPaint(colour: string): void {
     this.#paint.color.set(colour);
+  }
+
+  /** The racing stripes (paints.ts) and their colour, "#rrggbb": seen from the next frame on. */
+  setStripes(id: StripesId, colour: string): void {
+    this.#stripes.set(id, colour);
   }
 
   /**

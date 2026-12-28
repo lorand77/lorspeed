@@ -60,8 +60,12 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
 - **Car:** one fictional car at first, the **Asti Stradale '89** (see §6). The player picks the paint
   colour from **12 fixed colours** (`src/render/paints.ts`) on the **Your car** screen (chosen 2026-12-27);
   it is kept in the browser with the settings until those move to the account. Ghosts keep their own look.
-  Liveries (stripes, numbers) later. *(Not chosen: a row in Settings, where the car is dimmed; colours
-  in the main menu itself; sliders for any colour.)*
+  *(Not chosen: a row in Settings, where the car is dimmed; colours in the main menu itself; sliders for
+  any colour.)* **Racing stripes** (chosen 2026-12-28 from six designs): none, twin, wide or offset, in
+  any of the 12 colours; the one that goes best with the paint is marked as recommended, and is used (and
+  follows the paint) until the player picks another. The car's shader calculates them
+  (`src/render/stripes.ts`). *(Not chosen: a picture painted for the car's texture; strips of geometry
+  laid over the body.)* Numbers and two-tone paint later.
 - **Sound:** engine (pitch follows RPM), tyres and wind. Engine *(chosen by ear in
   milestone 1, over a synthesised engine and a single pitched loop)*: six real loops of a
   4-cylinder on a dynamometer (on and off throttle at ~1000, 2500 and 6300 rpm, distant

@@ -129,7 +129,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               for tests and demos; a brisk pace for the cut check), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), roadside.ts (posts and flags the car knocks over, the banners' solid poles), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
-src/render/   Three.js: paints.ts (the car's colours), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
+src/render/   Three.js: paints.ts (the car's colours and stripe designs), stripes.ts (draws the stripes in the paint's shader), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
               start/finish), polesView.ts (posts and checkpoint flags, standing or knocked over), sceneryView.ts (trees, vines, grass, houses, walls, rails:
               instanced, in squares, near/far versions), bakedShadows.ts (the scenery's shadows

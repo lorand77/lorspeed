@@ -215,6 +215,13 @@ raised with an accent border. Moving onto a card paints the car and keeps the co
 
 ![Your car](images/menu-car.png)
 
+Its second tab, **Stripes** (chosen 2026-12-28; tabs at the top right, LB/RB or Q/E): the four designs as
+small drawings of the car from above, in its own colours, left of the car; under it the twelve colours
+again, for the stripes, the recommended one with an accent star. The row in use has the accent border, what
+is chosen in the other a white one. Without stripes the colours are dimmed and can't be reached.
+
+![Your car: stripes](images/menu-stripes.png)
+
 **Terms & Privacy** (chosen 2026-12-27 from pictures): one panel of text, at most 860 px wide, with tabs
 at the top right as on Controls; up and down scroll. Two small underlined links, Terms and Privacy, at the
 bottom of the main menu open it (filled with the accent colour when focused; up/down reach them after

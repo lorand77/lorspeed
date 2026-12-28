@@ -4,7 +4,7 @@
  */
 
 import type { TouchSteering } from './input/touch.ts';
-import { type PaintId, PAINTS } from './render/paints.ts';
+import { type PaintId, PAINTS, STRIPES, type StripeColour, type StripesId } from './render/paints.ts';
 import type { QualityName } from './render/quality.ts';
 
 export const GRAPHICS: QualityName[] = ['low', 'medium', 'high', 'ultra'];
@@ -17,6 +17,9 @@ export type GhostChoice = (typeof GHOSTS)[number];
 export type Settings = {
   /** The car's colour (src/render/paints.ts). */
   paint: PaintId;
+  /** Its racing stripes, and their colour. */
+  stripes: StripesId;
+  stripeColour: StripeColour;
   /** Graphics preset (src/render/quality.ts). */
   graphics: QualityName;
   /** Controller vibration (Chrome and Edge only). */
@@ -40,7 +43,7 @@ export type Settings = {
   music: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { paint: 'blue', graphics: 'medium', vibration: true, minimap: true, ghost: 'best', gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
+export const DEFAULT_SETTINGS: Settings = { paint: 'blue', stripes: 'none', stripeColour: 'match', graphics: 'medium', vibration: true, minimap: true, ghost: 'best', gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -67,6 +70,10 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
     if (ghost) settings.ghost = ghost;
     const paint = PAINTS.find((p) => p.id === saved.paint);
     if (paint) settings.paint = paint.id;
+    const stripes = STRIPES.find((s) => s.id === saved.stripes);
+    if (stripes) settings.stripes = stripes.id;
+    const stripeColour = PAINTS.find((p) => p.id === saved.stripeColour);
+    if (stripeColour) settings.stripeColour = stripeColour.id;
     const graphics = GRAPHICS.find((g) => g === saved.graphics);
     if (graphics) settings.graphics = graphics;
     for (const key of ['steering', 'deadZone', 'volume', 'music'] as const) {

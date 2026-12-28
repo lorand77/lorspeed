@@ -1,7 +1,7 @@
 import { byTouch, type Controls, type Device, type Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
 import type { Account } from '../net/account.ts';
-import { PAINTS } from '../render/paints.ts';
+import { PAINTS, paintOf, STRIPES, stripePaintOf } from '../render/paints.ts';
 import { isBrave, needsHomeScreen } from '../phone.ts';
 import { loadBest } from '../records.ts';
 import { GHOSTS, GRAPHICS, SETTING_RANGES, type Settings } from '../settings.ts';
@@ -15,6 +15,9 @@ import { formatTime } from './hud.ts';
 import { LEGAL, LEGAL_PAGES, type LegalPage, legalPageOf, legalText, loadLegal } from './legal.ts';
 
 export type MenuScreen = 'main' | 'stages' | 'boards' | 'car' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
+/** The Your car screen's tabs. */
+const CAR_TABS = { colour: 'Colour', stripes: 'Stripes' } as const;
+type CarTab = keyof typeof CAR_TABS;
 /** The account screen's tabs (when logged out). */
 export type AccountTab = 'login' | 'signup';
 
@@ -31,7 +34,7 @@ export type MenuActions = {
   settingsChanged(): void;
 };
 
-/** A footer prompt: the controller button (a, b, x, y, dir or updown for the d-pad) or key, and what it does. */
+/** A footer prompt: the controller button (a, b, x, y, dir, updown or dpad for the d-pad) or key, and what it does. */
 type Prompt = { pad: string; key: string; label: string; back?: true; /** On a touch screen: a button. */ tap?: true };
 const SELECT: Prompt = { pad: 'a', key: 'Enter', label: 'Select' };
 const BACK: Prompt = { pad: 'b', key: 'Esc', label: 'Back', back: true, tap: true };
@@ -43,7 +46,7 @@ const MAIN_ITEMS = [
   { id: 'daily', label: 'Daily Stage', note: 'One new stage a day for everyone' },
   { id: 'stages', label: 'Stages', note: 'Drive any stage against your best time' },
   { id: 'boards', label: 'Leaderboards', note: 'The fastest times on every stage' },
-  { id: 'car', label: 'Your car', note: 'Choose its colour' },
+  { id: 'car', label: 'Your car', note: 'Choose its colour and stripes' },
   CONTROLS_ITEM,
   { id: 'settings', label: 'Settings', note: 'Steering, graphics and sound' },
   { id: 'credits', label: 'Credits', note: 'The people behind the car, music and fonts' },
@@ -77,7 +80,7 @@ const isSwitch = (id: keyof Settings) => id === 'vibration' || id === 'minimap' 
 /** The settings that are one of a few, with no more or less about them. */
 const isChoice = (id: keyof Settings) => id === 'gearbox' || id === 'touchSteering' || id === 'ghost';
 const GHOST_NAMES: Record<Settings['ghost'], string> = { best: 'Your best', top: 'The #1', off: 'Off' };
-type SettingRow = { id: Exclude<keyof Settings, 'paint'>; label: string; note: string };
+type SettingRow = { id: Exclude<keyof Settings, 'paint' | 'stripes' | 'stripeColour'>; label: string; note: string };
 const SETTING_ROWS: SettingRow[] = [
   { id: 'touchSteering', label: 'Steer by', note: 'Tilt: turn the phone like a steering wheel. Slider: slide your left thumb, a little or a lot; it works lying down too.' },
   { id: 'autoGas', label: 'Automatic gas', note: 'The car drives by itself: you only steer and brake. It stops pushing while you brake.' },
@@ -118,6 +121,8 @@ export class Menus {
   #pauseLabel = '';
   /** The Controls screen's tab. */
   #help: HelpDevice = 'keyboard';
+  /** The Your car screen's tab. */
+  #carTab: CarTab = 'colour';
   /** The Terms & Privacy screen's tab, and whether its text couldn't be loaded. */
   #legal: LegalPage = 'terms';
   #legalFailed = false;
@@ -141,7 +146,7 @@ export class Menus {
     this.#root.addEventListener('mousemove', (e) => {
       if (this.#finger) return;
       const row = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
-      // (Not on Your car: only a click paints it.)
+      // (Not on Your car: only a click chooses.)
       if (row && this.#screen && this.#screen !== 'car' && Number(row.dataset.i) !== this.#focus[this.#screen]) {
         this.#focus[this.#screen] = Number(row.dataset.i);
         this.#render();
@@ -161,6 +166,8 @@ export class Menus {
       if (tab) return this.#setTab(tab.dataset.tab as AccountTab);
       const help = target.closest<HTMLElement>('[data-help]');
       if (help) return this.#setHelp(help.dataset.help as HelpDevice);
+      const car = target.closest<HTMLElement>('[data-car]');
+      if (car) return this.#setCarTab(car.dataset.car as CarTab);
       const legal = target.closest<HTMLElement>('[data-legal]')?.dataset.legal as LegalPage | undefined;
       if (legal) return this.#screen === 'legal' ? this.#setLegal(legal) : this.#openLegal(legal);
       // A link from one of the two texts to the other stays in the game.
@@ -174,7 +181,7 @@ export class Menus {
       if (target.closest('[data-confirm]')) return this.#activate();
       // Tapping a stage shows it; a setting's arrows change it.
       if (this.#finger && (this.#screen === 'stages' || this.#screen === 'boards' || this.#screen === 'settings')) return;
-      if (row && this.#screen === 'car') return this.#paint(Number(row.dataset.i));
+      if (row && this.#screen === 'car') return this.#chooseCard(Number(row.dataset.i));
       if (row) this.#activate();
     });
     // Typing: kept as it is typed, without drawing again (that would lose the cursor).
@@ -255,7 +262,8 @@ export class Menus {
       this.#root.querySelector('.legal')?.scrollBy({ top: nav.up ? -LEGAL_STEP : LEGAL_STEP, behavior: 'smooth' });
       return;
     }
-    if (this.#screen === 'car' && (nav.up || nav.down || nav.left || nav.right)) return this.#movePaint(nav);
+    if (this.#screen === 'car' && (nav.prevTab || nav.nextTab)) return this.#setCarTab(nav.prevTab ? 'colour' : 'stripes');
+    if (this.#screen === 'car' && (nav.up || nav.down || nav.left || nav.right)) return this.#moveCard(nav);
     const count = this.#count();
     const f = this.#focus[this.#screen];
     if (nav.up && count > 0) this.#setFocus((f - 1 + count) % count);
@@ -278,7 +286,10 @@ export class Menus {
     this.#screen = screen;
     this.#root.hidden = false;
     if (screen === 'legal') this.#loadLegal();
-    if (screen === 'car') this.#focus.car = PAINTS.findIndex((p) => p.id === this.#settings.paint);
+    if (screen === 'car') {
+      this.#carTab = 'colour';
+      this.#focus.car = this.#chosenCards()[0];
+    }
   }
 
   #go(screen: MenuScreen): void {
@@ -446,7 +457,7 @@ export class Menus {
       return `<div class="prompts">${buttons.reverse().join('')}</div>`;
     }
     const items = list.map((p) => {
-      const text = p.pad === 'dir' ? '◂▸' : p.pad === 'updown' ? '▴▾' : p.pad.toUpperCase();
+      const text = p.pad === 'dir' ? '◂▸' : p.pad === 'dpad' ? '✥' : p.pad === 'updown' ? '▴▾' : p.pad.toUpperCase();
       const badge = this.#device === 'gamepad' ? `<span class="pad pad-${p.pad}">${text}</span>` : `<span class="key">${p.key}</span>`;
       return `<span class="prompt"${p.back ? ' data-back' : ''}>${badge}${p.label}</span>`;
     });
@@ -868,29 +879,95 @@ export class Menus {
       <div class="foot">${this.#prompts([BACK])}</div>`;
   }
 
-  /** Your car: paint cards under the car itself, which is painted as one moves over them. */
+  /**
+   * Your car: cards around the car itself, which wears each one as one moves over it. Colour: the
+   * paints. Stripes: the designs (cards 0–3), then their colours.
+   */
   #carScreen(): string {
-    const focus = this.#focus.car;
-    const paints = PAINTS.map((p, i) => `<div class="paint${i === focus ? ' focus' : ''}" data-i="${i}"><i style="background:${p.colour}"></i><span>${p.name}</span></div>`).join('');
+    const { paint, stripes } = this.#settings;
+    const onStripes = this.#carTab === 'stripes';
+    const pad = this.#device === 'gamepad';
+    const cap = (button: string, key: string) => (pad ? `<span class="pad pad-${button.toLowerCase()}">${button}</span>` : byTouch(this.#device) ? '' : `<span class="key">${key}</span>`);
+    const tabs = (Object.keys(CAR_TABS) as CarTab[]).map((t) => `<div class="help-tab${t === this.#carTab ? ' on' : ''}" data-car="${t}">${CAR_TABS[t]}</div>`).join('');
+    const chosen = this.#chosenCards();
+    const state = (i: number) => (i === this.#focus.car ? ' focus' : chosen.includes(i) ? ' chosen' : '');
+
+    const first = onStripes ? STRIPES.length : 0;
+    const best = onStripes ? paintOf(paint).stripes : null;
+    const paints = PAINTS.map((p, n) => {
+      const star = p.id === best ? '<b class="star">★</b>' : '';
+      return `<div class="paint${state(first + n)}" data-i="${first + n}"><i style="background:${p.colour}">${star}</i><span>${p.name}</span></div>`;
+    }).join('');
+    const designs = STRIPES.map((s, i) => `<div class="paint${state(i)}" data-i="${i}">${this.#carFromAbove(s)}<span>${s.name}</span></div>`).join('');
+    const label = `<div class="lbl">Stripe colour <span>★ recommended for ${paintOf(paint).name.toLowerCase()}</span></div>`;
+    const off = onStripes && stripes === 'none' ? ' off' : '';
     return `<div class="header"><div class="title">Your car</div></div>
-      <div class="paints">${paints}</div>
-      <div class="foot">${this.#prompts([{ ...CHANGE, label: 'Colour' }, { ...SELECT, label: 'Done' }, BACK])}</div>`;
+      <div class="help-tabs">${cap('LB', 'Q')}${tabs}${cap('RB', 'E')}</div>
+      ${onStripes ? `<div class="designs cards">${designs}</div>` : ''}
+      <div class="paint-row${off}">${onStripes ? label : ''}<div class="paints cards">${paints}</div></div>
+      <div class="foot">${this.#prompts([onStripes ? { pad: 'dpad', key: '← ↑ ↓ →', label: 'Choose' } : { ...CHANGE, label: 'Colour' }, { ...SELECT, label: 'Done' }, BACK])}</div>`;
   }
 
-  /** Paints the car, and keeps it. */
-  #paint(i: number): void {
-    this.#settings.paint = PAINTS[i].id;
+  /** A stripe design's picture: the car from above, its nose to the right, in the player's colours. */
+  #carFromAbove(design: (typeof STRIPES)[number]): string {
+    const { paint, stripeColour } = this.#settings;
+    const fill = stripePaintOf(paint, stripeColour).colour;
+    const bands = design.bands.flatMap(([from, to]) => (design.mirrored ? [[from, to], [-to, -from]] : [[from, to]]));
+    const stripes = bands.map(([from, to]) => `<rect x="-1.95" width="3.9" y="${from}" height="${(to - from).toFixed(3)}" fill="${fill}"/>`).join('');
+    return `<svg viewBox="-2.1 -1 4.2 2" aria-hidden="true">
+      <clipPath id="body-${design.id}"><rect x="-1.95" y="-.84" width="3.9" height="1.68" rx=".3"/></clipPath>
+      <g clip-path="url(#body-${design.id})"><rect x="-2" y="-1" width="4" height="2" fill="${paintOf(paint).colour}"/>${stripes}</g>
+      <path d="M.82-.7Q1-.35 1 0T.82.7L.36.56V-.56ZM-1.62-.6L-1.3-.54V.54L-1.62.6ZM.3-.74L.02-.62H-1.1L-1.36-.74ZM.3.74L.02.62H-1.1L-1.36.74Z" fill="#2b3542"/></svg>`;
+  }
+
+  /** The cards of what the car wears now: the paint, or the stripes' design and colour. */
+  #chosenCards(): number[] {
+    const { paint, stripes, stripeColour } = this.#settings;
+    const paintCard = (id: string) => PAINTS.findIndex((p) => p.id === id);
+    if (this.#carTab === 'colour') return [paintCard(paint)];
+    const design = STRIPES.findIndex((s) => s.id === stripes);
+    return stripes === 'none' ? [design] : [design, STRIPES.length + paintCard(stripePaintOf(paint, stripeColour).id)];
+  }
+
+  #setCarTab(tab: CarTab): void {
+    if (tab === this.#carTab) return;
+    this.#carTab = tab;
+    this.#setFocus(this.#chosenCards()[0]);
+  }
+
+  /** Puts a card's colour or stripes on the car, and keeps them. */
+  #chooseCard(i: number): void {
+    const s = this.#settings;
+    if (this.#carTab === 'colour') {
+      s.paint = PAINTS[i].id;
+      // Stripes in the car's own colour couldn't be seen.
+      if (s.stripeColour === s.paint) s.stripeColour = 'match';
+    } else if (i < STRIPES.length) s.stripes = STRIPES[i].id;
+    else {
+      // The recommended colour stays the recommended one when the paint changes.
+      const { id } = PAINTS[i - STRIPES.length];
+      s.stripeColour = id === paintOf(s.paint).stripes ? 'match' : id;
+    }
     this.#actions.settingsChanged();
     this.#setFocus(i);
   }
 
-  /** The d-pad on the colours, however many the screen has beside each other. */
-  #movePaint(nav: Nav): void {
-    const grid = this.#root.querySelector('.paints');
-    const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 1;
+  /** The d-pad on the cards, however many the screen has beside each other; up and down also go between the designs and their colours. */
+  #moveCard(nav: Nav): void {
+    const grids = [...this.#root.querySelectorAll<HTMLElement>('.cards')].map((grid) => ({
+      cards: [...grid.children].map((card) => Number((card as HTMLElement).dataset.i)),
+      columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+    }));
+    const at = grids.findIndex((g) => g.cards.includes(this.#focus.car));
+    if (at < 0) return;
+    const { cards, columns } = grids[at];
     const step = nav.left ? -1 : nav.right ? 1 : nav.up ? -columns : columns;
-    const i = this.#focus.car + step;
-    if (i >= 0 && i < PAINTS.length) this.#paint(i);
+    const next = cards[cards.indexOf(this.#focus.car) + step];
+    if (next !== undefined) return this.#chooseCard(next);
+    if (nav.left || nav.right) return;
+    // Into the other cards, onto the one that is chosen there (none: no stripes to colour).
+    const card = this.#chosenCards().find((c) => grids[at + (nav.up ? -1 : 1)]?.cards.includes(c));
+    if (card !== undefined) this.#setFocus(card);
   }
 
   #openLegal(page: LegalPage): void {

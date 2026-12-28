@@ -18,7 +18,7 @@ const REPEAT_EVERY = 110;
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
-/** Menu input for one frame; prevTab/nextTab: LB/RB (tabs, as on the log-in screen). */
+/** Menu input for one frame; prevTab/nextTab: LB/RB or Q/E (tabs, as on the log-in screen). */
 export type Nav = Record<Direction | 'confirm' | 'back' | 'prevTab' | 'nextTab', boolean>;
 
 /** Keyboard steering: how fast the steering builds up and returns, in full-locks per second. */
@@ -109,8 +109,8 @@ export class Controls {
     for (const d of DIRECTIONS) if (tapped[d] && !held[d]) nav[d] = true;
     nav.confirm = g.wasPressed('A') || k.wasPressed('Enter', 'NumpadEnter', 'Space');
     nav.back = g.wasPressed('B') || k.wasPressed('Escape', 'Backspace');
-    nav.prevTab = g.wasPressed('LB');
-    nav.nextTab = g.wasPressed('RB');
+    nav.prevTab = g.wasPressed('LB') || k.wasPressed('KeyQ');
+    nav.nextTab = g.wasPressed('RB') || k.wasPressed('KeyE');
     return nav;
   }
 

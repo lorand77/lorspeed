@@ -128,8 +128,10 @@ export class Environment {
     const cascades = shadows && quality.cascades && this.#camera !== null;
     if (cascades && !this.#cascades) this.#startCascades(quality.shadowMapSize);
     if (!cascades && this.#cascades) {
+      const wired = [...this.#cascades.shaders.keys()] as THREE.Material[];
       this.#cascades.remove();
       this.#cascades.dispose(); // also unwires the materials
+      for (const m of wired) if (m.userData.ownShader) m.onBeforeCompile = m.userData.ownShader;
       for (const light of this.#cascades.lights) light.shadow.dispose();
       this.#cascades = null;
     }
@@ -187,6 +189,15 @@ export class Environment {
       for (const m of [material].flat()) {
         if (!isLit(m) || cascades.shaders.has(m)) continue;
         cascades.setupMaterial(m);
+        // A material that changes its own shader (the car's stripes) keeps that change too.
+        const own: THREE.Material['onBeforeCompile'] | undefined = m.userData.ownShader;
+        if (own) {
+          const wire = m.onBeforeCompile;
+          m.onBeforeCompile = (shader, renderer) => {
+            wire(shader, renderer);
+            own(shader, renderer);
+          };
+        }
         m.needsUpdate = true;
       }
     });

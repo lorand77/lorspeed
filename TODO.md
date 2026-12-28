@@ -1,12 +1,12 @@
 # TODO
 
 Things for after the milestones in [docs/plan.md](docs/plan.md), numbered for good. Finishing an
-item deletes it in the same commit; a new request takes the next free number (17).
+item deletes it in the same commit; a new request takes the next free number (18).
 
 1. Gravel surface (handling, dust, textures), then snow.
 2. Controls-mapping screen (any button to any action; basic support for wheels and odd controllers).
 3. Driving assists (steering help, automatic gas), with their own leaderboard icon.
-4. Liveries: two-tone paint, stripes, racing number, LorSpeed badge.
+4. Liveries: two-tone paint, racing number, LorSpeed badge.
 5. Full replay checking of posted times on the server (input logs are already stored).
 6. Co-driver calls ("3 left, don't cut"), computed from the road's curvature.
 7. Weather and time of day per stage (golden hour, overcast, rain).
@@ -26,3 +26,9 @@ item deletes it in the same commit; a new request takes the next free number (17
 14. A playable demo stage without an account, if too few visitors sign up.
 15. Delete the Xbox diagnostics page (diag.html, src/diag.ts, its line in vite.config.ts, the
     CLAUDE.md layout line) once the Xbox runs the game.
+17. Racing wheel (a friend's Logitech G920 on an Xbox, in Edge). First have them open
+    `/?stage=tuscany-1&debug=1` with only the wheel on, press buttons and pedals, and read the `pad:` line:
+    Edge probably hides wheels from web pages, and then nothing here can help. If it shows, or on a PC: a
+    built-in G920 layout plus a setup screen for any wheel, clutch as handbrake, how far to turn for full
+    lock (about 270°), its own leaderboard icon. Expected in Chrome on Windows, not tried: steering axis 0,
+    gas 1, brake 5, clutch 6.

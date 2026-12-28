@@ -770,7 +770,8 @@ canvas {
 }
 
 .pad-dir,
-.pad-updown {
+.pad-updown,
+.pad-dpad {
   width: 34px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.22);
@@ -1306,15 +1307,58 @@ canvas {
 }
 
 /* Your car: a row of paint cards under the car, which is not dimmed here. */
-.menus .paints {
+.menus .paint-row {
   position: absolute;
   left: 72px;
   right: 72px;
   bottom: 92px;
+  max-width: 1400px;
+}
+
+.menus .paint-row.off {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.menus .paint-row .lbl {
+  display: table;
+  margin-bottom: 18px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(12, 16, 22, 0.72);
+  opacity: 1;
+}
+
+.menus .paint-row .lbl span {
+  margin-left: 12px;
+  color: var(--accent);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.menus .paints {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   gap: 8px;
-  max-width: 1400px;
+}
+
+/* The Stripes tab's designs, left of the car. */
+.menus .designs {
+  position: absolute;
+  left: 72px;
+  top: 136px;
+  display: grid;
+  grid-template-columns: repeat(2, 132px);
+  gap: 12px 10px;
+}
+
+.menus .designs svg {
+  display: block;
+  width: 100%;
+  height: 66px;
+  padding-top: 8px;
+  box-sizing: border-box;
 }
 
 .menus .paint {
@@ -1330,9 +1374,35 @@ canvas {
   transform: translateY(-10px);
 }
 
+.menus .designs .paint.focus {
+  transform: none;
+}
+
+/* Chosen, while the focus is on other cards. */
+.menus .paint.chosen {
+  border-color: #fff;
+}
+
 .menus .paint i {
+  position: relative;
   display: block;
   height: 62px;
+}
+
+/* The recommended stripe colour. */
+.menus .paint .star {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(12, 16, 22, 0.85);
+  color: #1a1200;
+  font: 700 15px/1 system-ui, sans-serif;
 }
 
 .menus .paint span {
@@ -1348,6 +1418,22 @@ canvas {
   .menus .paints {
     grid-template-columns: repeat(6, 1fr);
     row-gap: 16px;
+  }
+}
+
+/* A low window: smaller designs in one row, so they stay clear of the colours. */
+@media (min-height: 501px) and (max-height: 600px), (max-width: 1000px) and (min-height: 501px) and (max-height: 720px) {
+  .menus .designs {
+    top: 110px;
+    grid-template-columns: repeat(4, 104px);
+  }
+
+  .menus .designs svg {
+    height: 44px;
+  }
+
+  .menus .paint i {
+    height: 40px;
   }
 }
 
@@ -2186,11 +2272,39 @@ button.btn {
     columns: 1;
   }
 
-  .menus .paints {
+  .menus .paint-row {
     left: var(--left);
     right: var(--right);
     bottom: 10px;
+  }
+
+  .menus .paint-row .lbl {
+    margin-bottom: 8px;
+    padding: 3px 10px;
+  }
+
+  .menus .paints {
     gap: 4px;
+  }
+
+  .menus .designs {
+    left: var(--left);
+    top: 58px;
+    grid-template-columns: repeat(2, 92px);
+    gap: 6px;
+  }
+
+  .menus .designs svg {
+    height: 44px;
+    padding-top: 5px;
+  }
+
+  .menus .paint .star {
+    right: 2px;
+    top: 2px;
+    width: 18px;
+    height: 18px;
+    font-size: 12px;
   }
 
   .menus .paint {
