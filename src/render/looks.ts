@@ -27,6 +27,12 @@ export type Look = {
   verge: { inner: string; outer: string };
   /** The centre line's colour, and the dust blown onto the road's edges, if any. */
   road: { centre: string; double: boolean; dust: string | null };
+  /**
+   * The start and finish banners and the checkpoints' flags: their colour, the letters', how much of
+   * the light they throw back (0..1: the low evening sun bleaches a sign that throws back all of it)
+   * and how much they glow by themselves, so that they read in the shade too.
+   */
+  signs: { colour: string; letters: string; lit: number; glow: number };
   /** Off the road: clods from the fields and the verge, and the dust (r, g, b). */
   clods: { field: Rgb; verge: Rgb; dust: Rgb };
 };
@@ -102,6 +108,11 @@ function soilColour(_stage: Stage, x: number, z: number, _up: number, out: THREE
   return out.multiplyScalar(0.86 + 0.28 * smoothNoise(x / 160, z / 160 + 7)).multiplyScalar(LAND_BRIGHTNESS);
 }
 
+// ---- All of Utah ----
+
+/** Blue: the opposite of the rock's orange (picked from six colours, docs/look.md). */
+const UTAH_SIGNS: Look['signs'] = { colour: '#0060d8', letters: '#ffffff', lit: 0.3, glow: 0.22 };
+
 export const LOOKS: Record<LandId, Look> = {
   tuscany: {
     sky: { url: middaySky, turn: 0, brightness: 1, light: 0.7 },
@@ -113,6 +124,7 @@ export const LOOKS: Record<LandId, Look> = {
     beyond: FIELD_COLOURS[3].clone().multiplyScalar(LAND_BRIGHTNESS).multiply(GRASS_MEAN).multiplyScalar(2.8),
     verge: { inner: '#bcae62', outer: '#b3a55a' },
     road: { centre: '#f2f2ee', double: false, dust: null },
+    signs: { colour: '#ffb020', letters: '#16130c', lit: 1, glow: 0.55 },
     clods: { field: [0.29, 0.25, 0.15], verge: [0.55, 0.5, 0.28], dust: [0.66, 0.58, 0.42] },
   },
   'monument-valley': {
@@ -125,6 +137,7 @@ export const LOOKS: Record<LandId, Look> = {
     beyond: SAND.light.clone().lerp(SAND.dark, 0.5).multiplyScalar(LAND_BRIGHTNESS),
     verge: { inner: '#c08256', outer: '#c06f42' },
     road: { centre: '#e5a91c', double: false, dust: '#b9683f' },
+    signs: UTAH_SIGNS,
     clods: { field: [0.5, 0.25, 0.13], verge: [0.62, 0.36, 0.21], dust: [0.78, 0.5, 0.33] },
   },
   arches: {
@@ -137,6 +150,7 @@ export const LOOKS: Record<LandId, Look> = {
     beyond: SLICKROCK.sand.clone().lerp(SLICKROCK.darkSand, 0.5).multiplyScalar(LAND_BRIGHTNESS),
     verge: { inner: '#d6a47a', outer: '#d89868' },
     road: { centre: '#e5a91c', double: true, dust: '#c4774a' },
+    signs: UTAH_SIGNS,
     clods: { field: [0.56, 0.31, 0.17], verge: [0.66, 0.42, 0.26], dust: [0.82, 0.58, 0.4] },
   },
   // More light in the shade than elsewhere: the walls light each other.
@@ -150,6 +164,7 @@ export const LOOKS: Record<LandId, Look> = {
     beyond: SOIL.light.clone().lerp(SOIL.dark, 0.5).multiplyScalar(LAND_BRIGHTNESS),
     verge: { inner: '#cf9a70', outer: '#cd8a5a' },
     road: { centre: '#e5a91c', double: true, dust: '#c07a4c' },
+    signs: UTAH_SIGNS,
     clods: { field: [0.55, 0.32, 0.19], verge: [0.65, 0.42, 0.27], dust: [0.82, 0.6, 0.43] },
   },
 };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { type Look, lookOf } from './looks.ts';
 import { TICK_SECONDS } from '../sim/physics.ts';
 import { POLES, type Knock, type Pole } from '../sim/roadside.ts';
 import type { Stage } from '../sim/stage.ts';
@@ -168,11 +169,12 @@ export class PolesView {
     // Both blow to the right, as in one wind.
     const cloth = new THREE.PlaneGeometry(FLAG_WIDTH, 4).rotateY(-Math.PI / 2).translate(0, 2.65, FLAG_WIDTH / 2);
     let clothMaterial: THREE.Material | null = null;
+    const { signs } = lookOf(this.#stage);
     for (let n = 0; n < count; n++) {
       if (n % 2 === 0) {
-        const texture = flagTexture(n / 2 + 1);
-        // Slightly self-lit, like the banners: orange from far away in any light.
-        clothMaterial = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.7, emissive: '#ffffff', emissiveMap: texture, emissiveIntensity: 0.55, side: THREE.DoubleSide, alphaTest: 0.5 });
+        const texture = flagTexture(n / 2 + 1, signs);
+        // Slightly self-lit, like the banners: its colour shows from far away in any light.
+        clothMaterial = new THREE.MeshStandardMaterial({ map: texture, color: new THREE.Color().setScalar(signs.lit), roughness: 0.7, emissive: '#ffffff', emissiveMap: texture, emissiveIntensity: signs.glow, side: THREE.DoubleSide, alphaTest: 0.5 });
       }
       const flag = new THREE.Group();
       for (const mesh of [new THREE.Mesh(pole, poleMaterial), new THREE.Mesh(cloth, clothMaterial!)]) {
@@ -186,12 +188,12 @@ export class PolesView {
 }
 
 /** The flag's shape (cut out by its see-through parts), the checkpoint's number and the word. */
-function flagTexture(number: number): THREE.CanvasTexture {
+function flagTexture(number: number, signs: Look['signs']): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 1024;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = '#ffb020';
+  g.fillStyle = signs.colour;
   g.beginPath();
   g.moveTo(0, 1024);
   g.lineTo(0, 0);
@@ -199,7 +201,7 @@ function flagTexture(number: number): THREE.CanvasTexture {
   g.lineTo(256, 930);
   g.closePath();
   g.fill();
-  g.fillStyle = '#16130c';
+  g.fillStyle = signs.letters;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '700 230px "Barlow Semi Condensed", sans-serif';

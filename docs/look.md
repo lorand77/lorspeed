@@ -43,7 +43,7 @@ Round 1 showed the variants the choice was made from:
 | Farmhouses | Code-built Tuscan houses: cream/ochre walls with windows and green shutters (canvas texture), terracotta hip roofs, a barn, sometimes a tower | ✅ milestone 3; to check with the user |
 | Hill towns with a tower | Code, seen as silhouettes | ✅ |
 | Roadside posts (white, black band) every 40 m; they fly off when hit | Code | ✅ |
-| Checkpoints: a tall feather flag on each side of the road, accent orange, with the number | Code (canvas texture); they fall over when hit; the start and finish banners' poles are solid | ✅ picked (B, 2026-12-24) |
+| Checkpoints: a tall feather flag on each side of the road, accent orange (Utah: blue), with the number | Code (canvas texture); they fall over when hit; the start and finish banners' poles are solid | ✅ picked (B, 2026-12-24) |
 | Stone walls, guard rails | Code, along the road; rails where the land drops beside it | ✅ milestone 3 |
 | Round toy-like shrubs | — | ❌ **rejected** |
 
@@ -83,6 +83,7 @@ golden light. **Golden light was picked for all three**; rocks, colours and plan
 | Buttes, spires, mesas | Code: layers coloured by height, dark streaks, cracks from a cliff photo | `cliff_side`; shape in `src/sim/buttes.ts` |
 | Plants | Sagebrush in patches, pale dry grass by the road | crossed cut-out pictures drawn in code; not solid |
 | Road | Yellow centre line, white edges, red dust along the sides | centre `#e5a91c`, dust `#b9683f` |
+| Banners and flags | Blue with white letters in all of Utah (picked 2026-12-28 from six colours; Tuscany's orange was lost against the rock) | `#0060d8`; they throw back only 30 % of the light, or the low sun bleaches them |
 | Verge | 3 m of paler sand (design.md §1) | `#c08256` by the asphalt, `#c06f42` outside |
 
 In the game (`?stage=utah-1`):

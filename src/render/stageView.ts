@@ -57,7 +57,7 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   const named = (name: string, objects: THREE.Object3D[]) => objects.map((o) => Object.assign(o, { name }));
   if (!OFF.has('terrain')) group.add(...named('terrain', [...terrainChunks(stage, look, terrainMaterial), landBeyond(stage, look)]));
   const poles = new PolesView(stage, knockablePoles(stage));
-  if (!OFF.has('road')) group.add(...named('road', [road(stage, look, asphalt, anisotropy), poles.root, ...lines(stage)]));
+  if (!OFF.has('road')) group.add(...named('road', [road(stage, look, asphalt, anisotropy), poles.root, ...lines(stage, look.signs)]));
   if (!OFF.has('terrain')) group.add(...named('verge', [verge(stage, look, ground)]));
   const view = await scenery;
   view.root.name = 'scenery';
@@ -281,7 +281,7 @@ function roadCanvas(asphalt: HTMLImageElement, width: number, look: Look['road']
 }
 
 /** Chequered lines across the road at the start and the finish, with a banner over each (its poles are solid: roadside.ts). */
-function lines(stage: Stage): THREE.Object3D[] {
+function lines(stage: Stage, signs: Look['signs']): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
   const checker = document.createElement('canvas');
   checker.width = 256;
@@ -307,12 +307,12 @@ function lines(stage: Stage): THREE.Object3D[] {
     line.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
     line.position.copy(p.position);
     out.push(line);
-    out.push(banner(label, stage.width + 2 * BANNER_POLE.offset, p.position, yaw));
+    out.push(banner(label, stage.width + 2 * BANNER_POLE.offset, p.position, yaw, signs));
   }
   return out;
 }
 
-function banner(label: string, span: number, at: THREE.Vector3, yaw: number): THREE.Group {
+function banner(label: string, span: number, at: THREE.Vector3, yaw: number, signs: Look['signs']): THREE.Group {
   const group = new THREE.Group();
   const poleMaterial = new THREE.MeshStandardMaterial({ color: '#d9d9d4', roughness: 0.5, metalness: 0.3 });
   for (const side of [-1, 1]) {
@@ -325,18 +325,19 @@ function banner(label: string, span: number, at: THREE.Vector3, yaw: number): TH
   canvas.width = 1024;
   canvas.height = 128;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = '#ffb020';
+  g.fillStyle = signs.colour;
   g.fillRect(0, 0, 1024, 128);
-  g.fillStyle = '#16130c';
+  g.fillStyle = signs.letters;
   g.font = '700 92px "Barlow Semi Condensed", sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(label, 512, 68);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  // Slightly self-lit, so it reads as the accent colour even in its own shadow.
-  const face = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.7, emissive: '#ffffff', emissiveMap: texture, emissiveIntensity: 0.55 });
-  const edge = new THREE.MeshStandardMaterial({ color: '#ffb020', roughness: 0.7, emissive: '#ffb020', emissiveIntensity: 0.4 });
+  // Slightly self-lit, so its colour shows even in its own shadow.
+  const lit = new THREE.Color().setScalar(signs.lit);
+  const face = new THREE.MeshStandardMaterial({ map: texture, color: lit, roughness: 0.7, emissive: '#ffffff', emissiveMap: texture, emissiveIntensity: signs.glow });
+  const edge = new THREE.MeshStandardMaterial({ color: new THREE.Color(signs.colour).multiply(lit), roughness: 0.7, emissive: signs.colour, emissiveIntensity: signs.glow * 0.73 });
   const board = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.1, span), [face, face, edge, edge, edge, edge]);
   board.position.y = 5.0;
   board.castShadow = true;
