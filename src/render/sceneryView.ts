@@ -7,7 +7,9 @@ import { landOf } from '../sim/lands.ts';
 import { Random } from '../sim/random.ts';
 import { buildingBase, pieceBlock, pieces, SIZES, STRIDE } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
-import { bushPicture, crossedCards, desertPlants, grassPicture, juniperPicture, type Plant, plantMaterial } from './desert.ts';
+import { spiresOf, SPIRE_FOOTING } from '../sim/spires.ts';
+import { type Badlands, SPIRE_SHAPES, spireGeometry, spireMaterial } from './badlands.ts';
+import { bushPicture, crossedCards, desertPlants, grassPicture, juniperPicture, pinePicture, type Plant, plantMaterial } from './desert.ts';
 import type { Quality } from './quality.ts';
 import { buttes, sandstone } from './rocks.ts';
 import { VERGE_WIDTH } from '../sim/surfaces.ts';
@@ -24,6 +26,8 @@ import { OFF } from './switches.ts';
  */
 
 const CHUNK = 160;
+/** Bryce's spires and pines are seen from far off, all along the valley: bigger squares, fewer draws. */
+const BIG_CHUNK = 200;
 const Y = new THREE.Vector3(0, 1, 0);
 const WALL_COLOURS = ['#dcc6a0', '#d2b48a', '#e2d2b4', '#c9a57a'].map((c) => new THREE.Color(c));
 
@@ -38,9 +42,9 @@ export class SceneryView {
 
   private constructor() {}
 
-  static async build(stage: Stage, quality: Quality): Promise<SceneryView> {
+  static async build(stage: Stage, quality: Quality, rock: Badlands | null): Promise<SceneryView> {
     const view = new SceneryView();
-    if (landOf(stage.data) !== 'tuscany') return view.#desert(stage, quality);
+    if (landOf(stage.data) !== 'tuscany') return view.#desert(stage, quality, rock);
     const s = stage.data.scenery;
     const heightAt = (x: number, z: number) => stage.terrainHeight(x, z);
     const random = new Random(stage.data.seed * 7 + 3);
@@ -97,12 +101,13 @@ export class SceneryView {
     return view;
   }
 
-  /** Utah: rocks (rocks.ts), bushes and dry grass (desert.ts), junipers, guard rails. */
-  async #desert(stage: Stage, quality: Quality): Promise<SceneryView> {
+  /** Utah: rocks (rocks.ts), Bryce's spires (badlands.ts), bushes and dry grass (desert.ts), junipers, pines, guard rails. */
+  async #desert(stage: Stage, quality: Quality, rock: Badlands | null): Promise<SceneryView> {
     const heightAt = (x: number, z: number) => stage.terrainHeight(x, z);
     const random = new Random(stage.data.seed * 7 + 3);
     if (!OFF.has('buildings')) {
-      this.root.add(await (landOf(stage.data) === 'arches' ? sandstone : buttes)(stage, quality));
+      if (rock) this.#spires(stage, quality, rock);
+      else this.root.add(await (landOf(stage.data) === 'arches' ? sandstone : buttes)(stage, quality));
       this.root.add(Object.assign(rails(stage, heightAt), { name: 'rails' }));
     }
     const plants = desertPlants(stage, quality);
@@ -118,8 +123,35 @@ export class SceneryView {
       }
       this.#add('junipers', crossedCards(6, 0.12), plantMaterial(juniperPicture(random)), trees, null, 1500, true);
     }
+    const { pines = [] } = stage.data.scenery;
+    if (pines.length && !OFF.has('olives')) {
+      // Two kinds, by turns.
+      for (const kind of [0, 1]) {
+        const trees: Instance[] = [];
+        for (let i = kind * STRIDE.pines; i < pines.length; i += 2 * STRIDE.pines) {
+          const [x, z, turn, height] = pines.slice(i, i + STRIDE.pines);
+          trees.push({ x, y: heightAt(x, z) - 0.2, z, turn, scale: height * 0.5, scaleY: 2, colour: new THREE.Color('#e6ddb8').multiplyScalar(random.range(0.8, 1.15)) });
+        }
+        this.#add('pines', crossedCards(5, 0), plantMaterial(pinePicture(random)), trees, null, 1500, true, BIG_CHUNK);
+      }
+    }
     if (!OFF.has('tufts')) this.#add('grass tufts', crossedCards(3, 0.12), plantMaterial(grassPicture(random)), list(plants.grass, '#ffffff', 1), null, quality.tuftRange, false);
     return this;
+  }
+
+  /** Bryce's spires: copies of a few shapes, turned and stretched; simpler ones further away. */
+  #spires(stage: Stage, quality: Quality, rock: Badlands): void {
+    const random = new Random(stage.data.seed * 7 + 11);
+    const shapes: Instance[][] = Array.from({ length: SPIRE_SHAPES }, () => []);
+    for (const s of spiresOf(stage.data.scenery.spires)) {
+      const tall = s.height * (1 + SPIRE_FOOTING);
+      shapes[random.int(0, SPIRE_SHAPES - 1)].push({ x: s.x, y: stage.terrainHeight(s.x, s.z), z: s.z, turn: random.range(0, 6.28), scale: s.radius, scaleY: tall / s.radius });
+    }
+    const material = spireMaterial(rock);
+    shapes.forEach((list, k) => {
+      const near = spireGeometry(k, quality.spire.rings, quality.spire.around);
+      this.#add('spires', near, material, list, { geometry: spireGeometry(k, 8, 5), material }, quality.spire.range, true, BIG_CHUNK);
+    });
   }
 
   /** Every frame: near or far versions by distance from the camera. */
@@ -135,15 +167,15 @@ export class SceneryView {
   }
 
   /** Copies of a mesh in squares (and a far version per square). */
-  #add(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, list: Instance[], far: { geometry: THREE.BufferGeometry; material: THREE.Material } | null, range: number, castShadow: boolean): void {
+  #add(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, list: Instance[], far: { geometry: THREE.BufferGeometry; material: THREE.Material } | null, range: number, castShadow: boolean, chunk = CHUNK): void {
     const squares = new Map<string, Instance[]>();
     for (const it of list) {
-      const key = `${Math.floor(it.x / CHUNK)},${Math.floor(it.z / CHUNK)}`;
+      const key = `${Math.floor(it.x / chunk)},${Math.floor(it.z / chunk)}`;
       let square = squares.get(key);
       if (!square) squares.set(key, (square = []));
       square.push(it);
     }
-    const lod: Lod = { centres: [], near: [], far: [], range: range + CHUNK * 0.7 };
+    const lod: Lod = { centres: [], near: [], far: [], range: range + chunk * 0.7 };
     const q = new THREE.Quaternion();
     const scale = new THREE.Vector3();
     const position = new THREE.Vector3();
@@ -502,7 +534,8 @@ function walls(stage: Stage, heightAt: (x: number, z: number) => number): THREE.
 /** Guard rails: a steel band on posts every 2 m. */
 function rails(stage: Stage, heightAt: (x: number, z: number) => number): THREE.Group {
   const group = new THREE.Group();
-  const steel = new THREE.MeshStandardMaterial({ color: '#b9bec2', roughness: 0.45, metalness: 0.6 });
+  // Rusted steel in Bryce Canyon, as in the real parks.
+  const steel = new THREE.MeshStandardMaterial(landOf(stage.data) === 'bryce' ? { color: '#97664a', roughness: 0.8, metalness: 0.1 } : { color: '#b9bec2', roughness: 0.45, metalness: 0.6 });
   const list = stage.data.scenery.rails;
   // The band: a thin box from 0.45 to 0.75 m (the collider is the full height).
   const band: number[] = [];

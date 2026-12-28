@@ -91,7 +91,7 @@ export class Environment {
       right: SHADOW_HALF,
       top: SHADOW_HALF,
       bottom: -SHADOW_HALF,
-      near: 50,
+      near: 10,
       far: 400,
     });
     this.sun.shadow.bias = -0.0004;

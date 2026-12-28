@@ -7,6 +7,7 @@ import { desertPlants } from './desert.ts';
 import { SHADOW_FADE } from './environment.ts';
 import type { Look } from './looks.ts';
 import type { Quality } from './quality.ts';
+import { inShade } from './sunMap.ts';
 import { CYPRESS_HEIGHT, CYPRESS_OUTLINE, VINE_CANOPY, VINE_TOP } from './sceneryView.ts';
 
 /**
@@ -272,7 +273,7 @@ export function bakedShadows(stage: Stage, look: Look, quality: Quality): THREE.
     }
     shapes.outline(points, 14, 1, 16);
   }
-  // Junipers (the shadows of Arches' rocks are in the sun map, sunMap.ts).
+  // Junipers (the shadows of Arches' rocks, and Bryce's rocks and pines, are in the sun map, sunMap.ts).
   for (let i = 0; i < (s.junipers?.length ?? 0); i += STRIDE.junipers) {
     const [x, z, , height] = s.junipers!.slice(i, i + STRIDE.junipers);
     const points: Point[] = [];
@@ -281,7 +282,7 @@ export function bakedShadows(stage: Stage, look: Look, quality: Quality): THREE.
   }
   // Bushes near the road.
   if (landOf(stage.data) !== 'tuscany') {
-    for (const p of desertPlants(stage, quality).bushes) if (stage.roadDistance(p.x, p.z) < 60) shapes.streak(p.x, p.z, p.scale * p.tall * 0.8, p.scale * 1.05, 0.85);
+    for (const p of desertPlants(stage, quality).bushes) if (stage.roadDistance(p.x, p.z) < 60 && !inShade(p.x, p.z)) shapes.streak(p.x, p.z, p.scale * p.tall * 0.8, p.scale * 1.05, 0.85);
   }
 
   shapes.faceUp();

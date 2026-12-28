@@ -91,6 +91,17 @@ function slickrockColour(stage: Stage, x: number, z: number, up: number, out: TH
   return out.multiplyScalar(0.86 + 0.28 * smoothNoise(x / 160, z / 160 + 7)).multiplyScalar(LAND_BRIGHTNESS);
 }
 
+// ---- Bryce Canyon ----
+
+const SOIL = { light: new THREE.Color('#d6935f'), dark: new THREE.Color('#c47a4c') };
+
+/** Orange soil, washed down from the ribs; the rock on them is laid on in the shader (badlands.ts). */
+function soilColour(_stage: Stage, x: number, z: number, _up: number, out: THREE.Color): THREE.Color {
+  const patches = 0.55 * smoothNoise(x / 55, z / 55) + 0.45 * smoothNoise(x / 13 + 31, z / 13);
+  out.copy(SOIL.light).lerp(SOIL.dark, ramp(0.3, 0.7, patches));
+  return out.multiplyScalar(0.86 + 0.28 * smoothNoise(x / 160, z / 160 + 7)).multiplyScalar(LAND_BRIGHTNESS);
+}
+
 export const LOOKS: Record<LandId, Look> = {
   tuscany: {
     sky: { url: middaySky, turn: 0, brightness: 1, light: 0.7 },
@@ -127,6 +138,19 @@ export const LOOKS: Record<LandId, Look> = {
     verge: { inner: '#d6a47a', outer: '#d89868' },
     road: { centre: '#e5a91c', double: true, dust: '#c4774a' },
     clods: { field: [0.56, 0.31, 0.17], verge: [0.66, 0.42, 0.26], dust: [0.82, 0.58, 0.4] },
+  },
+  // More light in the shade than elsewhere: the walls light each other.
+  bryce: {
+    sky: { url: eveningSky, turn: skyTurn(SUNS.bryce), brightness: 1.35, light: 1 },
+    sun: { ...SUNS.bryce, colour: '#ffb876', intensity: 3.1 },
+    haze: { colour: '#d9b795', near: 150, far: 2400 },
+    shadow: 0.42,
+    ground: { url: redGroundUrl, tile: 5, brighten: new THREE.Color(1 / RED_GROUND_MEAN.r, 1 / RED_GROUND_MEAN.g, 1 / RED_GROUND_MEAN.b) },
+    land: soilColour,
+    beyond: SOIL.light.clone().lerp(SOIL.dark, 0.5).multiplyScalar(LAND_BRIGHTNESS),
+    verge: { inner: '#cf9a70', outer: '#cd8a5a' },
+    road: { centre: '#e5a91c', double: true, dust: '#c07a4c' },
+    clods: { field: [0.55, 0.32, 0.19], verge: [0.65, 0.42, 0.27], dust: [0.82, 0.6, 0.43] },
   },
 };
 

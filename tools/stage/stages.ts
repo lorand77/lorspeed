@@ -11,6 +11,7 @@ export const STAGES: StageSpec[] = [
   { id: 'tuscany-3', name: 'Chianti', region: 'Tuscany', seed: 3001 },
   { id: 'utah-1', name: 'Monument Valley', region: 'Utah', land: 'monument-valley', seed: 4001 },
   { id: 'utah-2', name: 'Arches', region: 'Utah', land: 'arches', seed: 5001 },
+  { id: 'utah-3', name: 'Bryce Canyon', region: 'Utah', land: 'bryce', seed: 6024 },
 ];
 
 /** Real places in Tuscany for the Daily Stages, one after the other (none is a fixed stage's). */

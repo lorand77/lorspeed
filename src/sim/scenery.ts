@@ -10,6 +10,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { butteBase, butteMesh, buttesOf, footOf } from './buttes.ts';
 import { balancedOf, balancedRock, finRock, finsOf, rockMesh, type Rock } from './fins.ts';
 import type { GroundShape } from './ground.ts';
+import { SPIRE_FOOT, spiresOf } from './spires.ts';
 
 /** Field kinds: 0–6 crop colours (the region's palette), then these. */
 export const FIELD = { crops: 7, vineyard: 7, olives: 8, meadow: 9 } as const;
@@ -43,9 +44,13 @@ export type SceneryData = {
   balanced?: number[];
   /** [x, z, angle, height] per juniper. */
   junipers?: number[];
+  /** Bryce Canyon's spires (spires.ts). */
+  spires?: number[];
+  /** [x, z, angle, height] per pine. */
+  pines?: number[];
 };
 
-export const STRIDE = { cypresses: 3, olives: 4, vines: 4, buildings: 8, walls: 4, rails: 4, junipers: 4 } as const;
+export const STRIDE = { cypresses: 3, olives: 4, vines: 4, buildings: 8, walls: 4, rails: 4, junipers: 4, pines: 4 } as const;
 
 /** Sizes shared by the colliders and the renderer, m. */
 export const SIZES = {
@@ -53,6 +58,7 @@ export const SIZES = {
   oliveTrunk: 0.3,
   oliveHeight: 5,
   juniperTrunk: 0.22,
+  pineTrunk: 0.35,
   vine: { height: 1.2, width: 0.6 },
   wall: { height: 0.9, width: 0.55 },
   rail: { height: 0.75, width: 0.25 },
@@ -96,6 +102,8 @@ export function sceneryShapes(s: SceneryData, heightAt: HeightAt, outside: Heigh
   for (let i = 0; i < s.cypresses.length; i += STRIDE.cypresses) post(s.cypresses[i], s.cypresses[i + 1], SIZES.cypressTrunk, 4);
   for (let i = 0; i < s.olives.length; i += STRIDE.olives) post(s.olives[i], s.olives[i + 1], SIZES.oliveTrunk * s.olives[i + 3], 3);
   for (let i = 0; i < (s.junipers?.length ?? 0); i += STRIDE.junipers) post(s.junipers![i], s.junipers![i + 1], SIZES.juniperTrunk, 3);
+  for (let i = 0; i < (s.pines?.length ?? 0); i += STRIDE.pines) post(s.pines![i], s.pines![i + 1], SIZES.pineTrunk, 4);
+  for (const o of spiresOf(s.spires)) post(o.x, o.z, o.radius * SPIRE_FOOT, o.height);
 
   for (let i = 0; i < s.buildings.length; i += STRIDE.buildings) {
     const [x, z, dx, dz, w, d, h] = s.buildings.slice(i, i + 7);

@@ -22,7 +22,10 @@ export function desertPlants(stage: Stage, quality: Quality): { bushes: Plant[];
   const fins = finsOf(stage.data.scenery.fins).filter((f) => stage.outside(f.x0, f.z0) < 200);
   const stones = balancedOf(stage.data.scenery.balanced);
   // Arches has more rock and less sand: its bushes stand further apart.
-  const patchy = landOf(stage.data) === 'arches' ? 0.16 : 0.05;
+  const land = landOf(stage.data);
+  const patchy = land === 'arches' ? 0.16 : land === 'bryce' ? 0.3 : 0.05;
+  // Nothing grows on Bryce's steep ribs.
+  const steep = (x: number, z: number) => land === 'bryce' && Math.abs(stage.terrainHeight(x + 2, z) - stage.terrainHeight(x - 2, z)) + Math.abs(stage.terrainHeight(x, z + 2) - stage.terrainHeight(x, z - 2)) > 2.2;
   const free = stage.width / 2 + VERGE_WIDTH;
   const spot = (i: number, off: number): Plant | null => {
     const p = stage.road[i];
@@ -30,7 +33,7 @@ export function desertPlants(stage: Stage, quality: Quality): { bushes: Plant[];
     const x = p.x - d.z * off + random.range(-1, 1) * d.x;
     const z = p.z + d.x * off + random.range(-1, 1) * d.z;
     const plant = { x, z, turn: random.range(0, 6.28), scale: random.next(), tall: random.range(0.75, 1.1), light: random.range(0.75, 1.15) };
-    if (stage.roadDistance(x, z) < free + 0.3) return null;
+    if (stage.roadDistance(x, z) < free + 0.3 || steep(x, z)) return null;
     if (list.some((b) => Math.hypot(b.x - x, b.z - z) < footOf(b) * 0.95)) return null;
     return fins.some((f) => toFin(f, x, z) < f.half * 1.6 + 1) || stones.some((b) => Math.hypot(b.x - x, b.z - z) < 7 * b.size) ? null : plant;
   };
@@ -71,12 +74,13 @@ export function plantMaterial(picture: THREE.Texture): THREE.MeshStandardMateria
   };
   material.onBeforeCompile = material.userData.ownShader = hook;
   material.customProgramCacheKey = () => 'plants';
+  material.userData.plant = true; // (sunMap.ts)
   return material;
 }
 
-function picture(draw: (g: CanvasRenderingContext2D, size: number) => void): THREE.CanvasTexture {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
-  draw(canvas.getContext('2d')!, 256);
+function picture(draw: (g: CanvasRenderingContext2D, size: number) => void, size = 256, height = size): THREE.CanvasTexture {
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height });
+  draw(canvas.getContext('2d')!, size);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
@@ -152,4 +156,47 @@ export function juniperPicture(random: Random): THREE.CanvasTexture {
       g.fill();
     }
   });
+}
+
+/** A ponderosa pine: an orange trunk, bare below, and an open crown of needle tufts. Twice as tall as wide. */
+export function pinePicture(random: Random): THREE.CanvasTexture {
+  const bark = ['#9c5d38', '#7f4a2c', '#ad6d45'];
+  const needles = ['#2c3d1c', '#3b5027', '#4b6231', '#243216', '#5c733c'];
+  return picture((g, w) => {
+    const h = w * 2;
+    const k = w / 512;
+    const lean = random.range(-10, 10) * k;
+    const trunk = (y: number) => w / 2 + lean * (1 - y / h) + 3 * k * Math.sin(y / (70 * k));
+    g.lineCap = 'round';
+    for (let y = h; y > h * 0.06; y -= 4 * k) {
+      const r = (2.5 + (8.5 * y) / h) * k;
+      g.fillStyle = bark[random.int(0, 2)];
+      g.fillRect(trunk(y) - r, y - 4 * k, r * 2, 5 * k);
+    }
+    const tuft = (x: number, y: number, r: number) => {
+      for (let i = 0; i < 80; i++) {
+        const a = random.range(0, 6.28);
+        g.strokeStyle = needles[random.int(0, 4)];
+        g.lineWidth = random.range(0.8, 1.7) * k;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + Math.cos(a) * r * random.range(0.5, 1), y + Math.sin(a) * r * random.range(0.4, 0.8));
+        g.stroke();
+      }
+    };
+    for (let i = 0; i < 74; i++) {
+      const down = (i / 74) ** 0.9;
+      const y = h * (0.05 + 0.65 * down);
+      const reach = (i % 2 ? 1 : -1) * w * 0.46 * Math.min(1, 0.12 + 1.5 * down) * (down > 0.8 ? 0.8 : 1) * random.range(0.45, 1);
+      const x = trunk(y);
+      const drop = Math.abs(reach) * random.range(-0.1, 0.28);
+      g.strokeStyle = '#5d3e28';
+      g.lineWidth = 2.6 * k;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + reach, y + drop);
+      g.stroke();
+      for (let u = 0.25; u <= 1; u += 0.17) tuft(x + reach * u, y + drop * u, random.range(12, 22) * k);
+    }
+  }, 512, 1024);
 }

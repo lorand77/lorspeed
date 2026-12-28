@@ -9,7 +9,7 @@
  * 4. Checks; a seed that fails one is skipped and the next seed is tried. The last check, that
  *    cutting across the grass never pays, drives the real car (cuts.ts, generateCheckedStage).
  * 5. The scenery (scenery.ts): fields, towns, farms, trees, vineyards, walls, guard rails;
- *    Monument Valley's buttes (desert.ts); Arches' walls of rock (arches.ts).
+ *    Monument Valley's buttes (desert.ts); Arches' walls of rock (arches.ts); Bryce Canyon's spires (bryce.ts).
  *
  * How long, how twisty and how hilly depends on the land (LANDS).
  *
@@ -23,6 +23,7 @@ import { landOf, type LandId } from '../../src/sim/lands.ts';
 import type { SceneryData } from '../../src/sim/scenery.ts';
 import { cutProblem } from './cuts.ts';
 import { placeArches } from './arches.ts';
+import { bryceLand, bryceLevel, bryceProblem, placeBryce } from './bryce.ts';
 import { placeDesert } from './desert.ts';
 import { Noise } from './noise.ts';
 import { placeScenery } from './scenery.ts';
@@ -68,8 +69,14 @@ type Land = {
   cell: number;
   /** Heights of the land, m, before the road is cut into it. */
   hills(noise: Noise): (x: number, z: number) => number;
+  /** The land as it lies round its road (Bryce Canyon), instead of hills the road is cut into. */
+  round?(seed: number, hills: (x: number, z: number) => number): Round;
   place(stage: Stage, seed: number): SceneryData;
+  /** What is wrong with the finished stage, if anything. */
+  problem?(stage: Stage): string | null;
 };
+
+type Round = (x: number, z: number, road: { y: number; distance: number; lateral: number } | null) => number;
 
 const LANDS: Record<LandId, Land> = {
   tuscany: {
@@ -105,6 +112,18 @@ const LANDS: Record<LandId, Land> = {
     cell: 4,
     hills: (noise) => (x, z) => 26 * noise.fbm(x / 480, z / 480, 3) + 11 * smooth(0, 0.3, noise.fbm(x / 95 + 3, z / 95, 3)) + 2.2 * noise.fbm(x / 28, z / 28, 2),
     place: placeArches,
+  },
+  // Down off the rim and on between the spires, the twistiest of the three.
+  bryce: {
+    length: [3000, 3400],
+    heading: [-0.1, 0.1],
+    straights: { chance: 0.2, length: [40, 150] },
+    bends: { radius: [42, 280], angle: [0.4, 1.6], longest: 300, away: 1.05 },
+    cell: 4,
+    hills: bryceLevel,
+    round: bryceLand,
+    place: placeBryce,
+    problem: bryceProblem,
   },
 };
 
@@ -175,7 +194,7 @@ function attempt(spec: StageSpec, seed: number): StageData | string {
     road: { width: ROAD.width, spacing: ROAD.spacing, points },
     start,
     checkpoints,
-    terrain: buildTerrain(plan, ys, hills, land.cell),
+    terrain: buildTerrain(plan, ys, hills, land.cell, land.round?.(seed, hills)),
     scenery: { fields: { x0: 0, z0: 0, size: 1, nx: 0, nz: 0, cells: [] }, cypresses: [], olives: [], vines: [], buildings: [], walls: [], rails: [] },
   };
 
@@ -191,7 +210,7 @@ function attempt(spec: StageSpec, seed: number): StageData | string {
     }
   }
   data.scenery = land.place(stage, seed);
-  return data;
+  return land.problem?.(stage) ?? data;
 }
 
 type Point = { x: number; z: number };
@@ -336,7 +355,7 @@ function minCrestRadius(ys: number[]): number {
 }
 
 /** The terrain grid: the hills, with the road cut and filled into them. */
-function buildTerrain(points: Point[], ys: number[], hills: (x: number, z: number) => number, cell: number): StageData['terrain'] {
+function buildTerrain(points: Point[], ys: number[], hills: (x: number, z: number) => number, cell: number, round?: Round): StageData['terrain'] {
   const { margin } = TERRAIN;
   const xs = points.map((p) => p.x);
   const zs = points.map((p) => p.z);
@@ -347,7 +366,7 @@ function buildTerrain(points: Point[], ys: number[], hills: (x: number, z: numbe
 
   // For every grid point near the road: the nearest road point. Done from the road outwards
   // (each road point marks the grid points around it), which is much faster than searching.
-  const reach = 150;
+  const reach = round ? 270 : 150;
   const nearest = new Int32Array(nx * nz).fill(-1);
   const nearestD2 = new Float32Array(nx * nz).fill(Infinity);
   const r = Math.ceil(reach / cell);
@@ -376,16 +395,18 @@ function buildTerrain(points: Point[], ys: number[], hills: (x: number, z: numbe
       const z = z0 + iz * cell;
       const g = iz * nx + ix;
       const edge = Math.min(ix, iz, nx - 1 - ix, nz - 1 - iz);
-      const h = edgeHeight + (hills(x, z) - edgeHeight) * smoothstep(edge / fade);
       const i = nearest[g];
+      const near = round && i >= 0 ? nearestOnRoad(points, ys, i, x, z) : null;
+      const land = round ? round(x, z, near) : hills(x, z);
+      const h = edgeHeight + (land - edgeHeight) * smoothstep(edge / fade);
       if (i < 0) {
         heights[g] = h;
         continue;
       }
       // Distance to the road line and the road's height there (on the segment next to point i).
-      const { distance, y } = nearestOnRoad(points, ys, i, x, z);
+      const { distance, y } = near ?? nearestOnRoad(points, ys, i, x, z);
       const base = y - TERRAIN.roadAbove;
-      const blend = Math.max(TERRAIN.minBlend, TERRAIN.slope * Math.abs(h - base));
+      const blend = round ? 5 : Math.max(TERRAIN.minBlend, TERRAIN.slope * Math.abs(h - base));
       if (distance <= flat) heights[g] = base;
       else if (distance < flat + blend) heights[g] = base + (h - base) * smoothstep((distance - flat) / blend);
       else heights[g] = h;
@@ -405,8 +426,10 @@ function buildTerrain(points: Point[], ys: number[], hills: (x: number, z: numbe
   return { x0, z0, cell, nx, nz, base, step, edgeHeight, heights: Buffer.from(values.buffer).toString('base64') };
 }
 
-function nearestOnRoad(points: Point[], ys: number[], i: number, x: number, z: number): { distance: number; y: number } {
-  let best = { distance: Math.hypot(points[i].x - x, points[i].z - z), y: ys[i] };
+function nearestOnRoad(points: Point[], ys: number[], i: number, x: number, z: number): { distance: number; y: number; lateral: number } {
+  const [p, q] = i > 0 ? [points[i - 1], points[i]] : [points[0], points[1]];
+  const lateral = ((q.x - p.x) * (z - q.z) - (q.z - p.z) * (x - q.x)) / Math.hypot(q.x - p.x, q.z - p.z);
+  let best = { distance: Math.hypot(points[i].x - x, points[i].z - z), y: ys[i], lateral };
   for (const j of [i - 1, i]) {
     if (j < 0 || j >= points.length - 1) continue;
     const a = points[j];
@@ -415,7 +438,7 @@ function nearestOnRoad(points: Point[], ys: number[], i: number, x: number, z: n
     const dz = b.z - a.z;
     const u = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
     const distance = Math.hypot(a.x + dx * u - x, a.z + dz * u - z);
-    if (distance < best.distance) best = { distance, y: ys[j] + (ys[j + 1] - ys[j]) * u };
+    if (distance < best.distance) best = { distance, y: ys[j] + (ys[j + 1] - ys[j]) * u, lateral };
   }
   return best;
 }

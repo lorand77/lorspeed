@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import asphaltUrl from '../../assets/textures/clean_asphalt_diff.jpg?url';
+import { badlands, disposeWith, layRock } from './badlands.ts';
 import { BANNER_POLE, knockablePoles, type Knock } from '../sim/roadside.ts';
 import type { Stage } from '../sim/stage.ts';
 import { LAND_BRIGHTNESS, type Look, lookOf, smoothNoise } from './looks.ts';
@@ -37,7 +38,8 @@ export type GroundDrawing = {
 export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer, quality: Quality): Promise<GroundDrawing> {
   const look = lookOf(stage);
   const group = new THREE.Group();
-  const scenery = SceneryView.build(stage, quality);
+  const rock = stage.data.scenery.spires ? await badlands(stage) : null;
+  const scenery = SceneryView.build(stage, quality, rock);
   const loader = new THREE.TextureLoader();
   const [ground, asphalt] = await Promise.all([loader.loadAsync(look.ground.url), loader.loadAsync(asphaltUrl)]);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -47,6 +49,10 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   ground.anisotropy = anisotropy;
   // The ground photos are dark: brighten them (grass, look.md: ×2.8) and tint them with vertex colours.
   const terrainMaterial = new THREE.MeshStandardMaterial({ map: ground, vertexColors: true, roughness: 0.95, color: look.ground.brighten });
+  if (rock) {
+    layRock(terrainMaterial, rock, [0.7, 0.88, 1]);
+    disposeWith(terrainMaterial, rock);
+  }
   // Named parts: the diagnostics page (src/diag.ts) adds them one at a time.
   const named = (name: string, objects: THREE.Object3D[]) => objects.map((o) => Object.assign(o, { name }));
   if (!OFF.has('terrain')) group.add(...named('terrain', [...terrainChunks(stage, look, terrainMaterial), landBeyond(stage, look)]));
@@ -58,14 +64,14 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   if (!OFF.has('scenery')) group.add(view.root);
   // Low graphics: only the car casts a shadow (the sun's shadow map is drawn with far less).
   if (!quality.sceneryShadows) group.traverse((o) => (o.castShadow = false));
+  // Where rocks shade the road (Arches, Bryce Canyon), everything but Arches' rocks reads the sun map.
+  setSunMap(stage, look);
   // Every preset: the scenery's shadows to the horizon, worked out once (bakedShadows.ts).
   if (!OFF.has('scenery') && !OFF.has('baked')) group.add(bakedShadows(stage, look, quality));
-  // Rocks that shade the road (Arches): what lies or stands on the ground reads the sun map.
-  setSunMap(stage, look);
-  if (stage.data.scenery.fins) {
+  if (stage.data.scenery.fins || rock) {
     group.traverse((o) => {
       const material = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      if (material && o.name !== SANDSTONE) for (const m of [material].flat()) readSunMap(m);
+      if (material && o.name !== SANDSTONE) for (const m of [material].flat()) readSunMap(m, m.userData.plant);
     });
   }
   freeCopiesOnceDrawn(group);
@@ -147,6 +153,7 @@ function terrainChunks(stage: Stage, look: Look, material: THREE.Material): THRE
       geometry.setIndex(index);
       geometry.computeBoundingSphere();
       const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = !!stage.data.scenery.spires; // Bryce's ribs and walls
       mesh.receiveShadow = true;
       meshes.push(mesh);
     }

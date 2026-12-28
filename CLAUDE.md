@@ -128,10 +128,10 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               run.ts (countdown, clock, checkpoints, resets), ghost.ts (a drive recorded, as text, played back), autopilot.ts (simple driver
               for tests and demos; a brisk pace for the cut check), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), lands.ts (the kinds of landscape and their sun; a region can have several), buttes.ts (Monument Valley's rocks as shapes),
-              fins.ts (Arches' walls, arches and balanced rocks),
+              fins.ts (Arches' walls, arches and balanced rocks), spires.ts (Bryce Canyon's spires),
               roadside.ts (posts and flags the car knocks over, the banners' solid poles), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
-src/render/   Three.js: looks.ts (each land's sky, light, haze, ground and dust), rocks.ts (Utah's rocks), sunMap.ts (how much sun reaches each spot past Arches' rocks), desert.ts (its bushes, dry grass, junipers), paints.ts (the car's colours and stripe designs), stripes.ts (draws the stripes in the paint's shader), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
+src/render/   Three.js: looks.ts (each land's sky, light, haze, ground and dust), rocks.ts (Utah's rocks), badlands.ts (Bryce's layered rock and spires), sunMap.ts (the shade of Arches' and Bryce's rocks), desert.ts (its bushes, dry grass, junipers), paints.ts (the car's colours and stripe designs), stripes.ts (draws the stripes in the paint's shader), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
               start/finish), polesView.ts (posts and checkpoint flags, standing or knocked over), sceneryView.ts (trees, vines, grass, houses, walls, rails:
               instanced, in squares, near/far versions), bakedShadows.ts (the scenery's shadows
@@ -161,7 +161,7 @@ server/       Express: app.ts (the app: security headers, /health, /api, the bui
               runs, plausibility check, leaderboards), daily.ts (the Daily Stage: has it made, hands it out)
 tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges),
               makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
-              scenery.ts places the scenery, desert.ts Monument Valley's, arches.ts Arches', cuts.ts checks that cutting across the grass
+              scenery.ts places the scenery, desert.ts Monument Valley's, arches.ts Arches', bryce.ts Bryce Canyon's land and spires, cuts.ts checks that cutting across the grass
               never pays); on the server: makeDaily.ts (one day's Daily Stage, started by
               the server), user.ts (accounts by hand),
               backup.ts (a copy of the database); later AI driver

@@ -280,7 +280,8 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   fails a check is skipped (the next one is tried) and the stage records the seed used. The
   fixed stages and their seeds are in `tools/stage/stages.ts`; a test checks the files match.
   These are Tuscany's numbers; each land has its own (`LANDS` in the generator): Monument Valley's road is about
-  5 km, straighter, with a 5 m grid; Arches' 3.1–3.5 km, bends from 48 m.
+  5 km, straighter, with a 5 m grid; Arches' 3.1–3.5 km, bends from 48 m; Bryce
+  Canyon's 3.0–3.4 km, bends from 42 m, its land shaped round the road instead of the road cut into hills.
 - **Stage file** (`assets/stages/<id>.json`, `src/sim/stage.ts`): the road centre line (a point
   every 2 m), width 7.2 m, start line, 4 checkpoints and the finish as distances along the road,
   the terrain heights (16-bit, centimetres, base64) and *(format 2)* the scenery: 1.1–1.6 MB,
@@ -337,6 +338,7 @@ which starts on Low; the player's own choice is kept.
 | Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 | 260 m / 6 |
 | Utah: rings × points of a near butte (a far one half) | 44 × 128 | 80 × 256 | 130 × 256 | 130 × 256 |
 | Arches: triangle size of a wall near the road (arches 0.65 ×) | 2.3 m | 1.6 m | 1.2 m | 1.2 m |
+| Bryce: rings × points of a near spire, up to (a far one 8 × 5) | 18 × 8, 36 m | 24 × 8, 72 m | 36 × 12, 130 m | 36 × 12, 160 m |
 | Utah: bushes tried per road side per 2 m | 4 | 7 | 10 | 10 |
 | Smoothed edges (antialiasing, applied at the next start) | no | yes | yes | yes |
 | Tyre smoke | half, puffs ≤ 160 px | full, puffs ≤ 512 px | full | full |
@@ -468,6 +470,14 @@ Monument Valley first, so that it can be driven before the next is started.
 - Junipers are trees, so their trunks are solid, like the olive trees'.
 - The road into Bryce goes down among the spires; the real one stays up on the rim. *(Chosen: seen
   from a flat road, the drop behind the rim doesn't show.)*
+- **Bryce Canyon** is 3.2 km (the autopilot takes 2:46) and drops about 75 m: from the rim with its pines into
+  the amphitheatre, between ribs of rock that carry some 7,600 spires. The ribs are part of the terrain
+  (`tools/stage/bryce.ts`); the spires are copies of three shapes (`src/render/badlands.ts`), each solid (a
+  standing cylinder). One piece of shader lays the rock's coloured layers on both, by height above the road there, so
+  that the pale layers stay at the tips.
+- Bryce's walls and spires shade up to 30 % of the road (the generator rejects more; `utah-3` has about 20 %).
+  Its sun map holds **how high the shade reaches** at each spot instead of how much sun the ground gets:
+  a spire's foot can be dark while its tip glows. The pines' shade is a second number per pixel.
 - The bushes and grass are decoration: not solid, not in the stage file.
 
 ### Other regions considered (for later)

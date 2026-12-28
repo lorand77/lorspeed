@@ -104,6 +104,21 @@ As Monument Valley, but for:
 
 ![Arches in the game](images/game-utah-arches.png)
 
+### Bryce Canyon
+
+As Monument Valley, but for:
+
+| Topic | In the game |
+|---|---|
+| Sun | the same height, almost straight behind; more light in the shade (sky 1 instead of 0.75): the walls light each other |
+| Haze | fog 150 → 2400 m |
+| Ground | orange soil `#d6935f` / `#c47a4c`; everything steep is layered rock, deep orange below, white and pink at the top (`src/render/badlands.ts`) |
+| Rocks | ribs that run down to the road from both sides, rows of spires on their crests, 3–20 m |
+| Plants | ponderosa pines, 9–19 m, thick on the rim; few bushes |
+| Road | double yellow centre line; rails of rusted steel along the drops |
+
+![Bryce Canyon in the game](images/game-utah-bryce.png)
+
 ## The car
 
 The Asti Stradale '89. The player picks one of 12 colours (`src/render/paints.ts`), all tried in the
