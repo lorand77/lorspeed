@@ -9,7 +9,7 @@
  * 4. Checks; a seed that fails one is skipped and the next seed is tried. The last check, that
  *    cutting across the grass never pays, drives the real car (cuts.ts, generateCheckedStage).
  * 5. The scenery (scenery.ts): fields, towns, farms, trees, vineyards, walls, guard rails;
- *    Monument Valley's buttes (desert.ts).
+ *    Monument Valley's buttes (desert.ts); Arches' walls of rock (arches.ts).
  *
  * How long, how twisty and how hilly depends on the land (LANDS).
  *
@@ -22,6 +22,7 @@ import { smooth } from '../../src/sim/buttes.ts';
 import { landOf, type LandId } from '../../src/sim/lands.ts';
 import type { SceneryData } from '../../src/sim/scenery.ts';
 import { cutProblem } from './cuts.ts';
+import { placeArches } from './arches.ts';
 import { placeDesert } from './desert.ts';
 import { Noise } from './noise.ts';
 import { placeScenery } from './scenery.ts';
@@ -94,6 +95,16 @@ const LANDS: Record<LandId, Land> = {
       return 30 * (1 - smooth(0, 520, x)) + 20 * noise.fbm(x / 420, z / 420, 3) + 7 * noise.fbm(x / 95 + 40, z / 95 - 40, 3) + 7 * smooth(0.16, 0.24, ledge);
     },
     place: placeDesert,
+  },
+  // Winding between walls of rock, with bends as tight as Tuscany's gentler ones; ledges of bare rock.
+  arches: {
+    length: [3100, 3500],
+    heading: [-0.12, 0.12],
+    straights: { chance: 0.25, length: [50, 190] },
+    bends: { radius: [48, 340], angle: [0.35, 1.5], longest: 320, away: 1.05 },
+    cell: 4,
+    hills: (noise) => (x, z) => 26 * noise.fbm(x / 480, z / 480, 3) + 11 * smooth(0, 0.3, noise.fbm(x / 95 + 3, z / 95, 3)) + 2.2 * noise.fbm(x / 28, z / 28, 2),
+    place: placeArches,
   },
 };
 
@@ -415,5 +426,5 @@ function smoothstep(t: number): number {
 }
 
 function cm(v: number): number {
-  return Math.round(v * 100) / 100;
+  return Math.round(v * 100) / 100 || 0; // never −0, which the stage file can't hold
 }

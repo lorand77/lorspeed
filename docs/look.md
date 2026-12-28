@@ -89,6 +89,21 @@ In the game (`?stage=utah-1`):
 
 ![Monument Valley in the game](images/game-utah-valley.png)
 
+### Arches
+
+As Monument Valley, but for:
+
+| Topic | In the game |
+|---|---|
+| Sun | the same height, behind on the right |
+| Haze | closer: fog 250 → 2600 m |
+| Ground | lighter orange sand `#de925f` / `#cf7a49`; where it isn't flat, bare rock in pale and red layers |
+| Rocks | walls ("fins") singly and in rows, some with an opening; two or three arches over the road; balanced rocks (`src/sim/fins.ts`, `src/render/rocks.ts`); layers softer than the look test's first try |
+| Plants | fewer bushes; dark green junipers, 2.4–4.6 m |
+| Road | double yellow centre line |
+
+![Arches in the game](images/game-utah-arches.png)
+
 ## The car
 
 The Asti Stradale '89. The player picks one of 12 colours (`src/render/paints.ts`), all tried in the

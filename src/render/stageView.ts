@@ -4,6 +4,8 @@ import { BANNER_POLE, knockablePoles, type Knock } from '../sim/roadside.ts';
 import type { Stage } from '../sim/stage.ts';
 import { LAND_BRIGHTNESS, type Look, lookOf, smoothNoise } from './looks.ts';
 import type { Quality } from './quality.ts';
+import { SANDSTONE } from './rocks.ts';
+import { readSunMap, setSunMap } from './sunMap.ts';
 import { VERGE_WIDTH } from '../sim/surfaces.ts';
 import { OFF } from './switches.ts';
 import { bakedShadows } from './bakedShadows.ts';
@@ -58,6 +60,14 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   if (!quality.sceneryShadows) group.traverse((o) => (o.castShadow = false));
   // Every preset: the scenery's shadows to the horizon, worked out once (bakedShadows.ts).
   if (!OFF.has('scenery') && !OFF.has('baked')) group.add(bakedShadows(stage, look, quality));
+  // Rocks that shade the road (Arches): what lies or stands on the ground reads the sun map.
+  setSunMap(stage, look);
+  if (stage.data.scenery.fins) {
+    group.traverse((o) => {
+      const material = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (material && o.name !== SANDSTONE) for (const m of [material].flat()) readSunMap(m);
+    });
+  }
   freeCopiesOnceDrawn(group);
   return { root: group, update: (camera) => view.update(camera), updatePoles: (knocks, ticks) => poles.update(knocks, ticks) };
 }
@@ -233,7 +243,7 @@ function road(stage: Stage, look: Look, asphalt: THREE.Texture, anisotropy: numb
   return mesh;
 }
 
-/** The asphalt photo with the painted lines: solid white edges, a dashed centre line; in the desert, sand blown onto its sides. */
+/** The asphalt photo with the painted lines: solid white edges, a dashed centre line (Arches: a double solid one); in the desert, sand blown onto its sides. */
 function roadCanvas(asphalt: HTMLImageElement, width: number, look: Look['road']): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -258,7 +268,8 @@ function roadCanvas(asphalt: HTMLImageElement, width: number, look: Look['road']
   g.fillRect(0.25 * px, 0, 0.15 * px, 1024);
   g.fillRect(512 - 0.4 * px, 0, 0.15 * px, 1024);
   g.fillStyle = look.centre;
-  g.fillRect(256 - 0.06 * px, 0, 0.12 * px, 4.5 * py); // 4.5 m dash, 7.5 m gap
+  if (look.double) for (const x of [-0.2, 0.08]) g.fillRect(256 + x * px, 0, 0.12 * px, 1024);
+  else g.fillRect(256 - 0.06 * px, 0, 0.12 * px, 4.5 * py); // 4.5 m dash, 7.5 m gap
   return canvas;
 }
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BUTTE_KINDS, buttesOf, circle } from '../sim/buttes.ts';
+import { landOf } from '../sim/lands.ts';
 import { buildingBase, pieces, SIZES, STRIDE } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
 import { desertPlants } from './desert.ts';
@@ -68,6 +69,18 @@ class Shapes {
     const wz = ((tx - x) / length) * width * 0.5;
     const rows = [0, 0.55, 1].map((k) => [-1, 0, 1].map((side) => this.#vertex(x + (tx - x) * k + wx * side, z + (tz - z) * k + wz * side, side === 0 && k < 1 ? strength : 0)));
     for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) this.index.push(rows[r][c], rows[r + 1][c], rows[r + 1][c + 1], rows[r][c], rows[r + 1][c + 1], rows[r][c + 1]);
+  }
+
+  /**
+   * Turns every triangle's front up. Only fronts are drawn: the far side of a hill's crest, which
+   * shows a little above it (LIFT), would darken the crest a second time, as a thin dark line.
+   */
+  faceUp(): void {
+    const { positions: p, index } = this;
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [index[i] * 3, index[i + 1] * 3, index[i + 2] * 3];
+      if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]) < 0) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+    }
   }
 
   #vertex(x: number, z: number, shade: number): number {
@@ -259,11 +272,19 @@ export function bakedShadows(stage: Stage, look: Look, quality: Quality): THREE.
     }
     shapes.outline(points, 14, 1, 16);
   }
+  // Junipers (the shadows of Arches' rocks are in the sun map, sunMap.ts).
+  for (let i = 0; i < (s.junipers?.length ?? 0); i += STRIDE.junipers) {
+    const [x, z, , height] = s.junipers!.slice(i, i + STRIDE.junipers);
+    const points: Point[] = [];
+    for (const [r, y] of [[0.3, 0.25], [0.45, 0.55], [0.25, 0.9]]) shapes.castCircle(points, x, z, y * height, r * height);
+    shapes.outline(points, 0.8, 0.9);
+  }
   // Bushes near the road.
-  if (s.buttes) {
+  if (landOf(stage.data) !== 'tuscany') {
     for (const p of desertPlants(stage, quality).bushes) if (stage.roadDistance(p.x, p.z) < 60) shapes.streak(p.x, p.z, p.scale * p.tall * 0.8, p.scale * 1.05, 0.85);
   }
 
+  shapes.faceUp();
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(shapes.positions, 3));
   geometry.setAttribute('shade', new THREE.Float32BufferAttribute(shapes.shades, 1));
@@ -328,7 +349,6 @@ function shadowMaterial(strength: number): THREE.ShaderMaterial {
     fog: true,
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,

@@ -144,9 +144,16 @@ export function noise(x: number, y: number, z: number): number {
   const u = ease(x - ix);
   const v = ease(y - iy);
   const w = ease(z - iz);
-  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-  const layer = (k: number) => mix(mix(hash(ix, iy, k), hash(ix + 1, iy, k), u), mix(hash(ix, iy + 1, k), hash(ix + 1, iy + 1, k), u), v);
-  return mix(layer(iz), layer(iz + 1), w);
+  const near = layer(ix, iy, iz, u, v);
+  return near + (layer(ix, iy, iz + 1, u, v) - near) * w;
+}
+
+function layer(ix: number, iy: number, iz: number, u: number, v: number): number {
+  const a = hash(ix, iy, iz);
+  const c = hash(ix, iy + 1, iz);
+  const low = a + (hash(ix + 1, iy, iz) - a) * u;
+  const high = c + (hash(ix + 1, iy + 1, iz) - c) * u;
+  return low + (high - low) * v;
 }
 
 /** Several sizes of noise on top of each other, each half as strong as the one before. */

@@ -27,7 +27,7 @@ export function summarise(data: StageData): StageSummary {
   const ys: number[] = [];
   for (let i = 0; i < count; i++) {
     ys.push(p[i * 3 + 1]);
-    if (i % every === 0 || i === count - 1) map.push(Math.round(p[i * 3]), Math.round(p[i * 3 + 2]));
+    if (i % every === 0 || i === count - 1) map.push(Math.round(p[i * 3]) || 0, Math.round(p[i * 3 + 2]) || 0);
   }
   const mark = (s: number) => Math.min(map.length / 2 - 1, Math.round(s / spacing / every));
   return {

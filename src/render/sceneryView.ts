@@ -7,8 +7,9 @@ import { landOf } from '../sim/lands.ts';
 import { Random } from '../sim/random.ts';
 import { buildingBase, pieceBlock, pieces, SIZES, STRIDE } from '../sim/scenery.ts';
 import type { Stage } from '../sim/stage.ts';
-import { bushPicture, buttes, crossedCards, desertPlants, grassPicture, type Plant, plantMaterial } from './desert.ts';
+import { bushPicture, crossedCards, desertPlants, grassPicture, juniperPicture, type Plant, plantMaterial } from './desert.ts';
 import type { Quality } from './quality.ts';
+import { buttes, sandstone } from './rocks.ts';
 import { VERGE_WIDTH } from '../sim/surfaces.ts';
 import { OFF } from './switches.ts';
 
@@ -39,7 +40,7 @@ export class SceneryView {
 
   static async build(stage: Stage, quality: Quality): Promise<SceneryView> {
     const view = new SceneryView();
-    if (landOf(stage.data) === 'monument-valley') return view.#desert(stage, quality);
+    if (landOf(stage.data) !== 'tuscany') return view.#desert(stage, quality);
     const s = stage.data.scenery;
     const heightAt = (x: number, z: number) => stage.terrainHeight(x, z);
     const random = new Random(stage.data.seed * 7 + 3);
@@ -96,18 +97,27 @@ export class SceneryView {
     return view;
   }
 
-  /** Monument Valley: buttes, bushes, dry grass and guard rails (desert.ts). */
+  /** Utah: rocks (rocks.ts), bushes and dry grass (desert.ts), junipers, guard rails. */
   async #desert(stage: Stage, quality: Quality): Promise<SceneryView> {
     const heightAt = (x: number, z: number) => stage.terrainHeight(x, z);
     const random = new Random(stage.data.seed * 7 + 3);
     if (!OFF.has('buildings')) {
-      this.root.add(await buttes(stage, quality));
+      this.root.add(await (landOf(stage.data) === 'arches' ? sandstone : buttes)(stage, quality));
       this.root.add(Object.assign(rails(stage, heightAt), { name: 'rails' }));
     }
     const plants = desertPlants(stage, quality);
     const list = (from: Plant[], tint: string, wide: number): Instance[] =>
       from.map((p) => ({ x: p.x, y: heightAt(p.x, p.z) - 0.05, z: p.z, turn: p.turn, scale: p.scale * wide, scaleY: p.tall / wide, colour: new THREE.Color(tint).multiplyScalar(p.light) }));
     if (!OFF.has('olives')) this.#add('bushes', crossedCards(4, 0.25), plantMaterial(bushPicture(random)), list(plants.bushes, '#c9caa8', 1.25), null, quality.tuftRange * 2.5, true);
+    const { junipers = [] } = stage.data.scenery;
+    if (junipers.length && !OFF.has('olives')) {
+      const trees: Instance[] = [];
+      for (let i = 0; i < junipers.length; i += STRIDE.junipers) {
+        const [x, z, turn, height] = junipers.slice(i, i + STRIDE.junipers);
+        trees.push({ x, y: heightAt(x, z) - 0.1, z, turn, scale: height * 1.1, scaleY: 0.92, colour: new THREE.Color().setScalar(random.range(0.75, 1.15)) });
+      }
+      this.#add('junipers', crossedCards(6, 0.12), plantMaterial(juniperPicture(random)), trees, null, 1500, true);
+    }
     if (!OFF.has('tufts')) this.#add('grass tufts', crossedCards(3, 0.12), plantMaterial(grassPicture(random)), list(plants.grass, '#ffffff', 1), null, quality.tuftRange, false);
     return this;
   }

@@ -26,7 +26,7 @@ export type Look = {
   beyond: THREE.Color;
   verge: { inner: string; outer: string };
   /** The centre line's colour, and the dust blown onto the road's edges, if any. */
-  road: { centre: string; dust: string | null };
+  road: { centre: string; double: boolean; dust: string | null };
   /** Off the road: clods from the fields and the verge, and the dust (r, g, b). */
   clods: { field: Rgb; verge: Rgb; dust: Rgb };
 };
@@ -73,6 +73,24 @@ function sandColour(_stage: Stage | null, x: number, z: number, up: number, out:
   return out.multiplyScalar(0.86 + 0.28 * smoothNoise(x / 160, z / 160 + 7)).multiplyScalar(LAND_BRIGHTNESS);
 }
 
+/** Turns the evening photo so that its sun (at 0.2 π from its +x towards +z) is where ours is. */
+const skyTurn = (sun: { x: number; z: number }) => 0.2 * Math.PI - Math.atan2(sun.z, sun.x);
+
+// ---- Arches ----
+
+const SLICKROCK = { sand: new THREE.Color('#de925f'), darkSand: new THREE.Color('#cf7a49'), pale: new THREE.Color('#e3a074'), red: new THREE.Color('#d07a4c') };
+const layerColour = new THREE.Color();
+
+/** Orange sand; where the ground isn't flat, bare rock in pale and red layers, one above the other. */
+function slickrockColour(stage: Stage, x: number, z: number, up: number, out: THREE.Color): THREE.Color {
+  const patches = 0.55 * smoothNoise(x / 55, z / 55) + 0.45 * smoothNoise(x / 13 + 31, z / 13);
+  out.copy(SLICKROCK.sand).lerp(SLICKROCK.darkSand, ramp(0.3, 0.7, patches));
+  const y = stage.terrainHeight(x, z) + 3 * smoothNoise(x / 70, z / 70);
+  layerColour.copy(SLICKROCK.pale).lerp(SLICKROCK.red, smoothNoise(y / 1.6, 0.5));
+  out.lerp(layerColour, 0.85 * (1 - ramp(0.955, 0.99, up + (patches - 0.5) * 0.02)));
+  return out.multiplyScalar(0.86 + 0.28 * smoothNoise(x / 160, z / 160 + 7)).multiplyScalar(LAND_BRIGHTNESS);
+}
+
 export const LOOKS: Record<LandId, Look> = {
   tuscany: {
     sky: { url: middaySky, turn: 0, brightness: 1, light: 0.7 },
@@ -83,12 +101,11 @@ export const LOOKS: Record<LandId, Look> = {
     land: fieldColour,
     beyond: FIELD_COLOURS[3].clone().multiplyScalar(LAND_BRIGHTNESS).multiply(GRASS_MEAN).multiplyScalar(2.8),
     verge: { inner: '#bcae62', outer: '#b3a55a' },
-    road: { centre: '#f2f2ee', dust: null },
+    road: { centre: '#f2f2ee', double: false, dust: null },
     clods: { field: [0.29, 0.25, 0.15], verge: [0.55, 0.5, 0.28], dust: [0.66, 0.58, 0.42] },
   },
   'monument-valley': {
-    // The photo's sun is at 0.2 π from its +x towards +z.
-    sky: { url: eveningSky, turn: 0.2 * Math.PI - Math.atan2(SUNS['monument-valley'].z, SUNS['monument-valley'].x), brightness: 1.35, light: 0.75 },
+    sky: { url: eveningSky, turn: skyTurn(SUNS['monument-valley']), brightness: 1.35, light: 0.75 },
     sun: { ...SUNS['monument-valley'], colour: '#ffb876', intensity: 3.1 },
     haze: { colour: '#d9b795', near: 350, far: 5200 },
     shadow: 0.42,
@@ -96,8 +113,20 @@ export const LOOKS: Record<LandId, Look> = {
     land: sandColour,
     beyond: SAND.light.clone().lerp(SAND.dark, 0.5).multiplyScalar(LAND_BRIGHTNESS),
     verge: { inner: '#c08256', outer: '#c06f42' },
-    road: { centre: '#e5a91c', dust: '#b9683f' },
+    road: { centre: '#e5a91c', double: false, dust: '#b9683f' },
     clods: { field: [0.5, 0.25, 0.13], verge: [0.62, 0.36, 0.21], dust: [0.78, 0.5, 0.33] },
+  },
+  arches: {
+    sky: { url: eveningSky, turn: skyTurn(SUNS.arches), brightness: 1.35, light: 0.75 },
+    sun: { ...SUNS.arches, colour: '#ffb876', intensity: 3.1 },
+    haze: { colour: '#d9b795', near: 250, far: 2600 },
+    shadow: 0.42,
+    ground: { url: redGroundUrl, tile: 5, brighten: new THREE.Color(1 / RED_GROUND_MEAN.r, 1 / RED_GROUND_MEAN.g, 1 / RED_GROUND_MEAN.b) },
+    land: slickrockColour,
+    beyond: SLICKROCK.sand.clone().lerp(SLICKROCK.darkSand, 0.5).multiplyScalar(LAND_BRIGHTNESS),
+    verge: { inner: '#d6a47a', outer: '#d89868' },
+    road: { centre: '#e5a91c', double: true, dust: '#c4774a' },
+    clods: { field: [0.56, 0.31, 0.17], verge: [0.66, 0.42, 0.26], dust: [0.82, 0.58, 0.4] },
   },
 };
 

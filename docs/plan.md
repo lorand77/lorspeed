@@ -222,6 +222,6 @@ Daily Stage rotation. The Alps bring the hairpin road generator; the Mediterrane
 - [x] Look test: the three places at midday and in golden light (golden picked).
 - [x] Monument Valley (`utah-1`).
 - [ ] Lorand drives it, also on the Xbox.
-- [ ] Arches.
+- [x] Arches (`utah-2`).
 - [ ] Bryce Canyon.
 - [ ] Utah in the Daily Stage rotation.

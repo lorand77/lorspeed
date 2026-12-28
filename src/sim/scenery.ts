@@ -8,6 +8,7 @@
 
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { butteBase, butteMesh, buttesOf, footOf } from './buttes.ts';
+import { balancedOf, balancedRock, finRock, finsOf, rockMesh, type Rock } from './fins.ts';
 import type { GroundShape } from './ground.ts';
 
 /** Field kinds: 0–6 crop colours (the region's palette), then these. */
@@ -37,15 +38,21 @@ export type SceneryData = {
   rails: number[];
   /** Monument Valley's buttes (buttes.ts). */
   buttes?: number[];
+  /** Arches' rock walls, some with an opening, and its balanced rocks (fins.ts). */
+  fins?: number[];
+  balanced?: number[];
+  /** [x, z, angle, height] per juniper. */
+  junipers?: number[];
 };
 
-export const STRIDE = { cypresses: 3, olives: 4, vines: 4, buildings: 8, walls: 4, rails: 4 } as const;
+export const STRIDE = { cypresses: 3, olives: 4, vines: 4, buildings: 8, walls: 4, rails: 4, junipers: 4 } as const;
 
 /** Sizes shared by the colliders and the renderer, m. */
 export const SIZES = {
   cypressTrunk: 0.45,
   oliveTrunk: 0.3,
   oliveHeight: 5,
+  juniperTrunk: 0.22,
   vine: { height: 1.2, width: 0.6 },
   wall: { height: 0.9, width: 0.55 },
   rail: { height: 0.75, width: 0.25 },
@@ -79,7 +86,7 @@ export function pieceBlock(heightAt: HeightAt, p: { x1: number; z1: number; x2: 
 }
 
 /**
- * Colliders for everything solid: trunks, buildings, walls, rails, vine rows, buttes. `outside`:
+ * Colliders for everything solid: trunks, buildings, walls, rails, vine rows, rocks. `outside`:
  * how far a point lies beyond the terrain, m.
  */
 export function sceneryShapes(s: SceneryData, heightAt: HeightAt, outside: HeightAt): GroundShape[] {
@@ -88,6 +95,7 @@ export function sceneryShapes(s: SceneryData, heightAt: HeightAt, outside: Heigh
     shapes.push({ kind: 'post', centre: { x, y: heightAt(x, z) + height / 2 - 0.5, z }, radius, halfHeight: height / 2, surface: 'concrete', look: 'scenery' });
   for (let i = 0; i < s.cypresses.length; i += STRIDE.cypresses) post(s.cypresses[i], s.cypresses[i + 1], SIZES.cypressTrunk, 4);
   for (let i = 0; i < s.olives.length; i += STRIDE.olives) post(s.olives[i], s.olives[i + 1], SIZES.oliveTrunk * s.olives[i + 3], 3);
+  for (let i = 0; i < (s.junipers?.length ?? 0); i += STRIDE.junipers) post(s.junipers![i], s.junipers![i + 1], SIZES.juniperTrunk, 3);
 
   for (let i = 0; i < s.buildings.length; i += STRIDE.buildings) {
     const [x, z, dx, dz, w, d, h] = s.buildings.slice(i, i + 7);
@@ -111,6 +119,10 @@ export function sceneryShapes(s: SceneryData, heightAt: HeightAt, outside: Heigh
     const { vertices, indices } = butteMesh(b, butteBase(b, heightAt), 16, 64);
     shapes.push({ kind: 'mesh', vertices, indices, surface: 'field', look: 'scenery' });
   }
+  // Coarser than they are drawn; a triangle's edge is still shorter than the rock is thick.
+  const rock = (r: Rock, cell: number) => shapes.push({ kind: 'mesh', ...rockMesh(r, cell), surface: 'field', look: 'scenery' });
+  for (const f of finsOf(s.fins)) if (Math.min(outside(f.x0, f.z0), outside(f.x1, f.z1), outside((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2)) === 0) rock(finRock(f, heightAt), f.wide > 0 ? 2.2 : Math.max(3, f.half / 2.4));
+  for (const b of balancedOf(s.balanced)) rock(balancedRock(b, heightAt), 1.2 * b.size);
   return shapes;
 }
 

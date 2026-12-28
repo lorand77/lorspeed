@@ -22,6 +22,8 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   cars on the road. You race the clock, your own ghost and the leaderboard.
 - **Stages** are generated from a seed: a road through a landscape of a real region. About
   **2–3 minutes** each (2–4 km), with **4–5 checkpoints** *(default)*.
+  Monument Valley is longer on purpose: 5 km, a little over 3 minutes *(kept 2026-12-28, over
+  shortening it to 3.7 km)*.
 - **Road surface: asphalt first.** Gravel (and snow) come later as extra surfaces. The physics has a
   grip value per surface from the start, so they can be added without rework.
 - **Arcade handling:** forgiving slides, extra downforce, help when steering into a slide. All
@@ -278,7 +280,7 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   fails a check is skipped (the next one is tried) and the stage records the seed used. The
   fixed stages and their seeds are in `tools/stage/stages.ts`; a test checks the files match.
   These are Tuscany's numbers; each land has its own (`LANDS` in the generator): Monument Valley's road is about
-  5 km, straighter, with a 5 m grid.
+  5 km, straighter, with a 5 m grid; Arches' 3.1–3.5 km, bends from 48 m.
 - **Stage file** (`assets/stages/<id>.json`, `src/sim/stage.ts`): the road centre line (a point
   every 2 m), width 7.2 m, start line, 4 checkpoints and the finish as distances along the road,
   the terrain heights (16-bit, centimetres, base64) and *(format 2)* the scenery: 1.1–1.6 MB,
@@ -334,6 +336,7 @@ which starts on Low; the player's own choice is kept.
 | Full olive trees and vine rows up to | 60 m | 120 m | 440 m | 1,200 m |
 | Grass tufts up to / per road side per 2 m | 80 m / 2 | 150 m / 4 | 260 m / 6 | 260 m / 6 |
 | Utah: rings × points of a near butte (a far one half) | 44 × 128 | 80 × 256 | 130 × 256 | 130 × 256 |
+| Arches: triangle size of a wall near the road (arches 0.65 ×) | 2.3 m | 1.6 m | 1.2 m | 1.2 m |
 | Utah: bushes tried per road side per 2 m | 4 | 7 | 10 | 10 |
 | Smoothed edges (antialiasing, applied at the next start) | no | yes | yes | yes |
 | Tyre smoke | half, puffs ≤ 160 px | full, puffs ≤ 512 px | full | full |
@@ -451,9 +454,18 @@ Monument Valley first, so that it can be driven before the next is started.
   different light for each.)*
 - **The rocks are built by code**, not downloaded models: a butte is a turned shape with cracks and
   ledges, from a handful of numbers in the stage file. The physics uses the same shape with fewer
-  points, so what you see is what you hit.
-- **No butte's long shadow falls on the road** (the generator checks): the car is lit by the sun
-  everywhere, and would shine inside such a shadow.
+  points, so what you see is what you hit. Arches' walls of rock, arches and balanced rocks come from
+  a "distance function" (`src/sim/fins.ts`: how far any point is from the rock), covered with triangles
+  while the stage loads: an opening can be cut out of it, which a turned shape can't have.
+- **In Monument Valley no butte's long shadow falls on the road** (the generator checks). In **Arches**
+  only the two or three arches over the road shade it. A small **sun map** of the stage
+  (`src/render/sunMap.ts`: how much sun reaches each spot, worked out while loading) takes the sunlight
+  from the ground, the plants and the car there, on every preset; near the car the real, sharper shadows
+  take over. *(Tried first and dropped: painting the shadows over the ground, as everywhere else: the
+  edge to the real ones showed, and the car stayed bright.)*
+- **Arches** is 3.5 km (the autopilot takes 2:31), with tighter bends than Monument Valley, and the sun
+  behind on the right.
+- Junipers are trees, so their trunks are solid, like the olive trees'.
 - The road into Bryce goes down among the spires; the real one stays up on the rim. *(Chosen: seen
   from a flat road, the drop behind the rim doesn't show.)*
 - The bushes and grass are decoration: not solid, not in the stage file.

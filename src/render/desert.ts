@@ -1,144 +1,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import cliffUrl from '../../assets/textures/cliff_side_diff.jpg?url';
-import { type Butte, butteBase, butteMesh, buttesOf, fbm, footOf, noise, smooth } from '../sim/buttes.ts';
+import { buttesOf, footOf, noise } from '../sim/buttes.ts';
+import { balancedOf, finsOf, toFin } from '../sim/fins.ts';
+import { landOf } from '../sim/lands.ts';
 import { Random } from '../sim/random.ts';
 import type { Stage } from '../sim/stage.ts';
 import { VERGE_WIDTH } from '../sim/surfaces.ts';
-import { LAND_BRIGHTNESS, SAND } from './looks.ts';
 import type { Quality } from './quality.ts';
 
 /**
- * What stands in Monument Valley (docs/look.md, Utah): the buttes, and the
- * bushes and dry grass, which are only decoration: scattered here from the stage's seed, not
- * stored and not solid.
+ * The plants of Utah (docs/look.md): bushes and dry grass, which are only decoration: scattered
+ * here from the stage's seed, not stored and not solid; and the pictures they and the junipers are drawn with.
  */
-
-/** The rock's layers, from the valley's floor up, m: colours chosen in the look test. */
-const LAYERS: [number, string][] = [
-  [-20, '#a8492a'], [40, '#b4532f'], [75, '#8f3a22'], [90, '#b95a34'], [100, '#96402a'], [115, '#c0603a'], [190, '#b9552f'], [240, '#c8683f'], [270, '#a34a2c'], [350, '#c57048'],
-];
-
-/** What counts as a plain grey in the cliff photo (linear; its average is 0.13). */
-const CLIFF_GREY = 0.115;
-
-/** The buttes, a mesh each, so those out of view are skipped. Finer near the road and on the higher presets. */
-export async function buttes(stage: Stage, quality: Quality): Promise<THREE.Group> {
-  const list = buttesOf(stage.data.scenery.buttes);
-  const heightAt = (x: number, z: number) => stage.terrainHeight(x, z);
-  const floor = stage.data.terrain.edgeHeight;
-  const parts = list.map((b) => {
-    const base = butteBase(b, heightAt);
-    const { rows, around } = detail(b, stage, quality);
-    const { vertices, indices, ts } = butteMesh(b, base, rows, around);
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-    geometry.computeVertexNormals();
-    geometry.setAttribute('rock', new THREE.BufferAttribute(rockOf(vertices, geometry.attributes.normal.array as Float32Array, ts, floor), 3));
-    return geometry;
-  });
-  const cliff = await new THREE.TextureLoader().loadAsync(cliffUrl);
-  cliff.wrapS = cliff.wrapT = THREE.RepeatWrapping;
-  cliff.colorSpace = THREE.SRGBColorSpace;
-  cliff.anisotropy = 4;
-  const material = rockMaterial(cliff);
-  const group = new THREE.Group();
-  for (const geometry of parts) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = 'buttes';
-    // Too far from the road for the shadow square round the car; Ultra's cascades reach some.
-    mesh.castShadow = quality.cascades;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  return group;
-}
-
-function detail(b: Butte, stage: Stage, quality: Quality): { rows: number; around: number } {
-  let nearest = Infinity;
-  for (let i = 0; i < stage.road.length; i += 20) nearest = Math.min(nearest, Math.hypot(stage.road[i].x - b.x, stage.road[i].z - b.z));
-  const share = nearest > 900 ? 0.5 : 1;
-  const thin = Math.max(b.rx, b.rz) < 50 ? 0.25 : 1; // spires need fewer points round them
-  return { rows: Math.round(quality.rockRows * share), around: quality.rockAround * share * thin };
-}
-
-/** Per vertex: which layer of the rock (0..1 up the picture of the layers), how light, and how much sand lies on it. */
-function rockOf(p: Float32Array, n: Float32Array, ts: Float32Array, floor: number): Float32Array {
-  const out = new Float32Array(p.length);
-  const low = LAYERS[0][0];
-  const high = LAYERS.at(-1)![0];
-  for (let i = 0; i < ts.length; i++) {
-    const x = p[i * 3];
-    const y = p[i * 3 + 1];
-    const z = p[i * 3 + 2];
-    const up = n[i * 3 + 1];
-    // The layers wave a little.
-    const layer = (y - floor + 4.5 * noise(x * 0.012, y * 0.012, z * 0.012) + 0.8 * noise(x * 0.09, y * 0.3, z * 0.09) - low) / (high - low);
-    // Dark streaks down the cliffs ("desert varnish").
-    const streaks = 0.5 * smooth(0.1, 0.6, noise(x * 0.1, y * 0.008, z * 0.1)) + 0.25 * smooth(0.2, 0.6, noise(x * 0.35, y * 0.02, z * 0.35));
-    const steep = 1 - smooth(0.35, 0.75, Math.abs(up));
-    const patches = 0.5 + 0.5 * fbm(x * 0.03, 3, z * 0.03, 2);
-    out.set([layer, 1 - streaks * steep * 0.7, 0.85 * smooth(0.7, 0.9, up + (patches - 0.5) * 0.16)], i * 3);
-  }
-  return out;
-}
-
-/**
- * Rock: the layers' colours by height, and the cliff photo for its cracks, laid on from two sides
- * (along x and along z, each where the cliff faces it), so it isn't stretched: "triplanar" mapping
- * without the third side, from above, where only sand lies.
- */
-function rockMaterial(cliff: THREE.Texture): THREE.MeshStandardMaterial {
-  const layers = layerTexture();
-  const material = new THREE.MeshStandardMaterial({ map: cliff, roughness: 0.95 });
-  const sand = SAND.light.clone().multiplyScalar(LAND_BRIGHTNESS);
-  const hook = (shader: THREE.WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, { layers: { value: layers }, sand: { value: sand } });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 rock;\nvarying vec3 vRock;\nvarying vec3 vAt;\nvarying vec3 vFaces;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rock;\nvAt = position;\nvFaces = normal;')
-      .replace('#include <uv_vertex>', '');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform sampler2D layers;
-        uniform vec3 sand;
-        varying vec3 vRock;
-        varying vec3 vAt;
-        varying vec3 vFaces;`)
-      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
-        float cracks(vec3 p, float alongX) {
-          return dot(mix(texture2D(map, p.xy).rgb, texture2D(map, p.zy).rgb, alongX), vec3(0.4, 0.5, 0.1)) / ${CLIFF_GREY};
-        }`)
-      .replace('#include <map_fragment>', `
-        vec2 faces = vFaces.xz * vFaces.xz;
-        float alongX = smoothstep(0.3, 0.7, faces.x / (faces.x + faces.y + 1e-4));
-        float light = 0.4 + 0.25 * cracks(vAt / 14.0, alongX) + 0.35 * cracks(vAt / 53.0, alongX);
-        vec3 stone = texture2D(layers, vec2(0.5, vRock.x)).rgb * clamp(light, 0.3, 1.5) * vRock.y;
-        diffuseColor.rgb = mix(stone, sand, vRock.z);`);
-  };
-  // Ultra's cascaded shadows put their own hook in this place: environment.ts then runs both.
-  material.onBeforeCompile = material.userData.ownShader = hook;
-  material.customProgramCacheKey = () => 'rock';
-  material.addEventListener('dispose', () => layers.dispose());
-  return material;
-}
-
-function layerTexture(): THREE.CanvasTexture {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 4, height: 512 });
-  const g = canvas.getContext('2d')!;
-  const low = LAYERS[0][0];
-  const high = LAYERS.at(-1)![0];
-  const fill = g.createLinearGradient(0, 512, 0, 0);
-  for (const [y, colour] of LAYERS) fill.addColorStop((y - low) / (high - low), colour);
-  g.fillStyle = fill;
-  g.fillRect(0, 0, 4, 512);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-// ---- Plants ----
 
 export type Plant = { x: number; z: number; turn: number; scale: number; tall: number; light: number };
 
@@ -146,6 +19,10 @@ export type Plant = { x: number; z: number; turn: number; scale: number; tall: n
 export function desertPlants(stage: Stage, quality: Quality): { bushes: Plant[]; grass: Plant[] } {
   const random = new Random(stage.data.seed * 7 + 5);
   const list = buttesOf(stage.data.scenery.buttes).filter((b) => stage.outside(b.x, b.z) < 200);
+  const fins = finsOf(stage.data.scenery.fins).filter((f) => stage.outside(f.x0, f.z0) < 200);
+  const stones = balancedOf(stage.data.scenery.balanced);
+  // Arches has more rock and less sand: its bushes stand further apart.
+  const patchy = landOf(stage.data) === 'arches' ? 0.16 : 0.05;
   const free = stage.width / 2 + VERGE_WIDTH;
   const spot = (i: number, off: number): Plant | null => {
     const p = stage.road[i];
@@ -154,7 +31,8 @@ export function desertPlants(stage: Stage, quality: Quality): { bushes: Plant[];
     const z = p.z + d.x * off + random.range(-1, 1) * d.z;
     const plant = { x, z, turn: random.range(0, 6.28), scale: random.next(), tall: random.range(0.75, 1.1), light: random.range(0.75, 1.15) };
     if (stage.roadDistance(x, z) < free + 0.3) return null;
-    return list.some((b) => Math.hypot(b.x - x, b.z - z) < footOf(b) * 0.95) ? null : plant;
+    if (list.some((b) => Math.hypot(b.x - x, b.z - z) < footOf(b) * 0.95)) return null;
+    return fins.some((f) => toFin(f, x, z) < f.half * 1.6 + 1) || stones.some((b) => Math.hypot(b.x - x, b.z - z) < 7 * b.size) ? null : plant;
   };
   const bushes: Plant[] = [];
   const grass: Plant[] = [];
@@ -162,7 +40,7 @@ export function desertPlants(stage: Stage, quality: Quality): { bushes: Plant[];
     for (const side of [-1, 1]) {
       for (let k = 0; k < quality.bushesPerSide; k++) {
         const b = spot(i, side * (free + 1 + 150 * random.next() ** 1.7));
-        if (b && noise(b.x / 17, 7, b.z / 17) + 0.5 * noise(b.x / 60, 1, b.z / 60) > 0.05) bushes.push({ ...b, scale: 0.6 + b.scale * 1.15 });
+        if (b && noise(b.x / 17, 7, b.z / 17) + 0.5 * noise(b.x / 60, 1, b.z / 60) > patchy) bushes.push({ ...b, scale: 0.6 + b.scale * 1.15 });
       }
       for (let k = 0; k < quality.tuftsPerSide / 2; k++) {
         const g = spot(i, side * (free + 0.3 + 26 * random.next() ** 2));
@@ -246,6 +124,32 @@ export function grassPicture(random: Random): THREE.CanvasTexture {
       g.moveTo(x, size);
       g.quadraticCurveTo(x + Math.sin(a) * l * 0.45, size - l * 0.6, x + Math.sin(a) * l, size - Math.cos(a) * l);
       g.stroke();
+    }
+  });
+}
+
+/** A juniper: a few bare stems and a dense, dark, rounded crown. */
+export function juniperPicture(random: Random): THREE.CanvasTexture {
+  const greens = ['#3e4d2b', '#51613a', '#2f3b22', '#657246'];
+  return picture((g, size) => {
+    g.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const a = random.range(-0.5, 0.5);
+      const l = size * random.range(0.35, 0.6);
+      g.strokeStyle = i % 2 ? '#5d4a38' : '#6d5844';
+      g.lineWidth = random.range(3, 6);
+      g.beginPath();
+      g.moveTo(size / 2 + random.range(-6, 6), size);
+      g.quadraticCurveTo(size / 2 + Math.sin(a) * l * 0.4, size - l * 0.6, size / 2 + Math.sin(a) * l, size - Math.cos(a) * l);
+      g.stroke();
+    }
+    for (let i = 0; i < 560; i++) {
+      const a = random.range(0, 6.28);
+      const out = Math.sqrt(random.next()) * (0.86 + 0.14 * noise(Math.cos(a) * 3, Math.sin(a) * 3, 1.5));
+      g.fillStyle = greens[i % 4];
+      g.beginPath();
+      g.ellipse(size / 2 + Math.cos(a) * out * size * 0.43, size * 0.42 + Math.sin(a) * out * size * 0.37, random.range(4, 10), random.range(3, 6), a, 0, 7);
+      g.fill();
     }
   });
 }

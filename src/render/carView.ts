@@ -6,6 +6,7 @@ import type { CarState } from '../sim/car.ts';
 import { CAR } from '../sim/tuning.ts';
 import type { StripesId } from './paints.ts';
 import { Stripes } from './stripes.ts';
+import { readSunMap } from './sunMap.ts';
 
 /** The body's material: its colour is the paint (paints.ts). */
 const PAINT_MATERIAL = 'APGRPA89_Bodymat';
@@ -115,6 +116,10 @@ export class CarView {
       this.#wheels.push({ steer, spin });
     }
     mergeFixedParts(model, new Set(this.#wheels.map((w) => w.steer)));
+    // Dark in the shade of a rock (Arches), also where no real shadow is drawn.
+    model.traverse((o) => {
+      if (o instanceof THREE.Mesh) for (const m of [o.material as THREE.Material | THREE.Material[]].flat()) readSunMap(m);
+    });
     this.#prev = snapshotOf(state);
     this.#curr = snapshotOf(state);
     this.update(1);
