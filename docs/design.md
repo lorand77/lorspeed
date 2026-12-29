@@ -85,7 +85,14 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   only in the menus, one song everywhere, a playlist at one level. Streamed, not unpacked: a song
   would take about 60 MB of memory, too much for the Xbox.
 - **Language** English; **units** km/h and metres *(default)*.
-- **Free, no ads.**
+- **Free, no ads from other companies.** The only signs are for the other Lor games:
+- **Billboards** (chosen 2026-12-29 from pictures): old, worn signs for LorChess, LorConquest, LorCiv and LorCraft, few
+  enough to feel like easter eggs. Sixteen designs, each a joke or a poster with the game's name, no web address
+  (docs/look.md). Two on each fixed stage, no design on two of them; one on each Daily Stage, another
+  every day. **LorCraft's four appear on 4 January 2027, 00:00 UTC**, when it opens, by a date in the code
+  (`LORCRAFT_FROM` in `src/sim/billboards.ts`): on the fixed stages they take the place of three of LorCiv's and
+  one of LorConquest's, which then stand on the Daily Stage only. Rejected: LorCraft's as a third board, 1 or 3 on a stage, only some Daily Stages, boards
+  along the bends, objects from the games in the landscape. They count nothing and link to nothing; the Privacy Policy says so.
 
 ### First public release
 
@@ -290,6 +297,11 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   ~0.7–0.9 MB compressed. The
   physics uses a Rapier heightfield for the terrain and a triangle mesh for the road (5 cm
   above the terrain); the renderer draws the same data.
+- **Billboards** (`tools/stage/billboards.ts`, in the stage file as `billboards`): placed last, after the cut check,
+  so they never change which seed is taken. Each board has its own stretch of the road and gets the best place in
+  it: free, fairly flat ground at least 4 m from the asphalt, readable from 100 m on, not beside a checkpoint, in the
+  sun and just after a bend if possible. The board, its posts and braces are solid. A stage loads only its own
+  pictures (30–60 kB each) and draws a board in three draw calls.
 - **Scenery** (`tools/stage/scenery.ts`, placed by the generator, saved in the stage file as
   flat number lists, `src/sim/scenery.ts`): the land is a jittered grid of 64 m fields (crops in
   six colours, meadow, vineyards, olive groves; vineyards and olives only within ~250 m of the

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BILLBOARD, billboardParts } from '../sim/billboards.ts';
 import { BUTTE_KINDS, buttesOf, circle } from '../sim/buttes.ts';
 import { landOf } from '../sim/lands.ts';
 import { buildingBase, pieces, SIZES, STRIDE } from '../sim/scenery.ts';
@@ -279,6 +280,16 @@ export function bakedShadows(stage: Stage, look: Look, quality: Quality): THREE.
     const points: Point[] = [];
     for (const [r, y] of [[0.3, 0.25], [0.45, 0.55], [0.25, 0.9]]) shapes.castCircle(points, x, z, y * height, r * height);
     shapes.outline(points, 0.8, 0.9);
+  }
+  // Billboards: the board, and its two posts below it.
+  for (const b of stage.billboards) {
+    if (inShade(b.x, b.z)) continue;
+    const ground = heightAt(b.x, b.z);
+    const across = (half: number, low: number, high: number, middle = 0): Point[] =>
+      [-half, half].flatMap((k) => [low, high].map((y) => shapes.cast(b.x + b.fz * (middle + k), b.z - b.fx * (middle + k), y)));
+    const { centre, half } = billboardParts(b, heightAt).board;
+    shapes.outline(across(half.x, centre.y - half.y - ground, centre.y + half.y - ground), 0.25, 1, 1.5);
+    for (const leg of [-BILLBOARD.legs, BILLBOARD.legs]) shapes.outline(across(0.1, 0, BILLBOARD.bottom, leg), 0.1, 1, 1.5);
   }
   // Bushes near the road.
   if (landOf(stage.data) !== 'tuscany') {

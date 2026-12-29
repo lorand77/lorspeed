@@ -6,6 +6,7 @@
  */
 
 import { Quaternion, Vector3 } from 'three';
+import { type Billboard, billboardsAt, billboardShapes } from './billboards.ts';
 import type { Ground } from './ground.ts';
 import type { LandId } from './lands.ts';
 import { bannerShapes, knockablePoles } from './roadside.ts';
@@ -51,6 +52,8 @@ export type StageData = {
   };
   /** Fields, trees, buildings, walls (src/sim/scenery.ts). */
   scenery: SceneryData;
+  /** Signs for the other Lor games (billboards.ts); Daily Stages made before there were any have none. */
+  billboards?: Billboard[];
 };
 
 /** How far `roadDistance` looks, m: anything further from the road counts as this far. */
@@ -69,8 +72,11 @@ export class Stage {
   readonly length: number;
   /** Terrain heights, row by row along x. */
   readonly heights: Float32Array;
+  /** The billboards as they are now: LorCraft's only from its opening day. */
+  readonly billboards: readonly Billboard[];
 
-  constructor(data: StageData) {
+  /** `now`: the moment it is driven, ms since 1970. */
+  constructor(data: StageData, now = Date.now()) {
     if (data.format !== 2) throw new Error(`Stage ${data.id}: unknown format ${data.format}`);
     this.data = data;
     this.id = data.id;
@@ -84,6 +90,7 @@ export class Stage {
       return new Vector3(b.x - a.x, 0, b.z - a.z).normalize();
     });
     this.length = (this.road.length - 1) * data.road.spacing;
+    this.billboards = billboardsAt(data.billboards ?? [], now);
 
     const t = data.terrain;
     const bytes = base64ToBytes(t.heights);
@@ -268,6 +275,7 @@ export class Stage {
         { kind: 'mesh', vertices: road.vertices, indices: road.indices, surface: 'asphalt', look: 'road' },
         ...sceneryShapes(this.data.scenery, (x, z) => this.terrainHeight(x, z), (x, z) => this.outside(x, z)),
         ...bannerShapes(this),
+        ...billboardShapes(this.billboards, (x, z) => this.terrainHeight(x, z)),
       ],
       poles: knockablePoles(this),
       start: start.position,

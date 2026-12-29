@@ -1,18 +1,20 @@
 import { dailyId, DAY_MS } from '../../src/sim/daily.ts';
 import type { LandId } from '../../src/sim/lands.ts';
+import { dailyBillboard } from './billboards.ts';
 import type { StageSpec } from './generate.ts';
 
 /**
  * The fixed stages. Changing a seed changes the stage (and makes old times meaningless), so a
- * released stage keeps its seed for good.
+ * released stage keeps its seed for good. Two billboards stand on each, every design on one stage only;
+ * on four of them LorCraft's takes another's place on its opening day (src/sim/billboards.ts).
  */
 export const STAGES: StageSpec[] = [
-  { id: 'tuscany-1', name: "Val d'Orcia", region: 'Tuscany', seed: 1001 },
-  { id: 'tuscany-2', name: 'Crete Senesi', region: 'Tuscany', seed: 2001 },
-  { id: 'tuscany-3', name: 'Chianti', region: 'Tuscany', seed: 3001 },
-  { id: 'utah-1', name: 'Monument Valley', region: 'Utah', land: 'monument-valley', seed: 4001 },
-  { id: 'utah-2', name: 'Arches', region: 'Utah', land: 'arches', seed: 5001 },
-  { id: 'utah-3', name: 'Bryce Canyon', region: 'Utah', land: 'bryce', seed: 6024 },
+  { id: 'tuscany-1', name: "Val d'Orcia", region: 'Tuscany', seed: 1001, billboards: [{ design: 'conquest-4' }, { design: 'chess-3' }] },
+  { id: 'tuscany-2', name: 'Crete Senesi', region: 'Tuscany', seed: 2001, billboards: [{ design: 'conquest-3' }, { design: 'chess-2' }] },
+  { id: 'tuscany-3', name: 'Chianti', region: 'Tuscany', seed: 3001, billboards: [{ design: 'conquest-1' }, { design: 'civ-2', then: 'craft-1' }] },
+  { id: 'utah-1', name: 'Monument Valley', region: 'Utah', land: 'monument-valley', seed: 4001, billboards: [{ design: 'chess-1' }, { design: 'civ-3', then: 'craft-2' }] },
+  { id: 'utah-2', name: 'Arches', region: 'Utah', land: 'arches', seed: 5001, billboards: [{ design: 'civ-1', then: 'craft-4' }, { design: 'chess-4' }] },
+  { id: 'utah-3', name: 'Bryce Canyon', region: 'Utah', land: 'bryce', seed: 6024, billboards: [{ design: 'civ-4' }, { design: 'conquest-2', then: 'craft-3' }] },
 ];
 
 /**
@@ -66,7 +68,7 @@ export const DAILY_REGIONS: { region: string; lands: { land?: LandId; names: str
 ];
 
 /**
- * A day's Daily Stage: place, name and first seed from the date. The days' seeds are 1000 apart, so the
+ * A day's Daily Stage: place, name, billboard and first seed from the date. The days' seeds are 1000 apart, so the
  * seeds tried after a failed check never reach the next day's.
  */
 export function dailySpec(day: string): StageSpec {
@@ -75,5 +77,5 @@ export function dailySpec(day: string): StageSpec {
   const turn = Math.floor(n / DAILY_REGIONS.length); // how many this region has had
   const { land, names } = lands[turn % lands.length];
   const name = names[Math.floor(turn / lands.length) % names.length];
-  return { id: dailyId(day), name, region, ...(land && { land }), seed: n * 1000 };
+  return { id: dailyId(day), name, region, ...(land && { land }), seed: n * 1000, billboards: [{ design: dailyBillboard(n) }] };
 }

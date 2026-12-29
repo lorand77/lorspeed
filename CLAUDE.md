@@ -67,7 +67,7 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
 ## Checking your work
 
 - `npm test` (node --test, simulation and server) and `npm run typecheck` before calling anything done.
-- Python is only for development tools (`tools/shot.py`, `tools/prepare_models.py`). Anything that runs on the production
+- Python is only for development tools (`tools/shot.py`, `tools/prepare_models.py`, `tools/billboards.py`). Anything that runs on the production
   server (Daily Stage job, stage generator, later replay checking) is TypeScript: production has
   no Python.
 - **Look at it.** For anything visual, take a screenshot (`npm run shot`; it uses the server's
@@ -89,6 +89,7 @@ npm run typecheck    # tsc --noEmit (TypeScript 7)
 npm run shot         # screenshot of / into shots/ (git-ignored); starts Vite if it isn't running
 npm run shot -- "/?a=1" --size 1920x1080 --out /tmp/x   # other pages, sizes, folders; full URLs too
 npm run models       # web-ready models: assets/source/{cars,models}/*.glb → assets/{cars,models}/
+npm run billboards   # draw the billboards' pictures into assets/billboards/ (tools/billboards.py; add a name for one)
 npm run stages       # generate the fixed stages into assets/stages/ (tools/stage/stages.ts)
 npm run build        # Vite build into dist/
 npm start            # Express server (serves dist/, /health) on PORT, default 3000; reads .env if there is one
@@ -129,12 +130,13 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               for tests and demos; a brisk pace for the cut check), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), lands.ts (the kinds of landscape and their sun; a region can have several), buttes.ts (Monument Valley's rocks as shapes),
               fins.ts (Arches' walls, arches and balanced rocks), spires.ts (Bryce Canyon's spires),
+              billboards.ts (signs for the other Lor games: designs, LorCraft's opening day, shapes),
               roadside.ts (posts and flags the car knocks over, the banners' solid poles), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
               (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
 src/render/   Three.js: looks.ts (each land's sky, light, haze, ground and dust), rocks.ts (Utah's rocks), badlands.ts (Bryce's layered rock and spires), sunMap.ts (the shade of Arches' and Bryce's rocks), desert.ts (its bushes, dry grass, junipers), paints.ts (the car's colours and stripe designs), stripes.ts (draws the stripes in the paint's shader), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
               start/finish), polesView.ts (posts and checkpoint flags, standing or knocked over), sceneryView.ts (trees, vines, grass, houses, walls, rails:
-              instanced, in squares, near/far versions), bakedShadows.ts (the scenery's shadows
+              instanced, in squares, near/far versions), billboardsView.ts (the signs for the other Lor games), bakedShadows.ts (the scenery's shadows
               as shapes on the ground, made while loading), tyreEffects.ts (skid marks, smoke),
               ghostView.ts (the ghost car and its name tag),
               quality.ts (graphics presets: low, medium, high, ultra), switches.ts (?off=… debugging switches),
@@ -159,10 +161,10 @@ server/       Express: app.ts (the app: security headers, /health, /api, the bui
               auth/ (sign-up and log-in routes, sessions, password hashing, throttles,
               same-origin check, username policy; from LorConquest), runs.ts (posted
               runs, plausibility check, leaderboards), daily.ts (the Daily Stage: has it made, hands it out)
-tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges),
+tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges), billboards.py (draws the billboards),
               makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
               scenery.ts places the scenery, desert.ts Monument Valley's, arches.ts Arches', bryce.ts Bryce Canyon's land and spires, cuts.ts checks that cutting across the grass
-              never pays); on the server: makeDaily.ts (one day's Daily Stage, started by
+              never pays, billboards.ts finds the billboards' places); on the server: makeDaily.ts (one day's Daily Stage, started by
               the server), user.ts (accounts by hand),
               backup.ts (a copy of the database); later AI driver
 scripts/      backup.sh (the nightly backup to B2, run by cron on the server)
@@ -170,7 +172,7 @@ public/       copied into the build as it is: the Home Screen icon and manifest,
               Terms (privacy.html, terms.html, legal.css)
 test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,
               physics terrain, a full run with the autopilot)
-assets/       cars, models, textures, sky, sounds, music, fonts, stages (see assets/CREDITS.md);
+assets/       cars, models, textures, billboards, sky, sounds, music, fonts, stages (see assets/CREDITS.md);
               source/: originals that
               a tool turns into the game's copies (never imported)
 prototype/    look-test scenes and mockups (reference only); utah/ has the recipes for Arches and Bryce

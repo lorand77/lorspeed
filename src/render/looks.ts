@@ -33,6 +33,8 @@ export type Look = {
    * and how much they glow by themselves, so that they read in the shade too.
    */
   signs: { colour: string; letters: string; lit: number; glow: number };
+  /** The same two for the billboards' pictures (billboardsView.ts). */
+  billboards: { lit: number; glow: number };
   /** Off the road: clods from the fields and the verge, and the dust (r, g, b). */
   clods: { field: Rgb; verge: Rgb; dust: Rgb };
 };
@@ -112,6 +114,7 @@ function soilColour(_stage: Stage, x: number, z: number, _up: number, out: THREE
 
 /** Blue: the opposite of the rock's orange (picked from six colours, docs/look.md). */
 const UTAH_SIGNS: Look['signs'] = { colour: '#0060d8', letters: '#ffffff', lit: 0.3, glow: 0.22 };
+const UTAH_BILLBOARDS: Look['billboards'] = { lit: 0.42, glow: 0.08 };
 
 export const LOOKS: Record<LandId, Look> = {
   tuscany: {
@@ -125,6 +128,7 @@ export const LOOKS: Record<LandId, Look> = {
     verge: { inner: '#bcae62', outer: '#b3a55a' },
     road: { centre: '#f2f2ee', double: false, dust: null },
     signs: { colour: '#ffb020', letters: '#16130c', lit: 1, glow: 0.55 },
+    billboards: { lit: 0.6, glow: 0.32 },
     clods: { field: [0.29, 0.25, 0.15], verge: [0.55, 0.5, 0.28], dust: [0.66, 0.58, 0.42] },
   },
   'monument-valley': {
@@ -138,6 +142,7 @@ export const LOOKS: Record<LandId, Look> = {
     verge: { inner: '#c08256', outer: '#c06f42' },
     road: { centre: '#e5a91c', double: false, dust: '#b9683f' },
     signs: UTAH_SIGNS,
+    billboards: UTAH_BILLBOARDS,
     clods: { field: [0.5, 0.25, 0.13], verge: [0.62, 0.36, 0.21], dust: [0.78, 0.5, 0.33] },
   },
   arches: {
@@ -151,6 +156,7 @@ export const LOOKS: Record<LandId, Look> = {
     verge: { inner: '#d6a47a', outer: '#d89868' },
     road: { centre: '#e5a91c', double: true, dust: '#c4774a' },
     signs: UTAH_SIGNS,
+    billboards: UTAH_BILLBOARDS,
     clods: { field: [0.56, 0.31, 0.17], verge: [0.66, 0.42, 0.26], dust: [0.82, 0.58, 0.4] },
   },
   // More light in the shade than elsewhere: the walls light each other.
@@ -165,6 +171,7 @@ export const LOOKS: Record<LandId, Look> = {
     verge: { inner: '#cf9a70', outer: '#cd8a5a' },
     road: { centre: '#e5a91c', double: true, dust: '#c07a4c' },
     signs: UTAH_SIGNS,
+    billboards: UTAH_BILLBOARDS,
     clods: { field: [0.55, 0.32, 0.19], verge: [0.65, 0.42, 0.27], dust: [0.82, 0.6, 0.43] },
   },
 };

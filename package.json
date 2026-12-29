@@ -15,7 +15,8 @@
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "shot": "python3 tools/shot.py",
     "models": "python3 tools/prepare_models.py",
-    "stages": "node tools/makeStages.ts"
+    "stages": "node tools/makeStages.ts",
+    "billboards": "python3 tools/billboards.py"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

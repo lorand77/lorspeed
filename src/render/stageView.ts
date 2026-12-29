@@ -10,6 +10,7 @@ import { readSunMap, setSunMap } from './sunMap.ts';
 import { VERGE_WIDTH } from '../sim/surfaces.ts';
 import { OFF } from './switches.ts';
 import { bakedShadows } from './bakedShadows.ts';
+import { billboardsView } from './billboardsView.ts';
 import { PolesView } from './polesView.ts';
 import { SceneryView } from './sceneryView.ts';
 
@@ -33,7 +34,8 @@ export type GroundDrawing = {
 
 /**
  * Draws a stage: terrain with the field patchwork, road with painted lines, start and finish,
- * the roadside posts and the checkpoints' flags (polesView.ts), and the scenery (sceneryView.ts).
+ * the roadside posts and the checkpoints' flags (polesView.ts), the scenery (sceneryView.ts) and the
+ * billboards (billboardsView.ts).
  */
 export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer, quality: Quality): Promise<GroundDrawing> {
   const look = lookOf(stage);
@@ -59,9 +61,9 @@ export async function buildStageView(stage: Stage, renderer: THREE.WebGLRenderer
   const poles = new PolesView(stage, knockablePoles(stage));
   if (!OFF.has('road')) group.add(...named('road', [road(stage, look, asphalt, anisotropy), poles.root, ...lines(stage, look.signs)]));
   if (!OFF.has('terrain')) group.add(...named('verge', [verge(stage, look, ground)]));
-  const view = await scenery;
+  const [view, billboards] = await Promise.all([scenery, billboardsView(stage, look, anisotropy)]);
   view.root.name = 'scenery';
-  if (!OFF.has('scenery')) group.add(view.root);
+  if (!OFF.has('scenery')) group.add(view.root, ...named('billboards', [billboards]));
   // Low graphics: only the car casts a shadow (the sun's shadow map is drawn with far less).
   if (!quality.sceneryShadows) group.traverse((o) => (o.castShadow = false));
   // Where rocks shade the road (Arches, Bryce Canyon), everything but Arches' rocks reads the sun map.

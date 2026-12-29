@@ -20,12 +20,14 @@ import { Random } from '../../src/sim/random.ts';
 import { Stage, type StageData } from '../../src/sim/stage.ts';
 import { smooth } from '../../src/sim/buttes.ts';
 import { landOf, type LandId } from '../../src/sim/lands.ts';
+import type { BillboardSign } from '../../src/sim/billboards.ts';
 import type { SceneryData } from '../../src/sim/scenery.ts';
 import { cutProblem } from './cuts.ts';
 import { placeArches } from './arches.ts';
 import { bryceLand, bryceLevel, bryceProblem, placeBryce } from './bryce.ts';
 import { placeDesert } from './desert.ts';
 import { Noise } from './noise.ts';
+import { placeBillboards } from './billboards.ts';
 import { placeScenery } from './scenery.ts';
 
 export const ROAD = {
@@ -127,7 +129,15 @@ const LANDS: Record<LandId, Land> = {
   },
 };
 
-export type StageSpec = { id: string; name: string; region: string; land?: LandId; seed: number };
+export type StageSpec = {
+  id: string;
+  name: string;
+  region: string;
+  land?: LandId;
+  seed: number;
+  /** The billboards, in the order they are passed (billboards.ts). */
+  billboards?: BillboardSign[];
+};
 
 export type Generated = { data: StageData; tried: { seed: number; problem: string }[] };
 
@@ -145,7 +155,7 @@ export function generateStage(spec: StageSpec, attempts = 50): Generated {
 /**
  * generateStage, then the cut check with the real car (cuts.ts): a stage where cutting across the
  * grass pays is skipped too, and the next seed tried. What the stage tool and the Daily Stage
- * job use; slower (a few seconds a stage).
+ * job use; slower (a few seconds a stage). Last, the billboards get their places.
  */
 export async function generateCheckedStage(spec: StageSpec, attempts = 50): Promise<Generated> {
   const tried: { seed: number; problem: string }[] = [];
@@ -153,8 +163,9 @@ export async function generateCheckedStage(spec: StageSpec, attempts = 50): Prom
   for (let seed = spec.seed; seed < last; ) {
     const generated = generateStage({ ...spec, seed }, last - seed);
     tried.push(...generated.tried);
-    const problem = await cutProblem(new Stage(generated.data));
-    if (!problem) return { data: generated.data, tried };
+    const stage = new Stage(generated.data);
+    const problem = await cutProblem(stage);
+    if (!problem) return { data: { ...generated.data, billboards: placeBillboards(stage, spec.billboards ?? [], generated.data.seed) }, tried };
     tried.push({ seed: generated.data.seed, problem });
     seed = generated.data.seed + 1;
   }
