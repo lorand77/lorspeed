@@ -95,8 +95,11 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   along the bends, objects from the games in the landscape. They count nothing and link to nothing; the Privacy Policy says so.
   **On trial on Monument Valley (2026-12-29):** at speed the small signs (6 × 3 m) can be read for only about 0.4 s, so
   this stage has five of 20 × 10 m, some designs also standing elsewhere. Each is on the outside of a bend, in line with
-  the straight before it and square to it, at least 6 m from the asphalt, where a fast driver can read it longest
-  (1.8–2.9 s); a car fits under it. If approved, the other stages and the Daily Stage follow.
+  the straight before it and square to it, at least 6 m from the asphalt, so that it comes straight at the driver and
+  grows instead of sliding past. The tool takes the places where that lasts longest (`comingTime`: within 7° of where
+  the car points, unbroken); three were approved by driving and are fixed by hand. A car fits under them. Rejected:
+  places chosen by reading time alone, which allowed boards that swing across the view between two bends.
+  If approved, the other stages and the Daily Stage follow, five each.
 
 ### First public release
 

@@ -20,14 +20,14 @@ import { Random } from '../../src/sim/random.ts';
 import { Stage, type StageData } from '../../src/sim/stage.ts';
 import { smooth } from '../../src/sim/buttes.ts';
 import { landOf, type LandId } from '../../src/sim/lands.ts';
-import type { Billboard, BillboardSign } from '../../src/sim/billboards.ts';
+import type { Billboard } from '../../src/sim/billboards.ts';
 import type { SceneryData } from '../../src/sim/scenery.ts';
 import { cutProblem } from './cuts.ts';
 import { placeArches } from './arches.ts';
 import { bryceLand, bryceLevel, bryceProblem, placeBryce } from './bryce.ts';
 import { placeDesert } from './desert.ts';
 import { Noise } from './noise.ts';
-import { placeBigBillboards, placeBillboards } from './billboards.ts';
+import { type BillboardSpec, placeBigBillboards, placeBillboards } from './billboards.ts';
 import { placeScenery } from './scenery.ts';
 
 export const ROAD = {
@@ -136,7 +136,7 @@ export type StageSpec = {
   land?: LandId;
   seed: number;
   /** The billboards, in the order they are passed (billboards.ts). */
-  billboards?: BillboardSign[];
+  billboards?: BillboardSpec[];
   /** Big ones this wide, m, each at the end of a straight (placeBigBillboards); left out: small ones beside the road. */
   billboardWidth?: number;
 };

@@ -69,42 +69,62 @@ export function placeBillboards(stage: Stage, signs: readonly BillboardSign[], s
   return out;
 }
 
-/** The big ones' places (metres). */
+/** The big ones' places (metres, degrees). */
 const BIG = {
   /** From the asphalt's edge to the nearest part of the board: a car that slides wide has room. */
   clear: 6,
   /** Between two of them, along the road. */
-  apart: 450,
-  /** The straight whose line they stand on: at least its last part, this long, points at them. */
-  straight: 120,
-  /** At most this far beyond the point where the road turns away. */
-  beyond: 160,
+  apart: 380,
+  /** The line they stand on is the road's over this last part of the straight. */
+  straight: 60,
+  /** How far beyond the straight's end they may stand, and how far beside its line. */
+  beyond: 220,
+  beside: [0, -6, 6, -12, 12],
+  /** "Coming towards you": no further than this from where the car points, and this near. */
+  ahead: 7,
+  far: 400,
 };
 
 /**
  * Big billboards, one per sign: each stands on the outside of a bend, on the line of the straight before
- * it and square to it, so a driver sees it straight ahead all the way down. Of all such places those are
- * taken that a fast driver can read for longest (readTime).
+ * it and square to it. The driver has it straight ahead all the way down, growing and hardly moving
+ * sideways. Of all such places those are taken where that lasts longest (comingTime), for the signs
+ * without a hand-picked place.
  */
-export function placeBigBillboards(stage: Stage, signs: readonly BillboardSign[], width: number): Billboard[] {
+export function placeBigBillboards(stage: Stage, signs: readonly BillboardSpec[], width: number): Billboard[] {
   const view = new Obstacles(stage.ground().shapes, stage);
-  const finish = stage.data.checkpoints.at(-1)!;
-  const found: { s: number; b: Omit<Billboard, 'design'>; time: number }[] = [];
-  for (let s = stage.data.start + BIG.straight; s < finish - 120; s += 10) {
+  type Place = { s: number; b: Omit<Billboard, 'design'>; time: number };
+  const found: Place[] = [];
+  for (let s = stage.data.start + BIG.straight; s < stage.data.checkpoints.at(-1)! - 60; s += 10) {
     const end = stage.at(s).position;
     const d = end.clone().sub(stage.at(s - BIG.straight).position).setY(0).normalize();
-    for (let ahead = 20; ahead <= BIG.beyond; ahead += 5) {
-      const b = { x: r1(end.x + d.x * ahead), z: r1(end.z + d.z * ahead), fx: r3(-d.x), fz: r3(-d.z), width };
-      if (!standsWell(stage, b) || !view.free(b)) continue;
-      found.push({ s: s + ahead, b, time: readTime(stage, b, s, (from, to) => view.sees(from, to)) });
-      break; // the nearest place on this line
+    // The best place on (or just beside) this line: first without asking what hides it, which takes longer.
+    let best: Place | null = null;
+    for (let ahead = 20; ahead <= BIG.beyond; ahead += 10) {
+      for (const side of BIG.beside) {
+        const b = { x: r1(end.x + d.x * ahead - d.z * side), z: r1(end.z + d.z * ahead + d.x * side), fx: r3(-d.x), fz: r3(-d.z), width };
+        if (!standsWell(stage, b)) continue;
+        const time = comingTime(stage, b, s + ahead);
+        if (time > (best?.time ?? 0)) best = { s: s + ahead, b, time };
+      }
     }
+    if (best && view.free(best.b)) found.push({ ...best, time: comingTime(stage, best.b, best.s, (from, to) => view.sees(from, to)) });
   }
   found.sort((a, b) => b.time - a.time);
-  const taken: typeof found = [];
-  for (const f of found) if (taken.length < signs.length && f.time > 0 && taken.every((t) => Math.abs(t.s - f.s) >= BIG.apart)) taken.push(f);
-  return taken.sort((a, b) => a.s - b.s).map(({ b }, i) => ({ ...signs[i], ...b }));
+  // The hand-picked ones first, then the best of the rest.
+  const at = (b: { x: number; z: number }) => stage.project(b.x, b.z).s;
+  const kept = signs.flatMap(({ place, ...sign }) => (place ? [{ s: at(place), b: { ...sign, ...place, width } }] : []));
+  const open = signs.filter((sign) => !sign.place);
+  const taken: Place[] = [];
+  for (const f of found) {
+    if (taken.length < open.length && f.time > 0 && [...kept, ...taken].every((t) => Math.abs(t.s - f.s) >= BIG.apart)) taken.push(f);
+  }
+  taken.sort((a, b) => a.s - b.s);
+  return [...kept, ...taken.map(({ s, b }, i) => ({ s, b: { ...open[i], ...b } }))].sort((a, b) => a.s - b.s).map(({ b }) => b);
 }
+
+/** What the stage list asks for: a sign, and for a big one its place, if it was picked by hand. */
+export type BillboardSpec = BillboardSign & { place?: { x: number; z: number; fx: number; fz: number } };
 
 /** Fairly flat ground, clear of the road along the whole board. */
 function standsWell(stage: Stage, b: Omit<Billboard, 'design'>): boolean {
@@ -119,29 +139,34 @@ function standsWell(stage: Stage, b: Omit<Billboard, 'design'>): boolean {
 }
 
 /**
- * For how long a brisk driver can read a billboard's name, s: it is in front (within 40° of where the car
- * points), nothing hides it, and its letters are at least 11 pixels high on a 1080-line screen.
+ * For how long a billboard comes towards a brisk driver, s: the longest unbroken time that it is within a
+ * few degrees of where the car points, near enough to see, and hidden by nothing. The last 180 m count
+ * double: there it can be read.
  */
-export function readTime(stage: Stage, b: Omit<Billboard, 'design'>, around: number, sees: (from: Vector3, to: Vector3) => boolean): number {
-  const { width, height, bottom } = billboardSize(b);
+export function comingTime(stage: Stage, b: Omit<Billboard, 'design'>, around: number, sees?: (from: Vector3, to: Vector3) => boolean): number {
+  const { height, bottom } = billboardSize(b);
   const middle = new Vector3(b.x, stage.terrainHeight(b.x, b.z) + bottom + height / 2, b.z);
+  const within = Math.cos((BIG.ahead * Math.PI) / 180);
   const step = 5;
+  let longest = 0;
   let time = 0;
-  for (let s = Math.max(stage.data.start, around - 500); s < around + 200 && s < stage.length; s += step) {
-    const from = eyes(stage, s);
-    const to = middle.clone().sub(from).setY(0);
-    const distance = to.length();
-    to.divideScalar(distance);
-    // How squarely the board faces the driver; the name's letters are about 6.5 % of its width high.
-    const square = -(to.x * b.fx + to.z * b.fz);
-    if (square < 0.3 || to.dot(stage.at(s).direction) < 0.77) continue;
-    if ((0.065 * width * PIXELS) / distance < 11 || !sees(from, middle)) continue;
-    time += step / paceSpeed(stage, s, BRISK);
+  for (let s = Math.max(stage.data.start, around - BIG.far - 20); s < Math.min(around + 100, stage.length); s += step) {
+    const { position: p, direction } = stage.at(s);
+    const dx = b.x - p.x;
+    const dz = b.z - p.z;
+    const distance = Math.sqrt(dx * dx + dz * dz);
+    const ahead = (dx * direction.x + dz * direction.z) / distance;
+    if (distance > BIG.far || ahead < within || (sees && !sees(eyes(stage, s), middle))) {
+      time = 0;
+      continue;
+    }
+    // Off the start line the car is still slow (about 6 m/s² at first).
+    const speed = Math.min(paceSpeed(stage, s, BRISK), Math.max(4, Math.sqrt(12 * (s - stage.data.start))));
+    time += ((distance < 180 ? 2 : 1) * step) / speed;
+    longest = Math.max(longest, time);
   }
-  return time;
+  return longest;
 }
-/** Pixels per metre of size at 1 m, on a 1080-line screen through the chase camera (58° high). */
-const PIXELS = 974;
 
 const eyes = (stage: Stage, s: number): Vector3 => stage.at(s).position.add(new Vector3(0, PLACE.eyes, 0));
 

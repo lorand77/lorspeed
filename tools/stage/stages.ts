@@ -14,9 +14,16 @@ export const STAGES: StageSpec[] = [
   { id: 'tuscany-3', name: 'Chianti', region: 'Tuscany', seed: 3001, billboards: [{ design: 'conquest-1' }, { design: 'civ-2', then: 'craft-1' }] },
   {
     id: 'utah-1', name: 'Monument Valley', region: 'Utah', land: 'monument-valley', seed: 4001,
-    // On trial (2026-12-29): more of them, much bigger, each at the end of a straight.
+    // On trial (2026-12-29): more of them, much bigger, each at the end of a straight. Those with a place were
+    // approved by driving past them; the tool finds the others'.
     billboardWidth: 20,
-    billboards: [{ design: 'chess-1' }, { design: 'conquest-2' }, { design: 'civ-3', then: 'craft-2' }, { design: 'chess-4' }, { design: 'conquest-4' }],
+    billboards: [
+      { design: 'civ-3', then: 'craft-2' },
+      { design: 'chess-1', place: { x: 552.1, z: 205.2, fx: -0.772, fz: -0.636 } },
+      { design: 'conquest-2' },
+      { design: 'chess-4', place: { x: 3092.5, z: -352.2, fx: -0.997, fz: -0.08 } },
+      { design: 'conquest-4', place: { x: 3725.5, z: -148, fx: -0.932, fz: -0.364 } },
+    ],
   },
   { id: 'utah-2', name: 'Arches', region: 'Utah', land: 'arches', seed: 5001, billboards: [{ design: 'civ-1', then: 'craft-4' }, { design: 'chess-4' }] },
   { id: 'utah-3', name: 'Bryce Canyon', region: 'Utah', land: 'bryce', seed: 6024, billboards: [{ design: 'civ-4' }, { design: 'conquest-2', then: 'craft-3' }] },

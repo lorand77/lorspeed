@@ -8,7 +8,7 @@ import { DAY_MS } from '../src/sim/daily.ts';
 import { NO_INPUT } from '../src/sim/input.ts';
 import { Stage, type StageData } from '../src/sim/stage.ts';
 import { SimWorld } from '../src/sim/world.ts';
-import { DAILY_BILLBOARDS, dailyBillboard, Obstacles, readTime } from '../tools/stage/billboards.ts';
+import { DAILY_BILLBOARDS, dailyBillboard, comingTime, Obstacles } from '../tools/stage/billboards.ts';
 import { STAGES } from '../tools/stage/stages.ts';
 
 const load = (id: string) => JSON.parse(readFileSync(new URL(`../assets/stages/${id}.json`, import.meta.url), 'utf8')) as StageData;
@@ -20,7 +20,7 @@ test('every design stands on a fixed stage, and has its picture', () => {
   const all = files.flatMap((f) => f.billboards!.flatMap((b) => (b.then ? [b.design, b.then] : [b.design])));
   assert.deepEqual([...new Set(all)].sort(), [...DAILY_BILLBOARDS].sort());
   for (const d of all) assert.ok(existsSync(new URL(`../assets/billboards/${d}.webp`, import.meta.url)), d);
-  STAGES.forEach((s, i) => assert.deepEqual(files[i].billboards!.map(({ design, then }) => (then ? { design, then } : { design })), s.billboards, s.id));
+  STAGES.forEach((s, i) => assert.deepEqual(files[i].billboards!.map(({ design, then }) => (then ? { design, then } : { design })), s.billboards!.map(({ place: _, ...sign }) => sign), s.id));
 });
 
 test('LorCraft has no sign before 4 January 2027; then four take the place of others', () => {
@@ -64,7 +64,7 @@ test('the small ones stand clear of the road and the checkpoints and face the dr
   }
 });
 
-test('the big ones stand at the end of a straight, facing back along it, readable for well over a second', () => {
+test('the big ones stand at the end of a straight, and come straight towards the driver', () => {
   for (const [i, spec] of STAGES.entries()) {
     if (!spec.billboardWidth) continue;
     const stage = new Stage(files[i], BEFORE);
@@ -76,8 +76,8 @@ test('the big ones stand at the end of a straight, facing back along it, readabl
         const gap = stage.roadDistance(b.x + b.fz * k * b.width!, b.z - b.fx * k * b.width!) - stage.width / 2;
         assert.ok(gap >= 5.5, `${b.design}: ${gap.toFixed(1)} m from the asphalt`);
       }
-      const time = readTime(stage, b, stage.project(b.x, b.z).s, (from, to) => view.sees(from, to));
-      assert.ok(time > 1.5, `${b.design}: ${time.toFixed(1)} s`);
+      const time = comingTime(stage, b, stage.project(b.x, b.z).s, (from, to) => view.sees(from, to));
+      assert.ok(time > 5, `${b.design}: ${time.toFixed(1)} s`);
     }
   }
 });
