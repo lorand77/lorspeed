@@ -57,7 +57,9 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   a light jiggle of the car and the view, clods of earth and dust from the wheels. Checked with
   the real car on every stage (§4, Runs).
 - **Daily Stage:** one generated stage per day for everyone, seeded from the date, changing at
-  midnight UTC, rotating through the released regions *(default)*.
+  midnight UTC. **The released regions take turns day by day, and a region's lands take turns within it**
+  (chosen 2026-12-29): Tuscany, Monument Valley, Tuscany, Arches, Tuscany, Bryce Canyon. *(Not chosen: the four
+  lands in turn, three days in four in Utah; fixed weekdays; drawn from the date.)*
 - **Stage names:** real place names, e.g. Tuscany: Val d'Orcia, Crete Senesi, Chianti, Montalcino *(default)*.
 - **Car:** one fictional car at first, the **Asti Stradale '89** (see §6). The player picks the paint
   colour from **12 fixed colours** (`src/render/paints.ts`) on the **Your car** screen (chosen 2026-12-27);
@@ -164,7 +166,7 @@ there too. The I key (information line) is left out: it is for development.
   Daily Stage once**. At the finish: "That would be **#37 of 412** today. Sign up to post it." Signing
   up posts that time. (Clearing cookies for another free run is harmless.)
 - **The Daily Stage** (milestone 4b, 2026-12-25): id `daily-2026-12-25`, name and seed from the
-  date (`tools/stage/stages.ts`: real Tuscan places in turn), same generator and cut check as the
+  date (`tools/stage/stages.ts`: real places in turn, a list for each land; the main menu shows the region too), same generator and cut check as the
   fixed stages. It is the main menu's first item and the first card in stage select and
   Leaderboards. Its board takes times on its day and for **one hour after midnight UTC**, for runs
   under way and guests signing up; after that a new day has a new board. Old boards stay in the
@@ -267,8 +269,8 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   app itself (`server/daily.ts`) checks every 5 minutes that today's and tomorrow's files exist
   (`data/daily/`, kept 7 days) and has a missing one made by `tools/makeDaily.ts`, in a process of
   its own at low priority (15–30 s here, probably about twice that on the server, and about 210 MB: Node's memory limits, and the
-  physics compiled quickly instead of optimised, down from 450 MB; 26 days tried, all good, at most one seed
-  skipped). Chosen over a cron job: nothing to set up, a stage is ready a day early, and a server
+  physics compiled quickly instead of optimised, down from 450 MB; 26 days in Tuscany tried, all good, at most one seed
+  skipped; Utah much the same: 5–8 days per land, at most three skipped, 13–26 s and up to 241 MB). Chosen over a cron job: nothing to set up, a stage is ready a day early, and a server
   that was down catches up. The browser never generates, so
   generation has no cross-browser accuracy constraints.
 - **Generator** (`tools/stage/generate.ts`, `npm run stages`): the road from above is straights

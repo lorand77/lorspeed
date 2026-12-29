@@ -1,4 +1,5 @@
 import { dailyId, DAY_MS } from '../../src/sim/daily.ts';
+import type { LandId } from '../../src/sim/lands.ts';
 import type { StageSpec } from './generate.ts';
 
 /**
@@ -14,21 +15,65 @@ export const STAGES: StageSpec[] = [
   { id: 'utah-3', name: 'Bryce Canyon', region: 'Utah', land: 'bryce', seed: 6024 },
 ];
 
-/** Real places in Tuscany for the Daily Stages, one after the other (none is a fixed stage's). */
-export const DAILY_NAMES = [
-  'Pienza', 'Volterra', 'Radda', 'Cortona', 'Asciano', 'Montepulciano', 'Certaldo', 'Pitigliano',
-  'Greve', 'Radicofani', 'Anghiari', 'San Gimignano', 'Bolgheri', 'Murlo', 'Castellina', 'Sarteano',
-  'Vinci', 'Monteriggioni', 'Scansano', 'Lucignano', 'Panzano', 'Bagno Vignoni', 'Suvereto', 'Poppi',
-  'Buonconvento', 'Gaiole', 'Sovana', 'Cetona', "Casole d'Elsa", 'Trequanda', 'Barga', 'Monticchiello',
-  'Massa Marittima', 'Sinalunga', 'Montefioralle', 'Chiusi', 'Saturnia', 'San Quirico', 'Petroio',
-  "Colle Val d'Elsa", "Castiglione d'Orcia",
+/**
+ * Where the Daily Stages lie: the regions take turns day by day, and a region's lands take turns
+ * among themselves (Tuscany, Monument Valley, Tuscany, Arches, Tuscany, Bryce Canyon). A new region is
+ * one more entry. The names are real places in the region, used one after the other (none is a fixed
+ * stage's); Monument Valley's lie on the Utah side of the border.
+ */
+export const DAILY_REGIONS: { region: string; lands: { land?: LandId; names: string[] }[] }[] = [
+  {
+    region: 'Tuscany',
+    lands: [
+      {
+        names: [
+          'Pienza', 'Volterra', 'Radda', 'Cortona', 'Asciano', 'Montepulciano', 'Certaldo', 'Pitigliano',
+          'Greve', 'Radicofani', 'Anghiari', 'San Gimignano', 'Bolgheri', 'Murlo', 'Castellina', 'Sarteano',
+          'Vinci', 'Monteriggioni', 'Scansano', 'Lucignano', 'Panzano', 'Bagno Vignoni', 'Suvereto', 'Poppi',
+          'Buonconvento', 'Gaiole', 'Sovana', 'Cetona', "Casole d'Elsa", 'Trequanda', 'Barga', 'Monticchiello',
+          'Massa Marittima', 'Sinalunga', 'Montefioralle', 'Chiusi', 'Saturnia', 'San Quirico', 'Petroio',
+          "Colle Val d'Elsa", "Castiglione d'Orcia",
+        ],
+      },
+    ],
+  },
+  {
+    region: 'Utah',
+    lands: [
+      {
+        land: 'monument-valley',
+        names: [
+          'Mexican Hat', 'Eagle Mesa', 'Valley of the Gods', 'Brighams Tomb', 'Oljato', 'Sentinel Mesa', 'Goosenecks',
+          'King-on-his-Throne', 'Halchita', 'Setting Hen', 'Moki Dugway', 'Cedar Mesa', 'Bluff',
+        ],
+      },
+      {
+        land: 'arches',
+        names: [
+          'Delicate Arch', 'Fiery Furnace', 'Park Avenue', 'Devils Garden', 'Balanced Rock', 'Courthouse Towers', 'Landscape Arch',
+          'Salt Valley', 'Double Arch', 'Tower of Babel', 'Klondike Bluffs', 'Wolfe Ranch', 'Petrified Dunes', 'Turret Arch',
+        ],
+      },
+      {
+        land: 'bryce',
+        names: [
+          "Thor's Hammer", 'Fairyland Point', 'Inspiration Point', "Queen's Garden", 'Rainbow Point', 'Wall Street', 'Sunrise Point',
+          'Silent City', 'Agua Canyon', 'Paria View', 'Mossy Cave', 'Navajo Loop', 'Yovimpa Point', 'Boat Mesa',
+        ],
+      },
+    ],
+  },
 ];
 
 /**
- * A day's Daily Stage: name and first seed from the date. The days' seeds are 1000 apart, so the
+ * A day's Daily Stage: place, name and first seed from the date. The days' seeds are 1000 apart, so the
  * seeds tried after a failed check never reach the next day's.
  */
 export function dailySpec(day: string): StageSpec {
   const n = Date.parse(`${day}T00:00:00Z`) / DAY_MS;
-  return { id: dailyId(day), name: DAILY_NAMES[n % DAILY_NAMES.length], region: 'Tuscany', seed: n * 1000 };
+  const { region, lands } = DAILY_REGIONS[n % DAILY_REGIONS.length];
+  const turn = Math.floor(n / DAILY_REGIONS.length); // how many this region has had
+  const { land, names } = lands[turn % lands.length];
+  const name = names[Math.floor(turn / lands.length) % names.length];
+  return { id: dailyId(day), name, region, ...(land && { land }), seed: n * 1000 };
 }

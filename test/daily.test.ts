@@ -12,7 +12,7 @@ import { createDaily } from '../server/daily.ts';
 import { silentLog } from '../server/log.ts';
 import { dailyId, DAY_MS, dayOf, dayOfDaily } from '../src/sim/daily.ts';
 import type { StageData } from '../src/sim/stage.ts';
-import { DAILY_NAMES, dailySpec, STAGES } from '../tools/stage/stages.ts';
+import { DAILY_REGIONS, dailySpec, STAGES } from '../tools/stage/stages.ts';
 import { withServer } from './serverHelper.ts';
 
 const model = JSON.parse(readFileSync(path.join(ROOT, 'assets', 'stages', 'tuscany-1.json'), 'utf8')) as StageData;
@@ -51,8 +51,24 @@ test('a day has its own id, place name and seeds; only real days have an id', ()
   assert.deepEqual(a, dailySpec('2026-12-25'));
   assert.ok(b.seed - a.seed >= 50, 'the seeds tried for one day must not reach the next day’s');
   assert.notEqual(a.name, b.name);
-  assert.equal(new Set(DAILY_NAMES).size, DAILY_NAMES.length);
-  assert.ok(STAGES.every((s) => !DAILY_NAMES.includes(s.name)));
+  const names = DAILY_REGIONS.flatMap((r) => r.lands.flatMap((l) => l.names));
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(STAGES.every((s) => !names.includes(s.name)));
+});
+
+test('the regions take turns day by day, and Utah’s lands take turns within it', () => {
+  const start = Date.parse('2026-12-31T00:00:00Z');
+  const specs = Array.from({ length: 366 }, (_, i) => dailySpec(dayOf(start + i * DAY_MS)));
+  assert.deepEqual(specs.slice(0, 7).map((s) => s.land ?? 'tuscany'), ['tuscany', 'bryce', 'tuscany', 'monument-valley', 'tuscany', 'arches', 'tuscany']);
+  assert.deepEqual(specs.slice(0, 2).map((s) => s.region), ['Tuscany', 'Utah']);
+  // Each day's name belongs to its land, and none comes back within two months.
+  const last = new Map<string, number>();
+  specs.forEach((s, i) => {
+    const lands = DAILY_REGIONS.find((r) => r.region === s.region)!.lands;
+    assert.ok(lands.find((l) => l.land === s.land)!.names.includes(s.name), `${s.name} in ${s.land}`);
+    assert.ok(i - (last.get(s.name) ?? -Infinity) > 60, `${s.name} again after ${i - last.get(s.name)!} days`);
+    last.set(s.name, i);
+  });
 });
 
 test('today’s and tomorrow’s stages are made once; tomorrow’s is a secret; old files go', () =>
@@ -148,7 +164,8 @@ test('the real tool, started by the server, makes a stage that can be handed out
     assert.ok(existsSync(path.join(dir, 'daily-2026-12-26.json')));
     assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.part')), []);
     const { stage } = daily.today()!;
-    assert.deepEqual([stage.id, stage.name, stage.checkpoints], ['daily-2026-12-26', dailySpec('2026-12-26').name, 4]);
+    // This day's lies in Bryce Canyon, the land that needs the most tries.
+    assert.deepEqual([stage.id, stage.name, stage.region, stage.checkpoints], ['daily-2026-12-26', dailySpec('2026-12-26').name, 'Utah', 4]);
     assert.ok(stage.length > 2700 && stage.length < 3800, `${stage.length} m`);
   } finally {
     rmSync(path.join(dir, '..', '..'), { recursive: true });

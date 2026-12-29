@@ -2085,6 +2085,10 @@ button.btn {
     font-size: 18px;
   }
 
+  .sidebar .item .long {
+    display: none;
+  }
+
   .sidebar .item .note {
     flex: 1;
     min-width: 0;

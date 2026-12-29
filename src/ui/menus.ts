@@ -564,7 +564,8 @@ export class Menus {
   /** Under "Daily Stage" in the main menu: where it is today, and how long it stays. */
   #dailyNote(note: string): string {
     const { daily, online } = this.#account;
-    if (daily) return `Today: ${esc(daily.stage.name)} · new stage in ${timeLeft(daily.endsAt)}`;
+    // Phones have no room for the words in .long (style.css).
+    if (daily) return `<span class="long">Today: </span>${esc(daily.stage.name)}, ${esc(daily.stage.region)} · new <span class="long">stage </span>in ${timeLeft(daily.endsAt)}`;
     return online ? `${note}. Today’s is on its way…` : 'Needs the game’s server';
   }
 

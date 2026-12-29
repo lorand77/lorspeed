@@ -224,4 +224,4 @@ Daily Stage rotation. The Alps bring the hairpin road generator; the Mediterrane
 - [ ] Lorand drives it, also on the Xbox.
 - [x] Arches (`utah-2`).
 - [x] Bryce Canyon (`utah-3`).
-- [ ] Utah in the Daily Stage rotation.
+- [x] Utah in the Daily Stage rotation (regions take turns).
