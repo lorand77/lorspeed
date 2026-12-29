@@ -114,7 +114,7 @@ function soilColour(_stage: Stage, x: number, z: number, _up: number, out: THREE
 
 /** Blue: the opposite of the rock's orange (picked from six colours, docs/look.md). */
 const UTAH_SIGNS: Look['signs'] = { colour: '#0060d8', letters: '#ffffff', lit: 0.3, glow: 0.22 };
-const UTAH_BILLBOARDS: Look['billboards'] = { lit: 0.42, glow: 0.08 };
+const UTAH_BILLBOARDS: Look['billboards'] = { lit: 0.33, glow: 0.1 };
 
 export const LOOKS: Record<LandId, Look> = {
   tuscany: {

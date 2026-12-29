@@ -16,7 +16,14 @@ export type BillboardDesign = `${'chess' | 'conquest' | 'civ' | 'craft'}-${1 | 2
 export type BillboardSign = { design: BillboardDesign; then?: BillboardDesign };
 
 /** A billboard in the stage file: its sign, where its middle stands, and the way it faces (unit, horizontal). */
-export type Billboard = BillboardSign & { x: number; z: number; fx: number; fz: number };
+export type Billboard = BillboardSign & {
+  x: number;
+  z: number;
+  fx: number;
+  fz: number;
+  /** The board's width, m; left out for the small ones (6 m). */
+  width?: number;
+};
 
 /** LorCraft opens on 4 January 2027: no sign of it before that day (UTC, as the Daily Stage's days). */
 export const LORCRAFT_FROM = Date.parse('2027-01-04T00:00:00Z');
@@ -28,14 +35,27 @@ export const shown = (design: BillboardDesign, now: number): boolean => !design.
 export const billboardsAt = (list: readonly Billboard[], now: number): Billboard[] =>
   list.map(({ then, ...b }) => (then && shown(then, now) ? { ...b, design: then } : b)).filter((b) => shown(b.design, now));
 
-/** Sizes, m. `bottom`: the board's lower edge above the ground. */
-export const BILLBOARD = { width: 6, height: 3, bottom: 1.4, thickness: 0.1, legs: 2.1 };
+/**
+ * A billboard's sizes, m: twice as wide as high. `bottom`: the lower edge above the ground; `legs`: where the
+ * posts stand along the board. A car fits under a big one, between its posts.
+ */
+export function billboardSize({ width = 6 }: { width?: number }) {
+  const big = width > 8;
+  return {
+    width,
+    height: width / 2,
+    bottom: big ? 2.8 : 1.4,
+    thickness: 0.1,
+    beam: big ? 0.36 : 0.2,
+    legs: (big ? [-0.4, -0.135, 0.135, 0.4] : [-0.35, 0.35]).map((k) => k * width),
+  };
+}
 
 /** A wooden beam or the board itself: a turned box. */
 export type BillboardPart = { centre: Vec; half: Vec; rotation: Rotation };
 
 /**
- * A billboard's parts: the board, and the wood that holds it (two posts, a brace behind each, three
+ * A billboard's parts: the board, and the wood that holds it (posts, a brace behind each, three
  * beams across the back). In its own frame x runs along the board, y up and z towards the reader.
  */
 export function billboardParts(b: Billboard, heightAt: HeightAt): { board: BillboardPart; wood: BillboardPart[] } {
@@ -49,14 +69,17 @@ export function billboardParts(b: Billboard, heightAt: HeightAt): { board: Billb
     const { x: cx, y: cy, z: cz } = new Vector3(x, y, z).applyQuaternion(turn).add(foot);
     return { centre: { x: cx, y: cy, z: cz }, half: { x: w / 2, y: h / 2, z: d / 2 }, rotation };
   };
-  const { width, height, bottom, thickness, legs } = BILLBOARD;
+  const { width, height, bottom, thickness, beam, legs } = billboardSize(b);
   const top = bottom + height;
-  const wood = [-legs, legs].flatMap((x) => [
+  // The braces lean on the posts at 60 % of the board's height and reach the ground 0.6 m behind per metre.
+  const lean = 0.6;
+  const held = bottom + 0.6 * height;
+  const wood = legs.flatMap((x) => [
     // Both reach well into the ground, so a slope shows no gap.
-    box(0.2, top + 1.2, 0.2, x, (top - 1.2) / 2, -0.15),
-    box(0.14, 4.4, 0.14, x, 1.3, -1.25, 0.6),
+    box(beam, top + 1.2, beam, x, (top - 1.2) / 2, -0.05 - beam / 2),
+    box(beam * 0.7, (held + 0.6) * Math.sqrt(1 + lean * lean), beam * 0.7, x, (held - 0.6) / 2, -beam * 0.6 - (lean * (held + 0.6)) / 2, lean),
   ]);
-  for (const y of [0.35, height / 2, height - 0.35]) wood.push(box(width - 0.3, 0.14, 0.08, 0, bottom + y, -0.04));
+  for (const y of [0.12, 0.5, 0.88]) wood.push(box(width * 0.95, beam * 0.7, 0.08, 0, bottom + y * height, -0.04));
   return { board: box(width, height, thickness, 0, bottom + height / 2, thickness / 2), wood };
 }
 

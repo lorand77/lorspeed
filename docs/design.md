@@ -93,6 +93,10 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   (`LORCRAFT_FROM` in `src/sim/billboards.ts`): on the fixed stages they take the place of three of LorCiv's and
   one of LorConquest's, which then stand on the Daily Stage only. Rejected: LorCraft's as a third board, 1 or 3 on a stage, only some Daily Stages, boards
   along the bends, objects from the games in the landscape. They count nothing and link to nothing; the Privacy Policy says so.
+  **On trial on Monument Valley (2026-12-29):** at speed the small signs (6 × 3 m) can be read for only about 0.4 s, so
+  this stage has five of 20 × 10 m, some designs also standing elsewhere. Each is on the outside of a bend, in line with
+  the straight before it and square to it, at least 6 m from the asphalt, where a fast driver can read it longest
+  (1.8–2.9 s); a car fits under it. If approved, the other stages and the Daily Stage follow.
 
 ### First public release
 

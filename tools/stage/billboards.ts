@@ -6,13 +6,17 @@
  */
 
 import { Ray, Triangle, Vector3 } from 'three';
-import { BILLBOARD, type Billboard, type BillboardDesign, type BillboardSign, shown } from '../../src/sim/billboards.ts';
+import { type Billboard, type BillboardDesign, billboardSize, type BillboardSign, shown } from '../../src/sim/billboards.ts';
+import { BRISK, paceSpeed } from '../../src/sim/autopilot.ts';
 import { DAY_MS } from '../../src/sim/daily.ts';
 import type { GroundShape } from '../../src/sim/ground.ts';
 import { landOf, SUNS } from '../../src/sim/lands.ts';
 import { Random } from '../../src/sim/random.ts';
 import type { Stage } from '../../src/sim/stage.ts';
 import { r1, r3 } from './scenery.ts';
+
+/** The small ones' sizes. */
+const BILLBOARD = billboardSize({});
 
 /** Distances, m. */
 const PLACE = {
@@ -65,6 +69,80 @@ export function placeBillboards(stage: Stage, signs: readonly BillboardSign[], s
   return out;
 }
 
+/** The big ones' places (metres). */
+const BIG = {
+  /** From the asphalt's edge to the nearest part of the board: a car that slides wide has room. */
+  clear: 6,
+  /** Between two of them, along the road. */
+  apart: 450,
+  /** The straight whose line they stand on: at least its last part, this long, points at them. */
+  straight: 120,
+  /** At most this far beyond the point where the road turns away. */
+  beyond: 160,
+};
+
+/**
+ * Big billboards, one per sign: each stands on the outside of a bend, on the line of the straight before
+ * it and square to it, so a driver sees it straight ahead all the way down. Of all such places those are
+ * taken that a fast driver can read for longest (readTime).
+ */
+export function placeBigBillboards(stage: Stage, signs: readonly BillboardSign[], width: number): Billboard[] {
+  const view = new Obstacles(stage.ground().shapes, stage);
+  const finish = stage.data.checkpoints.at(-1)!;
+  const found: { s: number; b: Omit<Billboard, 'design'>; time: number }[] = [];
+  for (let s = stage.data.start + BIG.straight; s < finish - 120; s += 10) {
+    const end = stage.at(s).position;
+    const d = end.clone().sub(stage.at(s - BIG.straight).position).setY(0).normalize();
+    for (let ahead = 20; ahead <= BIG.beyond; ahead += 5) {
+      const b = { x: r1(end.x + d.x * ahead), z: r1(end.z + d.z * ahead), fx: r3(-d.x), fz: r3(-d.z), width };
+      if (!standsWell(stage, b) || !view.free(b)) continue;
+      found.push({ s: s + ahead, b, time: readTime(stage, b, s, (from, to) => view.sees(from, to)) });
+      break; // the nearest place on this line
+    }
+  }
+  found.sort((a, b) => b.time - a.time);
+  const taken: typeof found = [];
+  for (const f of found) if (taken.length < signs.length && f.time > 0 && taken.every((t) => Math.abs(t.s - f.s) >= BIG.apart)) taken.push(f);
+  return taken.sort((a, b) => a.s - b.s).map(({ b }, i) => ({ ...signs[i], ...b }));
+}
+
+/** Fairly flat ground, clear of the road along the whole board. */
+function standsWell(stage: Stage, b: Omit<Billboard, 'design'>): boolean {
+  const { width } = billboardSize(b);
+  const y = stage.terrainHeight(b.x, b.z);
+  for (let k = -0.5; k <= 0.5; k += 0.125) {
+    const x = b.x + b.fz * k * width;
+    const z = b.z - b.fx * k * width;
+    if (Math.abs(stage.terrainHeight(x, z) - y) > 1.6 || stage.roadDistance(x, z) < stage.width / 2 + BIG.clear) return false;
+  }
+  return true;
+}
+
+/**
+ * For how long a brisk driver can read a billboard's name, s: it is in front (within 40° of where the car
+ * points), nothing hides it, and its letters are at least 11 pixels high on a 1080-line screen.
+ */
+export function readTime(stage: Stage, b: Omit<Billboard, 'design'>, around: number, sees: (from: Vector3, to: Vector3) => boolean): number {
+  const { width, height, bottom } = billboardSize(b);
+  const middle = new Vector3(b.x, stage.terrainHeight(b.x, b.z) + bottom + height / 2, b.z);
+  const step = 5;
+  let time = 0;
+  for (let s = Math.max(stage.data.start, around - 500); s < around + 200 && s < stage.length; s += step) {
+    const from = eyes(stage, s);
+    const to = middle.clone().sub(from).setY(0);
+    const distance = to.length();
+    to.divideScalar(distance);
+    // How squarely the board faces the driver; the name's letters are about 6.5 % of its width high.
+    const square = -(to.x * b.fx + to.z * b.fz);
+    if (square < 0.3 || to.dot(stage.at(s).direction) < 0.77) continue;
+    if ((0.065 * width * PIXELS) / distance < 11 || !sees(from, middle)) continue;
+    time += step / paceSpeed(stage, s, BRISK);
+  }
+  return time;
+}
+/** Pixels per metre of size at 1 m, on a 1080-line screen through the chase camera (58° high). */
+const PIXELS = 974;
+
 const eyes = (stage: Stage, s: number): Vector3 => stage.at(s).position.add(new Vector3(0, PLACE.eyes, 0));
 
 /** A billboard at distance s, or null if the ground there won't do. */
@@ -89,7 +167,7 @@ function stand(stage: Stage, sign: BillboardSign, s: number, side: number, offse
 }
 
 /** What can stand in the way: the ground, and everything solid on it. */
-class Obstacles {
+export class Obstacles {
   readonly #stage: Stage;
   /** Trees, spires, walls, houses: upright cylinders, sorted into squares of CELL m. */
   readonly #round = new Map<string, { x: number; z: number; r: number; top: number }[]>();
@@ -127,14 +205,15 @@ class Obstacles {
     else this.#round.set(key, [{ x, z, r, top }]);
   }
 
-  *#near(x: number, z: number) {
-    for (const i of [-CELL, 0, CELL]) for (const j of [-CELL, 0, CELL]) yield* this.#round.get(square(x + i, z + j)) ?? [];
+  /** The cylinders in the squares around a point, `n` squares each way. */
+  *#near(x: number, z: number, n = 1) {
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) yield* this.#round.get(square(x + i * CELL, z + j * CELL)) ?? [];
   }
 
   /** Nothing solid stands where the billboard would. */
-  free(b: Billboard): boolean {
-    const reach = BILLBOARD.width / 2 + 1;
-    for (const o of this.#near(b.x, b.z)) if ((o.x - b.x) ** 2 + (o.z - b.z) ** 2 < (reach + o.r) ** 2) return false;
+  free(b: { x: number; z: number; width?: number }): boolean {
+    const reach = billboardSize(b).width / 2 + 1;
+    for (const o of this.#near(b.x, b.z, Math.ceil((reach + 6) / CELL))) if ((o.x - b.x) ** 2 + (o.z - b.z) ** 2 < (reach + o.r) ** 2) return false;
     const at = new Vector3();
     for (const r of this.#rocks) {
       if ((r.centre.x - b.x) ** 2 + (r.centre.z - b.z) ** 2 > (r.radius + reach) ** 2) continue;

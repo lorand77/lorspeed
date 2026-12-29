@@ -8,8 +8,7 @@ import { StageRun, type RunEvent } from '../src/sim/run.ts';
 import { Stage, type StageData } from '../src/sim/stage.ts';
 import { summarise } from '../src/sim/stageIndex.ts';
 import { SimWorld } from '../src/sim/world.ts';
-import { placeBillboards } from '../tools/stage/billboards.ts';
-import { generateStage } from '../tools/stage/generate.ts';
+import { billboardsFor, generateStage } from '../tools/stage/generate.ts';
 import { STAGES } from '../tools/stage/stages.ts';
 
 const load = (id: string) => JSON.parse(readFileSync(new URL(`../assets/stages/${id}.json`, import.meta.url), 'utf8')) as StageData;
@@ -18,7 +17,7 @@ test('the stage files are what the generator makes from their seeds', () => {
   // From the seed each file records: the cut check (test/cuts.test.ts) may have skipped some.
   for (const spec of STAGES) {
     const { data } = generateStage({ ...spec, seed: load(spec.id).seed });
-    data.billboards = placeBillboards(new Stage(data), spec.billboards!, data.seed); // the generator's last step, after the cut check
+    data.billboards = billboardsFor(spec, new Stage(data)); // the generator's last step, after the cut check
     assert.deepEqual(load(spec.id), data, `${spec.id} is out of date: run npm run stages`);
   }
   const index = JSON.parse(readFileSync(new URL('../assets/stages/index.json', import.meta.url), 'utf8'));
