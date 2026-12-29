@@ -6,7 +6,7 @@ clock, your own ghost and today's best. One Daily Stage for everyone, every day.
 
 - Plays in the browser on PC and Mac, on **Xbox** (Edge) and Steam Deck; phones later.
 - Best with a controller; keyboard works too.
-- Free, no ads from other companies (a few old billboards by the road are for our own games). One free run of the Daily Stage without an account.
+- Free, no ads from other companies (the old billboards by the road are for our own games). One free run of the Daily Stage without an account.
 
 Live at `lorspeed.lorand77.dev` (once milestone 4 is done).
 

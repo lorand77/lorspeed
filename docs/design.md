@@ -86,20 +86,19 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   would take about 60 MB of memory, too much for the Xbox.
 - **Language** English; **units** km/h and metres *(default)*.
 - **Free, no ads from other companies.** The only signs are for the other Lor games:
-- **Billboards** (chosen 2026-12-29 from pictures): old, worn signs for LorChess, LorConquest, LorCiv and LorCraft, few
-  enough to feel like easter eggs. Sixteen designs, each a joke or a poster with the game's name, no web address
-  (docs/look.md). Two on each fixed stage, no design on two of them; one on each Daily Stage, another
-  every day. **LorCraft's four appear on 4 January 2027, 00:00 UTC**, when it opens, by a date in the code
-  (`LORCRAFT_FROM` in `src/sim/billboards.ts`): on the fixed stages they take the place of three of LorCiv's and
-  one of LorConquest's, which then stand on the Daily Stage only. Rejected: LorCraft's as a third board, 1 or 3 on a stage, only some Daily Stages, boards
-  along the bends, objects from the games in the landscape. They count nothing and link to nothing; the Privacy Policy says so.
-  **On trial on Monument Valley (2026-12-29):** at speed the small signs (6 × 3 m) can be read for only about 0.4 s, so
-  this stage has five of 20 × 10 m, some designs also standing elsewhere. Each is on the outside of a bend, in line with
-  the straight before it and square to it, at least 6 m from the asphalt, so that it comes straight at the driver and
-  grows instead of sliding past. The tool takes the places where that lasts longest (`comingTime`: within 7° of where
-  the car points, unbroken); three were approved by driving and are fixed by hand. A car fits under them. Rejected:
-  places chosen by reading time alone, which allowed boards that swing across the view between two bends.
-  If approved, the other stages and the Daily Stage follow, five each.
+- **Billboards** (chosen 2026-12-29 from pictures): old, worn signs for LorChess, LorConquest, LorCiv and LorCraft.
+  Sixteen designs, each a joke or a poster with the game's name, no web address (docs/look.md). **Five of 20 × 10 m on
+  every stage**, the Daily Stage included. Each is on the outside of a bend, in line with the straight before it and
+  square to it, at least 6 m from the asphalt: it comes straight at the driver and grows instead of sliding past. A car
+  fits under it. They count nothing and link to nothing; the Privacy Policy says so.
+  - **The games share them equally:** ten boards each on the fixed stages for LorChess, LorConquest and LorCiv; on the
+    Daily Stages they take turns from board to board, and no design comes two days running.
+  - **On 4 January 2027, 00:00 UTC, when LorCraft opens, it takes all of LorCiv's places** (`LORCRAFT_FROM` in
+    `src/sim/billboards.ts`; the stage file holds both designs), among them the first board on every fixed stage. From
+    then on LorCiv has no sign.
+  - Rejected: small signs of 6 × 3 m beside the road, two on a stage (at speed readable for only about 0.4 s); places
+    chosen by reading time alone (boards that swing across the view between two bends); LorCraft's as extra boards, or
+    all five for an opening week; objects from the games in the landscape.
 
 ### First public release
 
@@ -305,10 +304,11 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   physics uses a Rapier heightfield for the terrain and a triangle mesh for the road (5 cm
   above the terrain); the renderer draws the same data.
 - **Billboards** (`tools/stage/billboards.ts`, in the stage file as `billboards`): placed last, after the cut check,
-  so they never change which seed is taken. Each board has its own stretch of the road and gets the best place in
-  it: free, fairly flat ground at least 4 m from the asphalt, readable from 100 m on, not beside a checkpoint, in the
-  sun and just after a bend if possible. The board, its posts and braces are solid. A stage loads only its own
-  pictures (30–60 kB each) and draws a board in three draw calls.
+  so they never change which seed is taken. For every straight the tool finds the free, fairly flat place where a board
+  comes towards a brisk driver longest (`comingTime`: unbroken, within 7° of where the car points, its front to the
+  driver, hardly hidden, the last 180 m counting double), then takes the best five at least 300 m apart (less if
+  a stage has too few places). Monument Valley's were approved by driving and are fixed by hand. The board, its posts and
+  braces are solid. A stage loads only its own pictures (30–60 kB each); a board takes two draw calls, all the wood one.
 - **Scenery** (`tools/stage/scenery.ts`, placed by the generator, saved in the stage file as
   flat number lists, `src/sim/scenery.ts`): the land is a jittered grid of 64 m fields (crops in
   six colours, meadow, vineyards, olive groves; vineyards and olives only within ~250 m of the

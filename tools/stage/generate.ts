@@ -20,14 +20,13 @@ import { Random } from '../../src/sim/random.ts';
 import { Stage, type StageData } from '../../src/sim/stage.ts';
 import { smooth } from '../../src/sim/buttes.ts';
 import { landOf, type LandId } from '../../src/sim/lands.ts';
-import type { Billboard } from '../../src/sim/billboards.ts';
 import type { SceneryData } from '../../src/sim/scenery.ts';
 import { cutProblem } from './cuts.ts';
 import { placeArches } from './arches.ts';
 import { bryceLand, bryceLevel, bryceProblem, placeBryce } from './bryce.ts';
 import { placeDesert } from './desert.ts';
 import { Noise } from './noise.ts';
-import { type BillboardSpec, placeBigBillboards, placeBillboards } from './billboards.ts';
+import { type BillboardSpec, placeBillboards } from './billboards.ts';
 import { placeScenery } from './scenery.ts';
 
 export const ROAD = {
@@ -137,8 +136,6 @@ export type StageSpec = {
   seed: number;
   /** The billboards, in the order they are passed (billboards.ts). */
   billboards?: BillboardSpec[];
-  /** Big ones this wide, m, each at the end of a straight (placeBigBillboards); left out: small ones beside the road. */
-  billboardWidth?: number;
 };
 
 export type Generated = { data: StageData; tried: { seed: number; problem: string }[] };
@@ -167,16 +164,11 @@ export async function generateCheckedStage(spec: StageSpec, attempts = 50): Prom
     tried.push(...generated.tried);
     const stage = new Stage(generated.data);
     const problem = await cutProblem(stage);
-    if (!problem) return { data: { ...generated.data, billboards: billboardsFor(spec, stage) }, tried };
+    if (!problem) return { data: { ...generated.data, billboards: placeBillboards(stage, spec.billboards ?? []) }, tried };
     tried.push({ seed: generated.data.seed, problem });
     seed = generated.data.seed + 1;
   }
   throw new Error(`${spec.id}: no good stage in ${attempts} seeds from ${spec.seed}`);
-}
-
-/** The generator's last step: the billboards' places. */
-export function billboardsFor({ billboards = [], billboardWidth }: StageSpec, stage: Stage): Billboard[] {
-  return billboardWidth ? placeBigBillboards(stage, billboards, billboardWidth) : placeBillboards(stage, billboards, stage.data.seed);
 }
 
 function attempt(spec: StageSpec, seed: number): StageData | string {

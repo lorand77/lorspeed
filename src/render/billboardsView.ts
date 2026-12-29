@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type BillboardPart, billboardParts, billboardSize } from '../sim/billboards.ts';
+import { type BillboardPart, BILLBOARD, billboardParts } from '../sim/billboards.ts';
 import type { Stage } from '../sim/stage.ts';
 import type { Look } from './looks.ts';
 
@@ -34,7 +34,7 @@ export async function billboardsView(stage: Stage, look: Look, anisotropy: numbe
     const front = new THREE.MeshStandardMaterial({ map: picture, color: new THREE.Color().setScalar(lit), roughness: 0.9, alphaTest: 0.5, emissive: '#ffffff', emissiveMap: picture, emissiveIntensity: glow });
     const plain = silhouette(picture.image as HTMLImageElement, BACK);
     const back = new THREE.MeshStandardMaterial({ map: plain, roughness: 0.95, alphaTest: 0.5, side: THREE.BackSide, emissive: '#ffffff', emissiveMap: plain, emissiveIntensity: WOOD_GLOW });
-    const { width, height, thickness } = billboardSize(b);
+    const { width, height, thickness } = BILLBOARD;
     for (const [material, z] of [[front, thickness / 2], [back, 0]] as const) {
       const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height).translate(0, 0, z), material);
       place(face, parts.board);

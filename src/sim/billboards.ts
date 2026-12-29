@@ -1,5 +1,5 @@
 /**
- * The billboards for the other Lor games: old signs beside the road, few enough to be a surprise
+ * The billboards for the other Lor games: big old signs at the ends of the straights
  * (docs/design.md, "Billboards"). The stage tool finds their places (tools/stage/billboards.ts) and
  * stores them in the stage file. The physics and the renderer (src/render/billboardsView.ts) build
  * from the same parts, so what you hit is what you see.
@@ -21,8 +21,6 @@ export type Billboard = BillboardSign & {
   z: number;
   fx: number;
   fz: number;
-  /** The board's width, m; left out for the small ones (6 m). */
-  width?: number;
 };
 
 /** LorCraft opens on 4 January 2027: no sign of it before that day (UTC, as the Daily Stage's days). */
@@ -36,20 +34,10 @@ export const billboardsAt = (list: readonly Billboard[], now: number): Billboard
   list.map(({ then, ...b }) => (then && shown(then, now) ? { ...b, design: then } : b)).filter((b) => shown(b.design, now));
 
 /**
- * A billboard's sizes, m: twice as wide as high. `bottom`: the lower edge above the ground; `legs`: where the
- * posts stand along the board. A car fits under a big one, between its posts.
+ * A billboard's sizes, m. `bottom`: the lower edge above the ground; `legs`: where the posts stand along
+ * the board. A car fits under it, between its posts.
  */
-export function billboardSize({ width = 6 }: { width?: number }) {
-  const big = width > 8;
-  return {
-    width,
-    height: width / 2,
-    bottom: big ? 2.8 : 1.4,
-    thickness: 0.1,
-    beam: big ? 0.36 : 0.2,
-    legs: (big ? [-0.4, -0.135, 0.135, 0.4] : [-0.35, 0.35]).map((k) => k * width),
-  };
-}
+export const BILLBOARD = { width: 20, height: 10, bottom: 2.8, thickness: 0.1, beam: 0.36, legs: [-8, -2.7, 2.7, 8] } as const;
 
 /** A wooden beam or the board itself: a turned box. */
 export type BillboardPart = { centre: Vec; half: Vec; rotation: Rotation };
@@ -69,15 +57,15 @@ export function billboardParts(b: Billboard, heightAt: HeightAt): { board: Billb
     const { x: cx, y: cy, z: cz } = new Vector3(x, y, z).applyQuaternion(turn).add(foot);
     return { centre: { x: cx, y: cy, z: cz }, half: { x: w / 2, y: h / 2, z: d / 2 }, rotation };
   };
-  const { width, height, bottom, thickness, beam, legs } = billboardSize(b);
+  const { width, height, bottom, thickness, beam, legs } = BILLBOARD;
   const top = bottom + height;
   // The braces lean on the posts at 60 % of the board's height and reach the ground 0.6 m behind per metre.
   const lean = 0.6;
   const held = bottom + 0.6 * height;
   const wood = legs.flatMap((x) => [
     // Both reach well into the ground, so a slope shows no gap.
-    box(beam, top + 1.2, beam, x, (top - 1.2) / 2, -0.05 - beam / 2),
-    box(beam * 0.7, (held + 0.6) * Math.sqrt(1 + lean * lean), beam * 0.7, x, (held - 0.6) / 2, -beam * 0.6 - (lean * (held + 0.6)) / 2, lean),
+    box(beam, top + 2.6, beam, x, (top - 2.6) / 2, -0.05 - beam / 2),
+    box(beam * 0.7, (held + 2) * Math.sqrt(1 + lean * lean), beam * 0.7, x, (held - 2) / 2, -beam * 0.6 - (lean * (held + 2)) / 2, lean),
   ]);
   for (const y of [0.12, 0.5, 0.88]) wood.push(box(width * 0.95, beam * 0.7, 0.08, 0, bottom + y * height, -0.04));
   return { board: box(width, height, thickness, 0, bottom + height / 2, thickness / 2), wood };

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { billboardParts, billboardSize } from '../sim/billboards.ts';
+import { BILLBOARD, billboardParts } from '../sim/billboards.ts';
 import { BUTTE_KINDS, buttesOf, circle } from '../sim/buttes.ts';
 import { landOf } from '../sim/lands.ts';
 import { buildingBase, pieces, SIZES, STRIDE } from '../sim/scenery.ts';
@@ -289,7 +289,7 @@ export function bakedShadows(stage: Stage, look: Look, quality: Quality): THREE.
       [-half, half].flatMap((k) => [low, high].map((y) => shapes.cast(b.x + b.fz * (middle + k), b.z - b.fx * (middle + k), y)));
     const { centre, half } = billboardParts(b, heightAt).board;
     shapes.outline(across(half.x, centre.y - half.y - ground, centre.y + half.y - ground), 0.25, 1, 1.5);
-    const { legs, bottom, beam } = billboardSize(b);
+    const { legs, bottom, beam } = BILLBOARD;
     for (const leg of legs) shapes.outline(across(beam / 2, 0, bottom, leg), 0.1, 1, 1.5);
   }
   // Bushes near the road.

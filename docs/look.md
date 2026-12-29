@@ -44,7 +44,7 @@ Round 1 showed the variants the choice was made from:
 | Hill towns with a tower | Code, seen as silhouettes | ✅ |
 | Roadside posts (white, black band) every 40 m; they fly off when hit | Code | ✅ |
 | Checkpoints: a tall feather flag on each side of the road, accent orange (Utah: blue), with the number | Code (canvas texture); they fall over when hit; the start and finish banners' poles are solid | ✅ picked (B, 2026-12-24) |
-| Billboards for the other Lor games: 6 × 3 m, worn paint, tin or planks, on wooden posts (all lands) | Pictures drawn by `tools/billboards.py`, posts in code | ✅ picked (all 16, 2026-12-29) |
+| Billboards for the other Lor games: 20 × 10 m, worn paint, tin or planks, on wooden posts (all lands) | Pictures drawn by `tools/billboards.py`, posts in code | ✅ picked (all 16, 2026-12-29) |
 | Stone walls, guard rails | Code, along the road; rails where the land drops beside it | ✅ milestone 3 |
 | Round toy-like shrubs | — | ❌ **rejected** |
 
