@@ -10,7 +10,13 @@ clock, your own ghost and today's best. One Daily Stage for everyone, every day.
 
 Live at `lorspeed.lorand77.dev` (once milestone 4 is done).
 
-![Tuscany look target](docs/images/look-tuscany-driving.png)
+<img src="docs/images/look-tuscany-driving.png" width="100%" alt="Driving in Tuscany">
+
+<img src="docs/screenshots/driving-monument-valley.png" width="100%" alt="Driving in Monument Valley">
+
+<img src="docs/screenshots/main-menu.png" width="100%" alt="Main menu">
+
+<img src="docs/screenshots/stage-select.png" width="100%" alt="Stage select">
 
 ## Docs
 
