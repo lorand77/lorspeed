@@ -26,10 +26,8 @@ item deletes it in the same commit; a new request takes the next free number (18
 14. A playable demo stage without an account, if too few visitors sign up.
 15. Delete the Xbox diagnostics page (diag.html, src/diag.ts, its line in vite.config.ts, the
     CLAUDE.md layout line) once the Xbox runs the game.
-17. Racing wheel (a friend's Logitech G920 on an Xbox, in Edge). First have them open
-    `/?stage=tuscany-1&debug=1` with only the wheel on, turn it, press the pedals and buttons in an agreed
-    order, and send a photo: the information line lists every device and what moved, in order.
-    Edge probably hides wheels from web pages, and then nothing here can help. If it shows, or on a PC: a
-    built-in G920 layout plus a setup screen for any wheel, clutch as handbrake, how far to turn for full
-    lock (about 270°), its own leaderboard icon. Expected in Chrome on Windows, not tried: steering axis 0,
-    gas 1, brake 5, clutch 6.
+17. Racing wheel (Logitech G920), on a PC only: on the Xbox the game never saw a friend's wheel (design.md,
+    Inputs). A built-in G920 layout plus a setup screen for any wheel, clutch as handbrake, how far to
+    turn for full lock (about 270°), its own leaderboard icon. Expected in Chrome on Windows, not tried:
+    steering axis 0, gas 1, brake 5, clutch 6. Commit 8a6b8cb has a list of what a wheel sends, for
+    `?debug=1` (src/input/padReport.ts, removed again).

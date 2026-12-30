@@ -661,16 +661,6 @@ canvas {
   white-space: pre;
 }
 
-/* With a controller or wheel listed: readable on a photo of a TV, and nothing on top of it. */
-#debug.devices {
-  background: rgb(0 0 0 / 78%);
-  font-size: 14px;
-}
-
-#debug.devices ~ #help {
-  display: none;
-}
-
 #help {
   left: 50%;
   bottom: 24px;

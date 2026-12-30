@@ -143,8 +143,7 @@ src/render/   Three.js: looks.ts (each land's sky, light, haze, ground and dust)
               groundView.ts (test ground)
 src/phone.ts  what a phone needs: touch device or not, full screen, held upright, Home Screen
 src/input/    gamepad.ts, keyboard.ts, touch.ts (tilt, slider, pedals on the screen; the sums in
-              touchSteering.ts) → controls.ts → the input format;
-              padReport.ts (?debug=1: every controller or wheel in raw numbers, and what moved in order)
+              touchSteering.ts) → controls.ts → the input format
 src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.ts (tyre squeal,
               wind, gravel), music.ts (the songs, streamed), musicLevel.ts (how loud when)
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;

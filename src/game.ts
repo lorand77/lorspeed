@@ -7,7 +7,6 @@ import { musicLevel } from './audio/musicLevel.ts';
 import { WorldSound } from './audio/worldSound.ts';
 import { Ghosts } from './ghosts.ts';
 import { byTouch, Controls, type Device } from './input/controls.ts';
-import { PadReport } from './input/padReport.ts';
 import { Account, type RunPost } from './net/account.ts';
 import { canFillScreen, fillScreen, heldUpright, isBrave } from './phone.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
@@ -312,8 +311,6 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   const controls = new Controls(window, container);
   const { gamepad, touch } = controls;
-  // ?debug=1: every controller or wheel as the browser reports it, also those the game can't use.
-  const padReport = options.debug ? new PadReport() : null;
   const loop = new FixedStep();
   const hud = new Hud(container);
   const info = document.getElementById('debug')!;
@@ -741,7 +738,6 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     lastTime = time;
 
     controls.poll();
-    padReport?.read(navigator.getGamepads?.() ?? []);
     lap('input');
     if (busy) {
       // Loading a stage: nothing to press.
@@ -910,9 +906,6 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       const { render: drawn, memory } = renderer.info;
       info.textContent += `\ngraphics ${renderer.getContext().isContextLost() ? 'LOST' : 'ok'} · ${drawn.calls} draws · ${(drawn.triangles / 1e6).toFixed(2)} M triangles · ${memory.geometries} geometries · ${memory.textures} textures`;
       info.textContent += `\npad: ${gamepad.status}${gamepad.connected ? ` · steer ${gamepad.steer.toFixed(2)} gas ${gamepad.throttle.toFixed(2)} brake ${gamepad.brake.toFixed(2)}` : ''}`;
-      const devices = padReport?.text(navigator.getGamepads?.() ?? []);
-      if (devices) info.textContent += `\n${devices}`;
-      info.classList.toggle('devices', Boolean(devices));
       const keys = controls.device === 'gamepad' ? 'gamepad' : 'keyboard';
       help.textContent = (session.sim.car.manual ? `${HELP_GEARS[keys]}\n` : '') + HELP[keys] + (sound.running ? '' : '\nClick or press a key for sound');
     }

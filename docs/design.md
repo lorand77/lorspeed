@@ -122,7 +122,7 @@ Career, weather, co-driver calls, more regions and medals beyond the first set c
 | **Phone or tablet: tilt, or a slider on the screen** | Tilt is the default, the slider (left thumb) the alternative; gas, brake and handbrake are buttons on the screen, automatic gas a setting. See "Driving on a phone" below. |
 | Controller paired with a phone | Free with the gamepad code. |
 | Mouse steering, virtual stick | Not planned. Mouse is for menus only. |
-| Racing wheel | Not specifically supported; browsers can't send force feedback. A controls-mapping screen (later) gives basic support. |
+| Racing wheel | Not supported. Tried on an Xbox in Edge with a Logitech G920 (30 December 2026): Edge itself reacted to the wheel's View button, but the game never saw the wheel, and we couldn't get Edge to switch to game controls with it. On a PC it should work, later, with a setup screen (TODO 17); no force feedback. |
 
 **Controller layout:** left stick steer · RT gas · LT brake · A handbrake · X reset to road ·
 Y change camera · B look back · RB / LB gears up / down (manual gearbox) · Menu pause · View restart. Vibration on in Chrome/Edge with a
