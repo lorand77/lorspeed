@@ -23,7 +23,7 @@ import { OFF } from './render/switches.ts';
 import { RacingLineView } from './render/racingLineView.ts';
 import { buildStageView, type GroundDrawing } from './render/stageView.ts';
 import { TyreEffects } from './render/tyreEffects.ts';
-import { GRAPHICS, type LineChoice, loadSettings, saveSettings } from './settings.ts';
+import { GRAPHICS, loadSettings, saveSettings } from './settings.ts';
 import { Autopilot, BRISK } from './sim/autopilot.ts';
 import { shiftHint } from './sim/drivetrain.ts';
 import { NO_INPUT, type CarInput } from './sim/input.ts';
@@ -66,8 +66,8 @@ export type GameOptions = {
   bench?: boolean;
   /** Demo and benchmark: race a ghost of the autopilot's own drive that started this much earlier, s. */
   ghostLead?: number;
-  /** The racing line, whatever the settings say (screenshots). */
-  line?: LineChoice;
+  /** Show the racing line, whatever the settings say (screenshots). */
+  line?: boolean;
 };
 
 const STAGE_FILES = import.meta.glob<string>(['../assets/stages/*.json', '!../assets/stages/index.json'], { query: '?url', import: 'default', eager: true });
@@ -298,19 +298,16 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   /** The racing line on the road: drawn for this stage if the settings ask for it (never in the benchmark, whose results are compared). */
   let line: { stage: Stage; view: RacingLineView } | null = null;
   const chooseLine = () => {
-    const choice = options.bench ? 'off' : (options.line ?? settings.racingLine);
+    const wanted = !options.bench && (options.line || settings.racingLine);
     const { stage } = session;
-    if (line && (choice === 'off' || line.stage !== stage)) {
+    if (line && (!wanted || line.stage !== stage)) {
       scene.remove(line.view.mesh);
       line.view.dispose();
       line = null;
     }
-    if (choice === 'off' || !stage) return;
-    if (!line) {
-      line = { stage, view: new RacingLineView(racingLine(stage)) };
-      scene.add(line.view.mesh);
-    }
-    line.view.brakingOnly = choice === 'braking';
+    if (!wanted || !stage || line) return;
+    line = { stage, view: new RacingLineView(racingLine(stage)) };
+    scene.add(line.view.mesh);
   };
   chooseLine(); // before the shaders are prepared
   await prepare(scene);

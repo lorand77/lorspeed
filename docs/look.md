@@ -193,11 +193,10 @@ blue dot. The numbers are at the top of `src/render/ghostView.ts`.
 ## The racing line
 
 Chosen 2026-12-31 from six looks (ribbon, arrows, dashes, wheel tracks, glow, red only) and six sizes of
-arrow: arrows 70 cm wide and 40 cm thick, 3 m apart, green, amber or red by the car's speed. Further
-away they are drawn thicker, or the flat angle would hide them just where the red matters. "Braking
-only" shows the red ones and nothing else. The numbers are at the top of `src/render/racingLineView.ts`.
+arrow: arrows 70 cm wide and 40 cm thick, 3 m apart, along the whole stage, green, amber or red by the car's speed. Further
+away they are drawn thicker, or the flat angle would hide them just where the red matters. The numbers are at the top of `src/render/racingLineView.ts`.
 
-![The racing line, full](images/racing-line.png)
+![The racing line](images/racing-line.png)
 
 ## Finish screens
 

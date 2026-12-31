@@ -241,14 +241,14 @@ there too. The I key (information line) is left out: it is for development.
     and waits 5 s where its driver did.
   - The server checks that a ghost is as long as the time and passes each checkpoint at its split;
     one that doesn't is left out, and the time still counts.
-- **Racing line (chosen 2026-12-31):** Settings › Racing line: **Off** (default), **Braking only** or
-  **Full**. Everyone may use it, on the same leaderboard: anyone can switch it on.
+- **Racing line (chosen 2026-12-31):** Settings › Racing line, on or **off** (default). Everyone may use it, on the same leaderboard: anyone can switch it on.
   - Worked out in the browser while a stage loads (`src/sim/racingLine.ts`, 0.1–0.2 s on the Linux VM), so the Daily
     Stage has one and the stage files stay as they are: the path that bends least within the asphalt,
     then the speed each point allows at the good driver's pace (`BRISK`). Tried with the real car on
     the six stages: 1.1 to 8.3 s quicker than the same driver down the middle.
   - The colour is live: green where the car's speed now is fine, red where it is too fast to still make
-    the bends. It shows only in and before bends (most of the road on the twisty stages: 59–87 %; 23 % in Monument Valley).
+    the bends. It shows all along the stage. *(Tried the same day and dropped: only in and before
+    bends, and a "braking only" setting with just the red arrows.)*
   - Not in the benchmark. *(Not chosen: worked out by the stage generator and stored; the #1's drive, which a new
     stage doesn't have; an AI driver that practises, perhaps with the medal times.)*
 

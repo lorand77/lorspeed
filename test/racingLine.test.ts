@@ -26,13 +26,10 @@ for (const { id } of STAGES) {
       const p = stage.road[i];
       widest = Math.max(widest, Math.hypot(line.points[i * 3] - p.x, line.points[i * 3 + 2] - p.z));
       assert.equal(line.points[i * 3 + 1], Math.fround(p.y));
-      assert.ok(line.bends[i] >= 0 && line.bends[i] <= 1);
       if (i + 1 < n) assert.ok(line.speeds[i] ** 2 - line.speeds[i + 1] ** 2 <= 2 * BRISK.brakeG * GRAVITY * line.spacing + 0.01, `too much braking at ${i * line.spacing} m`);
     }
     // Uses the road's width, and leaves half a car to its edge.
     assert.ok(widest > 2 && widest <= stage.width / 2 - 1.19, `${widest.toFixed(2)} m from the centre`);
-    // The slow parts all show.
-    line.speeds.forEach((v, i) => v < 40 && assert.equal(line.bends[i], 1));
     // A narrower road leaves less of a line: slower.
     const narrow = racingLine({ ...pick(stage), width: 2.6 } as unknown as Stage);
     assert.ok(seconds(line.points, line.speeds) < seconds(narrow.points, narrow.speeds) - 0.5);

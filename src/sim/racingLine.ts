@@ -17,8 +17,6 @@ const STEPS = [64, 32, 16, 8, 4];
 const ROUNDS = 400;
 /** Faster than this nothing needs braking, m/s (about 200 km/h). */
 const TOP = 55;
-/** Shown where the line asks for less than this share of TOP, and this far before and after, m. */
-const BEND = { below: 0.85, before: 30, after: 16, fade: 12 };
 
 export type RacingLine = {
   /** Distance along the road between points, m (the road's own points). */
@@ -27,8 +25,6 @@ export type RacingLine = {
   points: Float32Array;
   /** The fastest one can be there and still make every bend ahead, m/s. */
   speeds: Float32Array;
-  /** 1 in and before bends, 0 on the straights between, blending in and out. */
-  bends: Float32Array;
 };
 
 export function racingLine(stage: Stage, pace: Pace = BRISK): RacingLine {
@@ -41,8 +37,7 @@ export function racingLine(stage: Stage, pace: Pace = BRISK): RacingLine {
     const d = stage.directions[i];
     points.set([p.x - d.z * offsets[i], p.y, p.z + d.x * offsets[i]], i * 3);
   }
-  const speeds = lineSpeeds(points, spacing, pace);
-  return { spacing, points, speeds, bends: bendParts(speeds, spacing) };
+  return { spacing, points, speeds: lineSpeeds(points, spacing, pace) };
 }
 
 /**
@@ -107,20 +102,4 @@ function lineSpeeds(points: Float32Array, spacing: number, pace: Pace): Float32A
   }
   for (let i = n - 2; i >= 0; i--) speeds[i] = Math.min(speeds[i], Math.sqrt(speeds[i + 1] * speeds[i + 1] + 2 * pace.brakeG * GRAVITY * spacing));
   return speeds;
-}
-
-function bendParts(speeds: Float32Array, spacing: number): Float32Array {
-  const n = speeds.length;
-  const out = new Float32Array(n);
-  /** Metres since the last slow point (after), and to the next one (before). */
-  const walk = (from: number, step: number, reach: number) => {
-    let away = Infinity;
-    for (let i = from; i >= 0 && i < n; i += step) {
-      away = speeds[i] < BEND.below * TOP ? 0 : away + spacing;
-      out[i] = Math.max(out[i], Math.min(1, Math.max(0, 1 - (away - reach) / BEND.fade)));
-    }
-  };
-  walk(0, 1, BEND.after);
-  walk(n - 1, -1, BEND.before);
-  return out;
 }

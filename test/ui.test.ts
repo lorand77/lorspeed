@@ -22,8 +22,8 @@ test('settings: saved values are kept, broken or out-of-range ones fall back to 
   });
   const { loadSettings, saveSettings, DEFAULT_SETTINGS } = await import('../src/settings.ts');
   assert.deepEqual(loadSettings(), DEFAULT_SETTINGS);
-  saveSettings({ paint: 'sand', stripes: 'offset', stripeColour: 'red', graphics: 'high', vibration: false, minimap: false, ghost: 'top', racingLine: 'braking', gearbox: 'manual', touchSteering: 'slider', autoGas: true, steering: 8, deadZone: 20, volume: 50, music: 0 });
-  assert.deepEqual(loadSettings(), { paint: 'sand', stripes: 'offset', stripeColour: 'red', graphics: 'high', vibration: false, minimap: false, ghost: 'top', racingLine: 'braking', gearbox: 'manual', touchSteering: 'slider', autoGas: true, steering: 8, deadZone: 20, volume: 50, music: 0 });
+  saveSettings({ paint: 'sand', stripes: 'offset', stripeColour: 'red', graphics: 'high', vibration: false, minimap: false, ghost: 'top', racingLine: true, gearbox: 'manual', touchSteering: 'slider', autoGas: true, steering: 8, deadZone: 20, volume: 50, music: 0 });
+  assert.deepEqual(loadSettings(), { paint: 'sand', stripes: 'offset', stripeColour: 'red', graphics: 'high', vibration: false, minimap: false, ghost: 'top', racingLine: true, gearbox: 'manual', touchSteering: 'slider', autoGas: true, steering: 8, deadZone: 20, volume: 50, music: 0 });
   store.set('lorspeed.settings', JSON.stringify({ paint: 'rainbow', stripes: 'zebra', stripeColour: 'pink', graphics: 'extreme', vibration: 'yes', minimap: 1, ghost: 'casper', racingLine: 'on', gearbox: 'cvt', touchSteering: 'joystick', autoGas: 1, steering: 99, deadZone: 4, volume: -1, music: 101 }));
   assert.deepEqual(loadSettings(), { ...DEFAULT_SETTINGS, deadZone: 4 });
   store.set('lorspeed.settings', 'not json');

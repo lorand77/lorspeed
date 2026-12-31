@@ -112,7 +112,7 @@ src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
               drives the stage, fps results at the finish: the device benchmark); &ghost=1.5 (with
-              demo or bench: race the autopilot's own drive, started 1.5 s earlier); &line=full|braking
+              demo or bench: race the autopilot's own drive, started 1.5 s earlier); &line=1
               (the racing line; a demo then drives briskly)
 src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
               controls, HUD, applies settings, vibration; the frame loop
