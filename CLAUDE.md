@@ -113,7 +113,7 @@ src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
               drives the stage, fps results at the finish: the device benchmark); &ghost=1.5 (with
               demo or bench: race the autopilot's own drive, started 1.5 s earlier); &line=1
-              (the racing line; a demo then drives briskly)
+              (the racing line; a demo then drives briskly); &dot=1 (the steering dot)
 src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
               controls, HUD, applies settings, vibration; the frame loop
 src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now);
@@ -128,7 +128,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               reset), ground.ts (shapes the physics is built from), stage.ts (stage file,
               road queries, terrain heights), stageIndex.ts (summaries for stage select),
               run.ts (countdown, clock, checkpoints, resets), ghost.ts (a drive recorded, as text, played back), autopilot.ts (simple driver
-              for tests and demos; a brisk pace for the cut check), racingLine.ts (the fastest way through the bends, and its speeds), scenery.ts (the stage file's scenery: sizes, colliders,
+              for tests and demos; a brisk pace for the cut check), racingLine.ts (the fastest way through the bends, and its speeds), gripLimit.ts (the most steering the tyres can use, for the steering dot), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), lands.ts (the kinds of landscape and their sun; a region can have several), buttes.ts (Monument Valley's rocks as shapes),
               fins.ts (Arches' walls, arches and balanced rocks), spires.ts (Bryce Canyon's spires),
               billboards.ts (signs for the other Lor games: designs, LorCraft's opening day, shapes),
@@ -169,7 +169,7 @@ tools/        shot.py (screenshots), prepare_models.py (shrink models' textures,
               the server), user.ts (accounts by hand),
               backup.ts (a copy of the database); later AI driver
 scripts/      backup.sh (the nightly backup to B2, run by cron on the server)
-public/       copied into the build as it is: the Home Screen icon and manifest, the Privacy Policy and
+public/       copied into the build as it is: the Home Screen icon and manifest, licences.txt (texts that must come with the game), the Privacy Policy and
               Terms (privacy.html, terms.html, legal.css)
 test/         node --test (car.test.ts drives the car headless; stage.test.ts: generator,
               physics terrain, a full run with the autopilot)

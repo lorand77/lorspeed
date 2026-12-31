@@ -51,6 +51,8 @@ export class Hud {
   readonly #gear: HTMLElement;
   readonly #revs: HTMLElement;
   readonly #revsFill: HTMLElement;
+  readonly #steer: HTMLElement;
+  readonly #steerDot: HTMLElement;
   readonly #split: HTMLElement;
   readonly #countdown: HTMLElement;
   readonly #penalty: HTMLElement;
@@ -68,6 +70,7 @@ export class Hud {
     this.#root.innerHTML = `
       <div class="panel hud-time"><div class="lbl">Stage time</div><div class="num value">0:00.00</div><div class="hud-penalty num" hidden></div></div>
       <div class="panel hud-speed"><span class="hud-gear num" hidden></span><span class="num value">0</span><span class="unit">km/h</span><div class="hud-revs" hidden><div></div></div></div>
+      <div class="panel hud-steer" hidden><div class="track"><div class="dot"></div></div></div>
       <div class="panel hud-split" hidden></div>
       <div class="hud-countdown num" hidden></div>
       <div class="finish" hidden></div>`;
@@ -78,6 +81,8 @@ export class Hud {
     this.#gear = this.#root.querySelector('.hud-gear')!;
     this.#revs = this.#root.querySelector('.hud-revs')!;
     this.#revsFill = this.#revs.querySelector('div')!;
+    this.#steer = this.#root.querySelector('.hud-steer')!;
+    this.#steerDot = this.#steer.querySelector('.dot')!;
     this.#split = this.#root.querySelector('.hud-split')!;
     this.#countdown = this.#root.querySelector('.hud-countdown')!;
     this.#penalty = this.#root.querySelector('.hud-penalty')!;
@@ -116,6 +121,18 @@ export class Hud {
       e.classList.toggle('shift-down', hint < 0);
     }
     this.#revsFill.style.transform = `scaleX(${Math.min(1, Math.max(0, revs)).toFixed(3)})`;
+  }
+
+  /**
+   * Every frame. The steering dot: `steer` (−1..1, + = right) against `limit`, the most the tyres can
+   * use now (gripLimit.ts), which is always halfway out; beyond it the dot is red. null hides it.
+   */
+  steering(steer: number | null, limit: number): void {
+    this.#steer.hidden = steer === null;
+    if (steer === null) return;
+    const at = Math.max(-1, Math.min(1, (0.5 * steer) / limit));
+    this.#steerDot.style.left = `${(50 + 50 * at).toFixed(1)}%`;
+    this.#steer.classList.toggle('over', Math.abs(at) > 0.51);
   }
 
   /** 3, 2, 1 (seconds left, rounded up), then GO for a moment; null hides it. */

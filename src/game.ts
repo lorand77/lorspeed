@@ -29,6 +29,7 @@ import { shiftHint } from './sim/drivetrain.ts';
 import { NO_INPUT, type CarInput } from './sim/input.ts';
 import { dayOfDaily } from './sim/daily.ts';
 import { decodeGhost, GhostRecorder } from './sim/ghost.ts';
+import { gripLimit } from './sim/gripLimit.ts';
 import { FixedStep } from './sim/loop.ts';
 import { TICK_SECONDS } from './sim/physics.ts';
 import { RESET_PENALTY_SECONDS, StageRun, type RunEvent } from './sim/run.ts';
@@ -68,6 +69,8 @@ export type GameOptions = {
   ghostLead?: number;
   /** Show the racing line, whatever the settings say (screenshots). */
   line?: boolean;
+  /** Show the steering dot, whatever the settings say (screenshots). */
+  dot?: boolean;
 };
 
 const STAGE_FILES = import.meta.glob<string>(['../assets/stages/*.json', '!../assets/stages/index.json'], { query: '?url', import: 'default', eager: true });
@@ -393,7 +396,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let graphicsTimer: GraphicsTimer | null = null;
   let benchmark: Benchmark | null = null;
 
+  /** The last tick's steering, for the steering dot. */
+  let steered = 0;
   const tick = (input: CarInput) => {
+    steered = input.steer;
     const { sim } = session;
     const state = sim.car.state;
     const down = sim.poles.knocks.length;
@@ -894,6 +900,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     } else hud.update(0, state.speed * 3.6);
     const { idleRpm, redlineRpm } = CAR.engine;
     hud.gear(session.sim.car.manual ? state.gear : null, (state.rpm - idleRpm) / (redlineRpm - idleRpm), shiftHint(CAR, state.gear, state.rpm, state.speed));
+    // Not in the benchmark, whose results are compared.
+    const dot = (settings.steeringDot || options.dot) && !options.bench && mode === 'driving' && run?.phase !== 'finished';
+    const [left, right] = state.wheels; // the front ones
+    hud.steering(dot ? steered : null, gripLimit(state.speed, (left.grip + right.grip) / 2));
     hud.map.element.hidden = !(settings.minimap && run && stage);
     if (mode === 'driving' && settings.minimap && run && stage) {
       const { position, quaternion } = carView.root;

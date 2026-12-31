@@ -156,9 +156,16 @@ At each checkpoint, for about 3 seconds, a panel at the top centre: gap to your 
   and light blue (#5cc8ff) when shifting down would pull harder (the lower gear would turn below
   5500 rpm). *(Each chosen from five; rejected: the gear alone, shift lights, a round rev counter,
   the gear in the middle; for blue: only the gear, arrows, the gear to take, the whole panel.)*
+- **Steering dot** (picked 2026-12-31 from six looks, A; a setting, off by default): a bar at the bottom
+  centre, 260 px, on a phone 180 px above the speed. The white dot is the steering; green up to the white
+  marks, where the tyres run out of grip, red beyond, and there the dot turns red too. The marks stay
+  halfway out: the faster the car, the further out the same steering puts the dot. *(Rejected: marks that
+  close in with speed, an arc over the speed, a little steering wheel, an arc behind the car, a thin line.)*
 - Nothing else on screen while driving (no revs with the automatic).
 
 ![HUD with the minimap](images/hud-minimap.png)
+
+![The steering dot](images/steering-dot.png)
 
 ### On a phone
 

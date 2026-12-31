@@ -9,7 +9,7 @@ import { dayOfDaily } from '../sim/daily.ts';
 import type { StageSummary } from '../sim/stageIndex.ts';
 import { boardTable, esc } from './board.ts';
 import { HELP_NAMES, type HelpDevice, helpCaps, helpPicture, type HelpRow, helpRows, type PhoneSetup } from './controlsHelp.ts';
-import { CREDITS } from './credits.ts';
+import { CREDITS, LICENCES } from './credits.ts';
 import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
 import { LEGAL, LEGAL_PAGES, type LegalPage, legalPageOf, legalText, loadLegal } from './legal.ts';
@@ -76,7 +76,8 @@ const BENEFITS = [
 ];
 
 /** The settings that are only on or off. */
-const isSwitch = (id: keyof Settings) => id === 'vibration' || id === 'minimap' || id === 'racingLine' || id === 'autoGas';
+const SWITCHES = ['vibration', 'minimap', 'racingLine', 'steeringDot', 'autoGas'] as const;
+const isSwitch = (id: keyof Settings): id is (typeof SWITCHES)[number] => (SWITCHES as readonly string[]).includes(id);
 /** The settings that are one of a few, with no more or less about them. */
 const isChoice = (id: keyof Settings) => id === 'gearbox' || id === 'touchSteering' || id === 'ghost';
 const GHOST_NAMES: Record<Settings['ghost'], string> = { best: 'Your best', top: 'The #1', off: 'Off' };
@@ -90,6 +91,7 @@ const SETTING_ROWS: SettingRow[] = [
   { id: 'graphics', label: 'Graphics', note: 'Low for the Xbox, old tablets and weak laptops, Medium for phones and most computers, High for strong PCs, Ultra for gaming PCs (shadows and full trees far out). Changes how far detail reaches, the grass, shadows and sharpness.' },
   { id: 'minimap', label: 'Minimap', note: 'The round map while driving: the road ahead, with the next checkpoint.' },
   { id: 'racingLine', label: 'Racing line', note: 'Arrows on the road along the fastest way through the stage. Green: your speed is fine. Red: too fast for the bend, so brake.' },
+  { id: 'steeringDot', label: 'Steering dot', note: 'Shows how much you steer. In the green the tyres hold. In the red you steer more than they can: the car doesn’t turn tighter, it runs wide. Steer less, or slow down.' },
   { id: 'ghost', label: 'Ghost', note: 'A see-through car that drives a recorded run beside you: your best on the stage (the #1’s until you have one), or always the leaderboard’s #1. You can’t bump into it.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },
   { id: 'volume', label: 'Volume', note: 'All game sound, the music too.' },
@@ -169,6 +171,7 @@ export class Menus {
       if (help) return this.#setHelp(help.dataset.help as HelpDevice);
       const car = target.closest<HTMLElement>('[data-car]');
       if (car) return this.#setCarTab(car.dataset.car as CarTab);
+      if (target.closest('a[target]')) return; // the credits' links open in a new tab
       const legal = target.closest<HTMLElement>('[data-legal]')?.dataset.legal as LegalPage | undefined;
       if (legal) return this.#screen === 'legal' ? this.#setLegal(legal) : this.#openLegal(legal);
       // A link from one of the two texts to the other stays in the game.
@@ -259,8 +262,8 @@ export class Menus {
     if (this.#screen === 'account' && this.#typing(nav)) return;
     if (this.#screen === 'account' && (nav.prevTab || nav.nextTab)) return this.#setTab(nav.prevTab ? 'login' : 'signup');
     if ((this.#screen === 'controls' || this.#screen === 'legal') && (nav.prevTab || nav.nextTab)) return this.#change(nav.prevTab ? -1 : 1);
-    if (this.#screen === 'legal' && (nav.up || nav.down)) {
-      this.#root.querySelector('.legal')?.scrollBy({ top: nav.up ? -LEGAL_STEP : LEGAL_STEP, behavior: 'smooth' });
+    if ((this.#screen === 'legal' || this.#screen === 'credits') && (nav.up || nav.down)) {
+      this.#root.querySelector('.legal, .credits')?.scrollBy({ top: nav.up ? -LEGAL_STEP : LEGAL_STEP, behavior: 'smooth' });
       return;
     }
     if (this.#screen === 'car' && (nav.prevTab || nav.nextTab)) return this.#setCarTab(nav.prevTab ? 'colour' : 'stripes');
@@ -438,7 +441,7 @@ export class Menus {
     if (this.#screen !== 'settings') return;
     const row = this.#settingRow();
     const s = this.#settings;
-    if (row.id === 'vibration' || row.id === 'minimap' || row.id === 'racingLine' || row.id === 'autoGas') s[row.id] = !s[row.id];
+    if (isSwitch(row.id)) s[row.id] = !s[row.id];
     else if (row.id === 'touchSteering') s.touchSteering = s.touchSteering === 'tilt' ? 'slider' : 'tilt';
     else if (row.id === 'gearbox') s.gearbox = s.gearbox === 'manual' ? 'automatic' : 'manual';
     else if (row.id === 'ghost') s.ghost = GHOSTS[(GHOSTS.indexOf(s.ghost) + direction + GHOSTS.length) % GHOSTS.length];
@@ -832,7 +835,7 @@ export class Menus {
     const rows = this.#settingRows().map((row, i) => {
       let value: string;
       let fill = 0;
-      if (row.id === 'vibration' || row.id === 'minimap' || row.id === 'racingLine' || row.id === 'autoGas') value = s[row.id] ? 'On' : 'Off';
+      if (isSwitch(row.id)) value = s[row.id] ? 'On' : 'Off';
       else if (row.id === 'touchSteering') value = s.touchSteering === 'tilt' ? 'Tilt' : 'Slider';
       else if (row.id === 'gearbox') value = s.gearbox === 'manual' ? 'Manual' : 'Automatic';
       else if (row.id === 'ghost') value = GHOST_NAMES[s.ghost];
@@ -875,9 +878,14 @@ export class Menus {
   }
 
   #credits(): string {
-    const rows = CREDITS.map((c) => `<div class="row"><div><div class="what">${c.what}</div><div class="note">${c.who}</div></div><span>${c.licence}</span></div>`).join('');
+    const link = (text: string, url?: string) => (url ? `<a href="${url}" target="_blank" rel="noopener">${text}</a>` : text);
+    const rows = CREDITS.map((c) => {
+      const works = c.works.map((w) => link(w.name, w.url)).join(', ');
+      const who = `${link(c.who, c.whoUrl)}${c.changes ? ` · ${c.changes}` : ''}`;
+      return `<div class="row"><div><div class="what">${c.kind}: ${works}</div><div class="note">${who}</div></div><span>${link(c.licence, LICENCES[c.licence])}</span></div>`;
+    }).join('');
     return `${this.#header('', 'Credits')}
-      <div class="credits panel scrolls">${rows}</div>
+      <div class="credits panel scrolls"><div class="columns">${rows}</div></div>
       <div class="foot">${this.#prompts([BACK])}</div>`;
   }
 

@@ -192,7 +192,8 @@ generated stage, sign up, post the time and race a ghost, on PC and on Xbox.
 - [x] Billboards for the other Lor games (five on every stage, the Daily Stage too; LorCraft's take LorCiv's places on 4 January 2027).
 - [x] Racing stripes (its second tab: none, twin, wide, offset, in any of the 12 colours).
 - [x] Racing line on the road, a setting, off by default.
-- [ ] Credits page (every CC-BY asset).
+- [x] Credits page (every CC-BY asset, with links; the licence texts in `public/licences.txt`).
+- [x] Steering dot with the grip limit, a setting, off by default.
 - [ ] Polish pass with the user on all screens; the benchmark set (design.md §7) plus a quick
       play on the other devices.
 

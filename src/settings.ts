@@ -29,6 +29,8 @@ export type Settings = {
   ghost: GhostChoice;
   /** The racing line on the road (src/sim/racingLine.ts). */
   racingLine: boolean;
+  /** The steering dot while driving: how much one steers, against what the tyres can hold (src/sim/gripLimit.ts). */
+  steeringDot: boolean;
   /** Who changes gear; counts from the next start. The leaderboards show it. */
   gearbox: Gearbox;
   /** Steering on a phone or tablet: by tilting it, or with a slider under the left thumb. */
@@ -45,7 +47,7 @@ export type Settings = {
   music: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { paint: 'blue', stripes: 'none', stripeColour: 'match', graphics: 'medium', vibration: true, minimap: true, ghost: 'best', racingLine: false, gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
+export const DEFAULT_SETTINGS: Settings = { paint: 'blue', stripes: 'none', stripeColour: 'match', graphics: 'medium', vibration: true, minimap: true, ghost: 'best', racingLine: false, steeringDot: false, gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -62,7 +64,7 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
   const settings = { ...DEFAULT_SETTINGS, graphics };
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
-    for (const key of ['vibration', 'minimap', 'racingLine', 'autoGas'] as const) {
+    for (const key of ['vibration', 'minimap', 'racingLine', 'steeringDot', 'autoGas'] as const) {
       const v = saved[key];
       if (typeof v === 'boolean') settings[key] = v;
     }
