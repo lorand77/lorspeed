@@ -165,7 +165,7 @@ server/       Express: app.ts (the app: security headers, /health, /api, the bui
 tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges), billboards.py (draws the billboards),
               makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
               scenery.ts places the scenery, desert.ts Monument Valley's, arches.ts Arches', bryce.ts Bryce Canyon's land and spires, cuts.ts checks that cutting across the grass
-              never pays, billboards.ts finds the billboards' places and shares them out among the games); on the server: makeDaily.ts (one day's Daily Stage, started by
+              never pays, flatOut.ts finds the bends the racing line needn't turn red for (after a handling change: npm run stages), billboards.ts finds the billboards' places and shares them out among the games); on the server: makeDaily.ts (one day's Daily Stage, started by
               the server), user.ts (accounts by hand),
               backup.ts (a copy of the database); later AI driver
 scripts/      backup.sh (the nightly backup to B2, run by cron on the server)

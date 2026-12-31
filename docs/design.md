@@ -251,13 +251,23 @@ there too. The I key (information line) is left out: it is for development.
     one that doesn't is left out, and the time still counts.
 - **Racing line (chosen 2026-12-31):** Settings › Racing line, on or **off** (default). Everyone may use it, on the same leaderboard: anyone can switch it on.
   - Worked out in the browser while a stage loads (`src/sim/racingLine.ts`, 0.1–0.2 s on the Linux VM), so the Daily
-    Stage has one and the stage files stay as they are: the path that bends least within the asphalt,
+    Stage has one: the path that bends least within the asphalt,
     then the speed each point allows at the good driver's pace (`BRISK`). Tried with the real car on
     the six stages: 1.1 to 8.3 s quicker than the same driver down the middle.
   - The colour is live: green where the car's speed now is fine, red where it is too fast to still make
     the bends. It shows all along the stage. *(Tried the same day and dropped: only in and before
     bends, and a "braking only" setting with just the red arrows.)*
-  - Not in the benchmark. *(Not chosen: worked out by the stage generator and stored; the #1's drive, which a new
+  - **No red where the car goes flat out** (2026-12-31). The sums reckon with 1 g everywhere; the car
+    has more, most of all at speed, so fast, gentle bends turned red for nothing: in Monument Valley 6
+    of 10 red places, on all six stages 24 of 64. Now the last step of making a stage is a test drive
+    (`tools/stage/flatOut.ts`): the real car takes each red place at full throttle, steered in seven
+    ways; if at least five stay on the road, and the bends after it still work, the stage file says so
+    (`flatOut`) and the line stays green there up to the speed tried. Left over: 3 on six stages, all
+    close calls, none in Monument Valley. Following the line is 0.8 to 5.4 s quicker, with as many of
+    the seven staying on the road as before. Daily Stages made before have none and stay as they were.
+    When the handling changes, `npm run stages` again. *(Rejected: more grip in the sums, 1.2 g or 1.1 g
+    plus downforce: 4 of the 6 false reds stayed, and the bends that need braking got too fast.)*
+  - Not in the benchmark. *(Not chosen: all of it worked out by the stage generator and stored; the #1's drive, which a new
     stage doesn't have; an AI driver that practises, perhaps with the medal times.)*
 
 ## 4. Technology
@@ -299,7 +309,7 @@ browser (the server and tools generate them; see below); Socket.IO (no multiplay
   browser downloads. The Daily Stage is generated on the server: the
   app itself (`server/daily.ts`) checks every 5 minutes that today's and tomorrow's files exist
   (`data/daily/`, kept 7 days) and has a missing one made by `tools/makeDaily.ts`, in a process of
-  its own at low priority (15–30 s here, probably about twice that on the server, and about 210 MB: Node's memory limits, and the
+  its own at low priority (15–30 s here, 10–20 s more since it finds the bends that go flat out, probably about twice that on the server, and about 210 MB: Node's memory limits, and the
   physics compiled quickly instead of optimised, down from 450 MB; 26 days in Tuscany tried, all good, at most one seed
   skipped; Utah much the same: 5–8 days per land, at most three skipped, 13–26 s and up to 241 MB). Chosen over a cron job: nothing to set up, a stage is ready a day early, and a server
   that was down catches up. The browser never generates, so

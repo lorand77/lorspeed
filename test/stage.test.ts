@@ -18,8 +18,11 @@ test('the stage files are what the generator makes from their seeds', () => {
   // From the seed each file records: the cut check (test/cuts.test.ts) may have skipped some.
   for (const spec of STAGES) {
     const { data } = generateStage({ ...spec, seed: load(spec.id).seed });
-    data.billboards = placeBillboards(new Stage(data), spec.billboards!); // the generator's last step, after the cut check
-    assert.deepEqual(load(spec.id), data, `${spec.id} is out of date: run npm run stages`);
+    data.billboards = placeBillboards(new Stage(data), spec.billboards!); // after the cut check
+    // The last step, which bends go flat out, drives the car: test/racingLine.test.ts looks at it.
+    const { flatOut, ...file } = load(spec.id);
+    assert.ok(flatOut, spec.id);
+    assert.deepEqual(file, data, `${spec.id} is out of date: run npm run stages`);
   }
   const index = JSON.parse(readFileSync(new URL('../assets/stages/index.json', import.meta.url), 'utf8'));
   assert.deepEqual(index, STAGES.map((spec) => summarise(load(spec.id))), 'index.json is out of date: run npm run stages');

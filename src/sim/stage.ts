@@ -12,6 +12,9 @@ import type { LandId } from './lands.ts';
 import { bannerShapes, knockablePoles } from './roadside.ts';
 import { sceneryShapes, type SceneryData } from './scenery.ts';
 
+/** A stretch of road, m along it, and the speed up to which the racing line stays green there, m/s. */
+export type FlatOut = { from: number; to: number; speed: number };
+
 /** The file format (assets/stages/*.json). */
 export type StageData = {
   format: 2;
@@ -54,6 +57,9 @@ export type StageData = {
   scenery: SceneryData;
   /** Signs for the other Lor games (billboards.ts); Daily Stages made before there were any have none. */
   billboards?: Billboard[];
+  /** Bends the car takes at full throttle although the racing line's sums say brake, tried out with
+   * the real car (tools/stage/flatOut.ts); Daily Stages made before 2026-12-31 have none. */
+  flatOut?: FlatOut[];
 };
 
 /** How far `roadDistance` looks, m: anything further from the road counts as this far. */

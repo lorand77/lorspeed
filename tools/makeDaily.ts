@@ -2,7 +2,7 @@
  * Makes one day's Daily Stage: node tools/makeDaily.ts [day] [folder]
  *
  * day: 2026-12-25 (today in UTC by default); folder: data/daily. The server runs this by itself
- * for today and tomorrow (server/daily.ts), as a process of its own: it takes 15 to 60 seconds of
+ * for today and tomorrow (server/daily.ts), as a process of its own: it takes 25 to 90 seconds of
  * full work and about 210 MB (with the server's limits). By hand it replaces the day's file, so only before anyone drove it.
  */
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';

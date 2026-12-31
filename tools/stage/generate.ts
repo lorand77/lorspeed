@@ -22,6 +22,7 @@ import { smooth } from '../../src/sim/buttes.ts';
 import { landOf, type LandId } from '../../src/sim/lands.ts';
 import type { SceneryData } from '../../src/sim/scenery.ts';
 import { cutProblem } from './cuts.ts';
+import { flatOut } from './flatOut.ts';
 import { placeArches } from './arches.ts';
 import { bryceLand, bryceLevel, bryceProblem, placeBryce } from './bryce.ts';
 import { placeDesert } from './desert.ts';
@@ -154,7 +155,8 @@ export function generateStage(spec: StageSpec, attempts = 50): Generated {
 /**
  * generateStage, then the cut check with the real car (cuts.ts): a stage where cutting across the
  * grass pays is skipped too, and the next seed tried. What the stage tool and the Daily Stage
- * job use; slower (a few seconds a stage). Last, the billboards get their places.
+ * job use; slower (5 to 20 seconds a stage). Last, the billboards get their places, and the real
+ * car finds out which bends the racing line needn't turn red for (flatOut.ts).
  */
 export async function generateCheckedStage(spec: StageSpec, attempts = 50): Promise<Generated> {
   const tried: { seed: number; problem: string }[] = [];
@@ -164,7 +166,7 @@ export async function generateCheckedStage(spec: StageSpec, attempts = 50): Prom
     tried.push(...generated.tried);
     const stage = new Stage(generated.data);
     const problem = await cutProblem(stage);
-    if (!problem) return { data: { ...generated.data, billboards: placeBillboards(stage, spec.billboards ?? []) }, tried };
+    if (!problem) return { data: { ...generated.data, billboards: placeBillboards(stage, spec.billboards ?? []), flatOut: await flatOut(stage) }, tried };
     tried.push({ seed: generated.data.seed, problem });
     seed = generated.data.seed + 1;
   }

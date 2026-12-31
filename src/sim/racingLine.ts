@@ -3,20 +3,21 @@
  * the asphalt (wide before a bend, touching its inside, running out wide), and how fast each
  * point of it can be driven. A gentler bend can be taken faster.
  *
- * Worked out while a stage loads (about 0.15 s), so it works on every stage, the Daily Stage
- * too, without being in the stage file. A drawing aid only: nothing in the physics uses it.
+ * Worked out while a stage loads (about 0.15 s), so it works on every stage, the Daily Stage too.
+ * The stage file only says which bends the car takes flat out although these sums say to brake
+ * (StageData.flatOut). A drawing aid only: nothing in the physics uses it.
  */
 import { BRISK, type Pace } from './autopilot.ts';
 import { GRAVITY } from './physics.ts';
-import type { Stage } from './stage.ts';
+import type { FlatOut, Stage } from './stage.ts';
 
 /** The line's points are this close to the road's edge at most, m: half the car (0.95) and a little room. */
 const EDGE = 1.2;
 /** Path points this far apart while it is worked out, m; first roughly, then finer. */
 const STEPS = [64, 32, 16, 8, 4];
 const ROUNDS = 400;
-/** Faster than this nothing needs braking, m/s (about 200 km/h). */
-const TOP = 55;
+/** Faster than the car can go, m/s (about 220 km/h): straights never turn red. */
+const TOP = 62;
 
 export type RacingLine = {
   /** Distance along the road between points, m (the road's own points). */
@@ -37,7 +38,7 @@ export function racingLine(stage: Stage, pace: Pace = BRISK): RacingLine {
     const d = stage.directions[i];
     points.set([p.x - d.z * offsets[i], p.y, p.z + d.x * offsets[i]], i * 3);
   }
-  return { spacing, points, speeds: lineSpeeds(points, spacing, pace) };
+  return { spacing, points, speeds: lineSpeeds(points, spacing, pace, stage.data.flatOut) };
 }
 
 /**
@@ -82,8 +83,8 @@ function leastBending(stage: Stage, reach: number): Float64Array {
   return out;
 }
 
-/** Each bend's speed at this pace, then backwards from the finish: what braking can take off on the way there. */
-function lineSpeeds(points: Float32Array, spacing: number, pace: Pace): Float32Array {
+/** Each bend's speed at this pace (higher where the car goes flat out), then backwards from the finish: what braking can take off on the way there. */
+export function lineSpeeds(points: Float32Array, spacing: number, pace: Pace, flatOut: FlatOut[] = []): Float32Array {
   const n = points.length / 3;
   const speeds = new Float32Array(n);
   const w = Math.max(1, Math.round(8 / spacing));
@@ -99,6 +100,9 @@ function lineSpeeds(points: Float32Array, spacing: number, pace: Pace): Float32A
     // Sine of the turn ≈ the turn; per metre: 1 ÷ the bend's radius.
     const bend = la > 0 && lb > 0 ? (2 * Math.abs(ax * bz - az * bx)) / (la * lb * (la + lb)) : 0;
     speeds[i] = Math.min(TOP, Math.sqrt((pace.cornerG * GRAVITY) / Math.max(bend, 1e-5)));
+  }
+  for (const { from, to, speed } of flatOut) {
+    for (let i = Math.round(from / spacing); i <= to / spacing && i < n; i++) speeds[i] = Math.max(speeds[i], speed);
   }
   for (let i = n - 2; i >= 0; i--) speeds[i] = Math.min(speeds[i], Math.sqrt(speeds[i + 1] * speeds[i + 1] + 2 * pace.brakeG * GRAVITY * spacing));
   return speeds;
