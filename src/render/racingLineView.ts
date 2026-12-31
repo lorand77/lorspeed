@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import type { RacingLine } from '../sim/racingLine.ts';
 
 /**
- * The arrows (look 2, size C, picked 2026-12-31), m. Seen at a flat angle, an arrow gets thin
+ * The arrows (look 2, size C, picked 2026-12-31; then a fifth narrower and more see-through), m. Seen at a flat angle, an arrow gets thin
  * much faster than narrow, so beyond `growFrom` it is drawn thicker, in step with the distance.
  */
-const ARROW = { width: 0.7, thick: 0.4, every: 3, growFrom: 14, thickest: 1.6, slant: 0.9, alpha: 0.85, lift: 0.03 };
+const ARROW = { width: 0.56, thick: 0.4, every: 3, growFrom: 14, thickest: 1.6, slant: 0.9, alpha: 0.65, lift: 0.03 };
 /** The arrows fade out between these distances from the camera, m. */
 const FADE = [110, 160];
 /** The strip they are drawn on: half its width, m (a little more than an arrow, for its soft edge). */
