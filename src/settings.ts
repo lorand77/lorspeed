@@ -13,6 +13,9 @@ export type Gearbox = 'automatic' | 'manual';
 /** Whose ghost to race: one's own best (the #1 while there is none), the #1, or nobody's. */
 export const GHOSTS = ['best', 'top', 'off'] as const;
 export type GhostChoice = (typeof GHOSTS)[number];
+/** The racing line on the road: none, only where to brake, or all of it (in and before bends). */
+export const LINES = ['off', 'braking', 'full'] as const;
+export type LineChoice = (typeof LINES)[number];
 
 export type Settings = {
   /** The car's colour (src/render/paints.ts). */
@@ -27,6 +30,7 @@ export type Settings = {
   /** The minimap while driving (src/ui/minimap.ts). */
   minimap: boolean;
   ghost: GhostChoice;
+  racingLine: LineChoice;
   /** Who changes gear; counts from the next start. The leaderboards show it. */
   gearbox: Gearbox;
   /** Steering on a phone or tablet: by tilting it, or with a slider under the left thumb. */
@@ -43,7 +47,7 @@ export type Settings = {
   music: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { paint: 'blue', stripes: 'none', stripeColour: 'match', graphics: 'medium', vibration: true, minimap: true, ghost: 'best', gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
+export const DEFAULT_SETTINGS: Settings = { paint: 'blue', stripes: 'none', stripeColour: 'match', graphics: 'medium', vibration: true, minimap: true, ghost: 'best', racingLine: 'off', gearbox: 'automatic', touchSteering: 'tilt', autoGas: false, steering: 5, deadZone: 12, volume: 80, music: 70 };
 
 /** Allowed ranges, used by the settings screen and when reading saved values. */
 export const SETTING_RANGES = {
@@ -68,6 +72,8 @@ export function loadSettings(graphics: QualityName = DEFAULT_SETTINGS.graphics):
     if (saved.touchSteering === 'slider') settings.touchSteering = 'slider';
     const ghost = GHOSTS.find((g) => g === saved.ghost);
     if (ghost) settings.ghost = ghost;
+    const line = LINES.find((l) => l === saved.racingLine);
+    if (line) settings.racingLine = line;
     const paint = PAINTS.find((p) => p.id === saved.paint);
     if (paint) settings.paint = paint.id;
     const stripes = STRIPES.find((s) => s.id === saved.stripes);

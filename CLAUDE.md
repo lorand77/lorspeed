@@ -112,7 +112,8 @@ src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
               drives the stage, fps results at the finish: the device benchmark); &ghost=1.5 (with
-              demo or bench: race the autopilot's own drive, started 1.5 s earlier)
+              demo or bench: race the autopilot's own drive, started 1.5 s earlier); &line=full|braking
+              (the racing line; a demo then drives briskly)
 src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
               controls, HUD, applies settings, vibration; the frame loop
 src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now);
@@ -127,7 +128,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               reset), ground.ts (shapes the physics is built from), stage.ts (stage file,
               road queries, terrain heights), stageIndex.ts (summaries for stage select),
               run.ts (countdown, clock, checkpoints, resets), ghost.ts (a drive recorded, as text, played back), autopilot.ts (simple driver
-              for tests and demos; a brisk pace for the cut check), scenery.ts (the stage file's scenery: sizes, colliders,
+              for tests and demos; a brisk pace for the cut check), racingLine.ts (the fastest way through the bends, and its speeds), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), lands.ts (the kinds of landscape and their sun; a region can have several), buttes.ts (Monument Valley's rocks as shapes),
               fins.ts (Arches' walls, arches and balanced rocks), spires.ts (Bryce Canyon's spires),
               billboards.ts (signs for the other Lor games: designs, LorCraft's opening day, shapes),
@@ -138,7 +139,7 @@ src/render/   Three.js: looks.ts (each land's sky, light, haze, ground and dust)
               start/finish), polesView.ts (posts and checkpoint flags, standing or knocked over), sceneryView.ts (trees, vines, grass, houses, walls, rails:
               instanced, in squares, near/far versions), billboardsView.ts (the signs for the other Lor games), bakedShadows.ts (the scenery's shadows
               as shapes on the ground, made while loading), tyreEffects.ts (skid marks, smoke),
-              ghostView.ts (the ghost car and its name tag),
+              ghostView.ts (the ghost car and its name tag), racingLineView.ts (the racing line's arrows on the road),
               quality.ts (graphics presets: low, medium, high, ultra), switches.ts (?off=… debugging switches),
               groundView.ts (test ground)
 src/phone.ts  what a phone needs: touch device or not, full screen, held upright, Home Screen

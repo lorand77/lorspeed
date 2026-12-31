@@ -1,5 +1,6 @@
 import { startGame } from './game.ts';
 import { OFF } from './render/switches.ts';
+import { LINES } from './settings.ts';
 import { showError, watchErrors } from './ui/errors.ts';
 
 watchErrors();
@@ -14,6 +15,7 @@ debug.textContent = 'Loading…';
 // pause with a stage), ?demo=20 (drive 20 s first; the autopilot on stages), &steer=0.3, &hb=3 (handbrake after 3 s),
 // &cam=bonnet|orbit, &angle=0.7 (orbit angle, held), &hud=0, &eye=x,y,z&at=x,y,z (fixed camera);
 // &ghost=1.5 (with demo or bench: race the autopilot's own drive, started 1.5 s earlier);
+// &line=full|braking (the racing line; a demo then drives briskly);
 // ?bench=1 (or ?bench=tuscany-2): the autopilot drives the stage, fps results at the finish.
 const params = new URLSearchParams(location.search);
 const bench = params.get('bench');
@@ -37,6 +39,7 @@ try {
     demoSteer: Number(params.get('steer') ?? 0),
     demoHandbrake: params.has('hb') ? Number(params.get('hb')) : undefined,
     ghostLead: params.has('ghost') ? Number(params.get('ghost')) : undefined,
+    line: LINES.find((l) => l === params.get('line')),
     camera: cam === 'bonnet' || cam === 'chase' || cam === 'orbit' ? cam : undefined,
     orbitAngle: params.has('angle') ? Number(params.get('angle')) : undefined,
     hideHud: params.get('hud') === '0',

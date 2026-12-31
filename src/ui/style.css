@@ -1057,6 +1057,13 @@ canvas {
   font-weight: 600;
 }
 
+/* Room for every setting above the prompts. */
+.menus-settings .setting {
+  row-gap: 5px;
+  margin-bottom: 4px;
+  padding: 5px 16px;
+}
+
 /* Stick tester: the square is the stick's travel, the circle the dead zone. */
 .menus .stick {
   position: relative;
@@ -1940,6 +1947,16 @@ button.btn {
 }
 
 @media (min-height: 501px) and (max-height: 700px) {
+  .menus-settings .settings-list {
+    top: 114px;
+  }
+
+  .menus-settings .setting {
+    row-gap: 2px;
+    margin-bottom: 3px;
+    padding: 2px 16px;
+  }
+
   .sidebar.with-chip {
     padding-top: 24px;
   }

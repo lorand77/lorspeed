@@ -191,6 +191,7 @@ generated stage, sign up, post the time and race a ghost, on PC and on Xbox.
 - [x] Paint colour picker (the Your car screen: 12 colours, kept in the browser).
 - [x] Billboards for the other Lor games (five on every stage, the Daily Stage too; LorCraft's take LorCiv's places on 4 January 2027).
 - [x] Racing stripes (its second tab: none, twin, wide, offset, in any of the 12 colours).
+- [x] Racing line on the road, a setting: off, braking only, full (off by default).
 - [ ] Credits page (every CC-BY asset).
 - [ ] Polish pass with the user on all screens; the benchmark set (design.md §7) plus a quick
       play on the other devices.

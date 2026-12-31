@@ -20,10 +20,11 @@ import { GhostView } from './render/ghostView.ts';
 import { buildGroundView } from './render/groundView.ts';
 import { QUALITY, startingPreset, type QualityName } from './render/quality.ts';
 import { OFF } from './render/switches.ts';
+import { RacingLineView } from './render/racingLineView.ts';
 import { buildStageView, type GroundDrawing } from './render/stageView.ts';
 import { TyreEffects } from './render/tyreEffects.ts';
-import { GRAPHICS, loadSettings, saveSettings } from './settings.ts';
-import { Autopilot } from './sim/autopilot.ts';
+import { GRAPHICS, type LineChoice, loadSettings, saveSettings } from './settings.ts';
+import { Autopilot, BRISK } from './sim/autopilot.ts';
 import { shiftHint } from './sim/drivetrain.ts';
 import { NO_INPUT, type CarInput } from './sim/input.ts';
 import { dayOfDaily } from './sim/daily.ts';
@@ -36,6 +37,7 @@ import type { StageSummary } from './sim/stageIndex.ts';
 import { testGround } from './sim/testGround.ts';
 import { CAR } from './sim/tuning.ts';
 import { SimWorld } from './sim/world.ts';
+import { racingLine } from './sim/racingLine.ts';
 import { setDeviceDescription, showError, showNotice } from './ui/errors.ts';
 import { formatTime, Hud, type FinishButton, type FinishInfo } from './ui/hud.ts';
 import { Menus, type AccountTab, type MenuScreen } from './ui/menus.ts';
@@ -64,6 +66,8 @@ export type GameOptions = {
   bench?: boolean;
   /** Demo and benchmark: race a ghost of the autopilot's own drive that started this much earlier, s. */
   ghostLead?: number;
+  /** The racing line, whatever the settings say (screenshots). */
+  line?: LineChoice;
 };
 
 const STAGE_FILES = import.meta.glob<string>(['../assets/stages/*.json', '!../assets/stages/index.json'], { query: '?url', import: 'default', eager: true });
@@ -291,6 +295,24 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   };
+  /** The racing line on the road: drawn for this stage if the settings ask for it (never in the benchmark, whose results are compared). */
+  let line: { stage: Stage; view: RacingLineView } | null = null;
+  const chooseLine = () => {
+    const choice = options.bench ? 'off' : (options.line ?? settings.racingLine);
+    const { stage } = session;
+    if (line && (choice === 'off' || line.stage !== stage)) {
+      scene.remove(line.view.mesh);
+      line.view.dispose();
+      line = null;
+    }
+    if (choice === 'off' || !stage) return;
+    if (!line) {
+      line = { stage, view: new RacingLineView(racingLine(stage)) };
+      scene.add(line.view.mesh);
+    }
+    line.view.brakingOnly = choice === 'braking';
+  };
+  chooseLine(); // before the shaders are prepared
   await prepare(scene);
   applySwitches(scene);
   await upload(session.view.root);
@@ -329,6 +351,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     environment.prepareMaterials(scene);
     tyres.setLight(quality().lightSmoke);
     if (settings.graphics !== drawnWith) void redraw();
+    chooseLine();
     gamepad.deadZone = settings.deadZone / 100;
     gamepad.sensitivity = touch.sensitivity = settings.steering;
     touch.steering = settings.touchSteering;
@@ -519,6 +542,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     session.sim.free();
     session = next;
     followGround();
+    chooseLine();
   };
 
   /**
@@ -696,7 +720,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   // Screenshot mode: drive a few seconds instantly, then show that moment.
   if (options.demoSeconds) {
-    const driver = session.stage ? new Autopilot(session.stage) : null;
+    // With the racing line a brisk driver, so there is something red to see.
+    const driver = session.stage ? new Autopilot(session.stage, options.line ? BRISK : null) : null;
     const steer = options.demoSteer ?? 0;
     for (let i = 0; i < options.demoSeconds / TICK_SECONDS; i++) {
       tick(driver ? driver.input(session.sim.car.state) : { ...NO_INPUT, throttle: 1, steer: i * TICK_SECONDS > 1 ? steer : 0, handbrake: options.demoHandbrake !== undefined && i * TICK_SECONDS > options.demoHandbrake });
@@ -820,6 +845,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     else ghostTime = run && run.time > 0 ? run.time - (1 - alpha) * TICK_SECONDS + (options.ghostLead ?? 0) : 0;
     ghostView.update(run && mode !== 'menu' ? ghostTime : null, carView.root.position);
     tyres.update(mode === 'paused' ? 0 : dt);
+    line?.view.update(state.speed, mode !== 'menu');
     const holdAngle = options.orbitAngle !== undefined && mode !== 'driving';
     rig.update(carView.root.position, carView.root.quaternion, holdAngle ? 0 : dt, mode === 'driving' && controls.lookingBack());
     if (options.eye && options.at) {
