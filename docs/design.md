@@ -34,6 +34,14 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   power slides and handbrake turns stay. *(Rejected: less braking while steering, which still spun;
   less front grip or more rear grip while braking, which still slid far; moving the brakes to the
   front, which made no difference.)*
+- **A calmer car** (2026-12-31), after players slid out "at random": with a little steering under
+  braking the car turned three to five times as far as asked, and letting go of the gas in a fast
+  bend swung the tail out by up to 34°. Stability control is now much firmer (strength 3 → 16) and
+  the rear tyres grip as much as the front (1.2 → 1.3): 100 km/h, full brake, 10% steering turns
+  the car 29° instead of 77°, and the tail stays within 6°. The handbrake number went down in step,
+  so handbrake turns are as before. A test driver's best laps are 0.1–0.5 s faster at a clean pace
+  and 0.5–1.7 s when it pushes 8% harder; old times stay on the leaderboards. *(Rejected: strength 8, which still turned twice as far from
+  140 km/h; above 16 there was little more to gain.)*
 - **Gearbox: automatic (default) or manual**, in Settings (manual chosen 2026-12-25). Manual is
   purely manual: RB / E up, LB / Q down, no help with a wrong gear; reverse stays the brake at a
   standstill. It counts from the next start, so a run is wholly one or the other. *(Rejected: a

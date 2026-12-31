@@ -101,6 +101,66 @@ test('braking in a bend never spins the car', async () => {
   assert.ok(without > 60, `without stability control only ${without.toFixed(0)}°`);
 });
 
+/** Flat asphalt, the car going straight at a speed. */
+async function asphaltWorld(): Promise<{ sim: SimWorld; at: (speed: number) => void }> {
+  const ground = testGround();
+  ground.shapes = [{ kind: 'box', centre: { x: 0, y: -1, z: 0 }, half: { x: 2000, y: 1, z: 2000 }, surface: 'asphalt', look: 'ground' }];
+  const sim = await SimWorld.create(ground);
+  const at = (speed: number) => {
+    sim.restart();
+    drive(sim, 1, {});
+    sim.car.body.setLinvel({ x: speed / 3.6, y: 0, z: 0 }, true);
+    sim.tick(NO_INPUT); // so that the car's state has the speed too
+  };
+  return { sim, at };
+}
+
+test('braking with a little steering turns the car about as far as the steering asks', async () => {
+  const { sim, at } = await asphaltWorld();
+  const { maxAngle, falloffSpeed } = CAR.steering;
+  const wheelbase = CAR.wheels[0].x - CAR.wheels[2].x;
+  for (const speed of [60, 100, 140, 160]) {
+    for (const steer of [0, 0.05, 0.1]) {
+      at(speed);
+      let turned = 0;
+      let asked = 0; // speed × steering angle ÷ wheelbase, summed up
+      for (let i = 0; i < 600 && sim.car.state.speed > 2; i++) {
+        sim.tick({ ...NO_INPUT, steer, brake: 1 });
+        const v = sim.car.state.speed;
+        turned -= sim.car.body.angvel().y * TICK_SECONDS;
+        asked += ((v * steer * maxAngle) / (1 + v / falloffSpeed) / wheelbase) * TICK_SECONDS;
+      }
+      assert.ok(sim.car.state.speed <= 2 && (steer === 0 || asked > 0.05), 'braked to a stop');
+      const degrees = 180 / Math.PI;
+      const text = `${speed} km/h, ${steer * 100}% steering: turned ${(turned * degrees).toFixed(0)}°, asked ${(asked * degrees).toFixed(0)}°`;
+      assert.ok(turned * degrees < 1.6 * asked * degrees + 3, text);
+      assert.ok(turned * degrees > 0.7 * asked * degrees - 1, text);
+    }
+  }
+  sim.free();
+});
+
+test('letting go of the gas in a bend keeps the tail in', async () => {
+  const { sim, at } = await asphaltWorld();
+  const forward = new Vector3();
+  for (const speed of [80, 120, 160]) {
+    for (const steer of [0.1, 0.15, 0.2, 0.5]) {
+      at(speed);
+      drive(sim, 1.2, { steer, throttle: 0.6 });
+      let most = 0;
+      for (let i = 0; i < 150; i++) {
+        sim.tick({ ...NO_INPUT, steer });
+        const v = sim.car.body.linvel();
+        forward.set(1, 0, 0).applyQuaternion(sim.car.state.rotation);
+        const angle = Math.atan2(forward.x * v.z - forward.z * v.x, forward.x * v.x + forward.z * v.z);
+        most = Math.max(most, Math.abs(angle) * (180 / Math.PI));
+      }
+      assert.ok(most < 12, `${speed} km/h, ${steer * 100}% steering: the tail went out ${most.toFixed(0)}°`);
+    }
+  }
+  sim.free();
+});
+
 test('with nothing pressed the car rolls to a stop', async () => {
   const sim = await flatWorld();
   drive(sim, 3, { throttle: 1 });

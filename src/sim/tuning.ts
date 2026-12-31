@@ -57,14 +57,15 @@ export const CAR = {
   // ---- Grip -------------------------------------------------------------------------------------
   /**
    * Tyre friction: how many g of sideways or forward force a tyre can take before it slides, on
-   * grip 1 asphalt. A bit higher at the front: the car turns in eagerly. Real road cars ≈ 1.
+   * grip 1 asphalt. Real road cars ≈ 1. The rear never less than the front: with 1.2 at the rear,
+   * letting go of the gas in a fast bend swung the tail out by up to 34° (now 6°).
    */
   frictionFront: 1.3,
-  frictionRear: 1.2,
+  frictionRear: 1.3,
   /** How strongly the tyres resist sliding sideways below their limit (1 = fully). */
   sideStiffness: 1.0,
   /** Rear friction × this while the handbrake is held: the rear steps out. */
-  handbrakeRearFriction: 0.45,
+  handbrakeRearFriction: 0.415,
 
   // ---- Steering -----------------------------------------------------------------------------
   steering: {
@@ -129,11 +130,12 @@ export const CAR = {
   /**
    * Stability control: braking moves the weight to the front wheels, so in a bend the light rear
    * would slide out and the car spin. While braking, a car turning faster than the steering asks
-   * is held back.
+   * is held back. Firm enough for a light touch of steering too: at 3, full braking from 100 km/h
+   * with 10% steering turned the car 77° instead of about 25°.
    */
   stability: {
     /** How firmly: the share of the excess turning taken out per second with the pedal fully down (0 = off). */
-    strength: 3,
+    strength: 16,
     /** The most turning the steering can ask for, as sideways g: about what the tyres can hold. */
     maxG: 1.1,
   },
