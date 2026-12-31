@@ -91,7 +91,7 @@ const SETTING_ROWS: SettingRow[] = [
   { id: 'graphics', label: 'Graphics', note: 'Low for the Xbox, old tablets and weak laptops, Medium for phones and most computers, High for strong PCs, Ultra for gaming PCs (shadows and full trees far out). Changes how far detail reaches, the grass, shadows and sharpness.' },
   { id: 'minimap', label: 'Minimap', note: 'The round map while driving: the road ahead, with the next checkpoint.' },
   { id: 'racingLine', label: 'Racing line', note: 'Arrows on the road along the fastest way through the stage. Green: your speed is fine. Red: too fast for the bend, so brake.' },
-  { id: 'steeringDot', label: 'Steering dot', note: 'Shows how much you steer. In the green the tyres hold. In the red you steer more than they can: the car doesn’t turn tighter, it runs wide. Steer less, or slow down.' },
+  { id: 'steeringDot', label: 'Steering dot', note: 'Shows how much you steer. In the green the tyres hold; the faster you go, the smaller it gets. In the red you steer more than they can: the car doesn’t turn tighter, it runs wide.' },
   { id: 'ghost', label: 'Ghost', note: 'A see-through car that drives a recorded run beside you: your best on the stage (the #1’s until you have one), or always the leaderboard’s #1. You can’t bump into it.' },
   { id: 'vibration', label: 'Vibration', note: 'The controller rumbles off the road, on landings and at checkpoints. Works in Chrome and Edge (and on Xbox).' },
   { id: 'volume', label: 'Volume', note: 'All game sound, the music too.' },

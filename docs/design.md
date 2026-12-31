@@ -271,7 +271,7 @@ there too. The I key (information line) is left out: it is for development.
     stage doesn't have; an AI driver that practises, perhaps with the medal times.)*
 - **Steering dot (2026-12-31):** Settings › Steering dot, on or **off** (default), for players who slide out because
   they steer too much and can't see it: at 100 km/h the tyres use at most about a quarter of the steering, on a phone
-  7° of tilt. The dot shows the steering against that limit (`src/sim/gripLimit.ts`: speed, downforce and the ground's
+  7° of tilt. The dot shows the steering, and a green zone that shrinks with speed shows that limit (`src/sim/gripLimit.ts`: speed, downforce and the ground's
   grip; measured with the real car, where braking hardly changes it). Not in the benchmark.
 
 ## 4. Technology

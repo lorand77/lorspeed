@@ -177,7 +177,7 @@ canvas {
   opacity: 0.8;
 }
 
-/* The steering dot (hud.ts): green up to the grip limit, red beyond; the limit is always halfway out. */
+/* The steering dot (hud.ts): green as far as the tyres hold, so it shrinks with speed; red beyond. */
 .hud-steer {
   left: 50%;
   bottom: 34px;
@@ -189,19 +189,23 @@ canvas {
 
 .hud-steer .track {
   position: relative;
-  width: 260px;
+  width: 320px;
   height: 8px;
   border-radius: 4px;
-  background: linear-gradient(90deg, rgba(255, 90, 90, 0.6) 25%, rgba(57, 217, 138, 0.8) 25% 75%, rgba(255, 90, 90, 0.6) 75%);
+  background: rgba(255, 90, 90, 0.6);
 }
 
-/* The two limits, and the middle. */
-.hud-steer .track::before {
-  content: '';
+/* The green, its width set by hud.ts, with a white mark just outside each end. */
+.hud-steer .holds {
   position: absolute;
-  inset: -5px calc(25% - 1.5px);
+  left: 50%;
+  top: -5px;
+  bottom: -5px;
+  box-sizing: content-box;
   border: solid #fff;
   border-width: 0 3px;
+  background: linear-gradient(rgb(57, 217, 138), rgb(57, 217, 138)) center / 100% 8px no-repeat;
+  transform: translateX(-50%);
 }
 
 .hud-steer .track::after {
@@ -219,12 +223,12 @@ canvas {
   z-index: 1;
   left: 50%;
   top: 50%;
-  width: 18px;
-  height: 18px;
-  margin: -9px;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.6);
 }
 
 .hud-steer.over .dot {

@@ -53,6 +53,7 @@ export class Hud {
   readonly #revsFill: HTMLElement;
   readonly #steer: HTMLElement;
   readonly #steerDot: HTMLElement;
+  readonly #steerHolds: HTMLElement;
   readonly #split: HTMLElement;
   readonly #countdown: HTMLElement;
   readonly #penalty: HTMLElement;
@@ -70,7 +71,7 @@ export class Hud {
     this.#root.innerHTML = `
       <div class="panel hud-time"><div class="lbl">Stage time</div><div class="num value">0:00.00</div><div class="hud-penalty num" hidden></div></div>
       <div class="panel hud-speed"><span class="hud-gear num" hidden></span><span class="num value">0</span><span class="unit">km/h</span><div class="hud-revs" hidden><div></div></div></div>
-      <div class="panel hud-steer" hidden><div class="track"><div class="dot"></div></div></div>
+      <div class="panel hud-steer" hidden><div class="track"><div class="holds"></div><div class="dot"></div></div></div>
       <div class="panel hud-split" hidden></div>
       <div class="hud-countdown num" hidden></div>
       <div class="finish" hidden></div>`;
@@ -83,6 +84,7 @@ export class Hud {
     this.#revsFill = this.#revs.querySelector('div')!;
     this.#steer = this.#root.querySelector('.hud-steer')!;
     this.#steerDot = this.#steer.querySelector('.dot')!;
+    this.#steerHolds = this.#steer.querySelector('.holds')!;
     this.#split = this.#root.querySelector('.hud-split')!;
     this.#countdown = this.#root.querySelector('.hud-countdown')!;
     this.#penalty = this.#root.querySelector('.hud-penalty')!;
@@ -124,15 +126,16 @@ export class Hud {
   }
 
   /**
-   * Every frame. The steering dot: `steer` (−1..1, + = right) against `limit`, the most the tyres can
-   * use now (gripLimit.ts), which is always halfway out; beyond it the dot is red. null hides it.
+   * Every frame. The steering dot: `steer` (−1..1, + = right) from one end of the bar to the other.
+   * `limit` (0..1) is the most the tyres can use now (gripLimit.ts): the green reaches that far out, so
+   * it shrinks with speed; beyond it the dot is red. null hides it.
    */
   steering(steer: number | null, limit: number): void {
     this.#steer.hidden = steer === null;
     if (steer === null) return;
-    const at = Math.max(-1, Math.min(1, (0.5 * steer) / limit));
-    this.#steerDot.style.left = `${(50 + 50 * at).toFixed(1)}%`;
-    this.#steer.classList.toggle('over', Math.abs(at) > 0.51);
+    this.#steerDot.style.left = `${(50 + 50 * steer).toFixed(1)}%`;
+    this.#steerHolds.style.width = `${(100 * limit).toFixed(1)}%`;
+    this.#steer.classList.toggle('over', Math.abs(steer) > limit * 1.02);
   }
 
   /** 3, 2, 1 (seconds left, rounded up), then GO for a moment; null hides it. */
