@@ -106,7 +106,7 @@ export function createApp({
   app.use(securityHeaders);
 
   // Ahead of the log and the session: an uptime check every few minutes needs neither.
-  app.get('/health', health({ db, log, dbPath, daily }));
+  app.get('/health', health({ db, log, dbPath, distDir, daily }));
 
   // One line per /api request, with the route's pattern, never the address.
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {

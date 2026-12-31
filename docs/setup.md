@@ -299,8 +299,8 @@ and, later, runs. Nothing to set up; `sqlite3` isn't needed (Node has SQLite bui
 ### Monitoring
 
 - A Better Stack monitor on `https://lorspeed.lorand77.dev/health`, every 3 minutes. It answers
-  503 when the database can't be read the disk is more than 90 % full, or today's
-  Daily Stage couldn't be made.
+  503 when the database can't be read, the disk is more than 90 % full, today's
+  Daily Stage couldn't be made, or the built game is missing.
 - A Better Stack heartbeat, daily with 2 hours' grace, pinged by the nightly backup (below). Keep
   its address out of the repo.
 

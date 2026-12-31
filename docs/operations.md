@@ -113,8 +113,10 @@ the account (for example, to post a time on a stage you name).
 ## Monitoring
 
 `/health` answers `{"ok":true}` when the app runs, the database reads and the disk has more than
-10 % free and today's Daily Stage didn't fail; otherwise 503, with the reason in `pm2 logs lorspeed`
-(`health.failed`: `disk_low`, `no_daily_stage` or `error`).
+10 % free, today's Daily Stage didn't fail and the built game is there; otherwise 503, with the reason
+in `pm2 logs lorspeed` (`health.failed`: `disk_low`, `no_daily_stage`, `no_build` or `error`).
+`no_build`: the page or a file it needs has been missing from `dist/` for over a minute, so the last
+build failed: see "If the build fails" above. The alert comes at the second check that finds it so.
 
 - Better Stack monitor alert: the app, Caddy or the machine is down, or `/health` failed. Start
   with `pm2 list` and `pm2 logs lorspeed`.

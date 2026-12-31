@@ -37,6 +37,31 @@ test('/health answers ok', async () => {
   assert.deepEqual(await res.json(), { ok: true });
 });
 
+test('/health: a build that is gone for seconds is a deploy, for over a minute a failed one', async (t) => {
+  let ahead = 0;
+  const now = performance.now.bind(performance);
+  t.mock.method(performance, 'now', () => now() + ahead);
+  const page = path.join(distDir, 'index.html');
+  const status = async () => (await fetch(`${base}/health`)).status;
+  try {
+    // The page is there but its script isn't: a build that stopped half way.
+    writeFileSync(page, '<title>LorSpeed</title><script type="module" crossorigin src="/assets/main-new456.js"></script>');
+    assert.equal(await status(), 200);
+    ahead += 30_000;
+    assert.equal(await status(), 200);
+    writeFileSync(page, '<title>LorSpeed</title><script type="module" crossorigin src="/assets/main-abc123.js"></script>');
+    assert.equal(await status(), 200);
+    rmSync(page);
+    ahead += 40_000;
+    assert.equal(await status(), 200, 'it was whole in between');
+    ahead += 61_000;
+    assert.equal(await status(), 503);
+  } finally {
+    writeFileSync(page, '<title>LorSpeed</title>');
+  }
+  assert.equal(await status(), 200);
+});
+
 test('the build is served, with the security headers', async () => {
   const res = await fetch(`${base}/`);
   assert.equal(res.status, 200);
