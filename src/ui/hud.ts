@@ -128,14 +128,15 @@ export class Hud {
   /**
    * Every frame. The steering dot: `steer` (−1..1, + = right) from one end of the bar to the other.
    * `limit` (0..1) is the most the tyres can use now (gripLimit.ts): the green reaches that far out, so
-   * it shrinks with speed; beyond it the dot is red. null hides it.
+   * it shrinks with speed. Beyond it more steering turns the car no tighter: harmless on the gas (grey),
+   * but while `braking` it takes grip from the brakes (red). null hides it.
    */
-  steering(steer: number | null, limit: number): void {
+  steering(steer: number | null, limit: number, braking: boolean): void {
     this.#steer.hidden = steer === null;
     if (steer === null) return;
     this.#steerDot.style.left = `${(50 + 50 * steer).toFixed(1)}%`;
     this.#steerHolds.style.width = `${(100 * limit).toFixed(1)}%`;
-    this.#steer.classList.toggle('over', Math.abs(steer) > limit * 1.02);
+    this.#steer.classList.toggle('over', braking && Math.abs(steer) > limit * 1.02);
   }
 
   /** 3, 2, 1 (seconds left, rounded up), then GO for a moment; null hides it. */

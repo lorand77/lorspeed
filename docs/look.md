@@ -158,9 +158,10 @@ At each checkpoint, for about 3 seconds, a panel at the top centre: gap to your 
   the gear in the middle; for blue: only the gear, arrows, the gear to take, the whole panel.)*
 - **Steering dot** (a setting, off by default): a bar at the bottom
   centre, 320 px, on a phone 180 px above the speed. The white dot is the steering, full lock at the ends;
-  green up to the white marks, where the tyres run out of grip, red beyond, and there the dot turns red too.
-  The marks close in with speed: at 100 km/h the green is about a quarter of the bar. *(Rejected: marks that
-  always stay halfway out, tried first, which hid what speed does; an arc over the speed, a little steering wheel, an arc behind the car, a thin line.)*
+  green up to the white marks, where the tyres run out of grip, grey beyond. Only while braking with the dot
+  beyond the marks are the dot and the grey red.
+  The marks close in with speed: at 100 km/h the green is about a quarter of the bar. *(Rejected: red beyond the marks
+  all the time, an alarm for something harmless on the gas; marks that always stay halfway out, tried first, which hid what speed does; an arc over the speed, a little steering wheel, an arc behind the car, a thin line.)*
 - Nothing else on screen while driving (no revs with the automatic).
 
 ![HUD with the minimap](images/hud-minimap.png)

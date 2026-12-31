@@ -269,10 +269,13 @@ there too. The I key (information line) is left out: it is for development.
     plus downforce: 4 of the 6 false reds stayed, and the bends that need braking got too fast.)*
   - Not in the benchmark. *(Not chosen: all of it worked out by the stage generator and stored; the #1's drive, which a new
     stage doesn't have; an AI driver that practises, perhaps with the medal times.)*
-- **Steering dot (2026-12-31):** Settings › Steering dot, on or **off** (default), for players who slide out because
-  they steer too much and can't see it: at 100 km/h the tyres use at most about a quarter of the steering, on a phone
+- **Steering dot (2026-12-31):** Settings › Steering dot, on or **off** (default), for players who steer too much
+  and can't see it: at 100 km/h the tyres use at most about a quarter of the steering, on a phone
   7° of tilt. The dot shows the steering, and a green zone that shrinks with speed shows that limit (`src/sim/gripLimit.ts`: speed, downforce and the ground's
   grip; measured with the real car, where braking hardly changes it). Not in the benchmark.
+  **Red only while braking:** since the handling fix, too much steering no longer slides the car. On the gas it changes
+  almost nothing (100 km/h for 3 s: 77° turned at the limit, 73° at full lock), but on the brakes it takes their grip
+  (1.5 s of full braking from 100 km/h: down to 49 km/h at half the limit, 60 at the limit, 76 at twice the limit).
 
 ## 4. Technology
 

@@ -396,10 +396,10 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   let graphicsTimer: GraphicsTimer | null = null;
   let benchmark: Benchmark | null = null;
 
-  /** The last tick's steering, for the steering dot. */
-  let steered = 0;
+  /** The last tick's input, for the steering dot. */
+  let given: CarInput = NO_INPUT;
   const tick = (input: CarInput) => {
-    steered = input.steer;
+    given = input;
     const { sim } = session;
     const state = sim.car.state;
     const down = sim.poles.knocks.length;
@@ -903,7 +903,8 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     // Not in the benchmark, whose results are compared.
     const dot = (settings.steeringDot || options.dot) && !options.bench && mode === 'driving' && run?.phase !== 'finished';
     const [left, right] = state.wheels; // the front ones
-    hud.steering(dot ? steered : null, gripLimit(state.speed, (left.grip + right.grip) / 2));
+    // In reverse the brake pedal is the gas.
+    hud.steering(dot ? given.steer : null, gripLimit(state.speed, (left.grip + right.grip) / 2), given.brake > 0.1 && state.gear > 0);
     hud.map.element.hidden = !(settings.minimap && run && stage);
     if (mode === 'driving' && settings.minimap && run && stage) {
       const { position, quaternion } = carView.root;

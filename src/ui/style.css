@@ -177,7 +177,8 @@ canvas {
   opacity: 0.8;
 }
 
-/* The steering dot (hud.ts): green as far as the tyres hold, so it shrinks with speed; red beyond. */
+/* The steering dot (hud.ts): green as far as steering more turns the car tighter, so it shrinks with speed;
+   grey beyond, red when one steers that much while braking. */
 .hud-steer {
   left: 50%;
   bottom: 34px;
@@ -192,7 +193,11 @@ canvas {
   width: 320px;
   height: 8px;
   border-radius: 4px;
-  background: rgba(255, 90, 90, 0.6);
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.hud-steer.over .track {
+  background: rgba(255, 90, 90, 0.75);
 }
 
 /* The green, its width set by hud.ts, with a white mark just outside each end. */
