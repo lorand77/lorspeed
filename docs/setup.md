@@ -240,7 +240,8 @@ then `chmod 600 .env`. Try it by hand: `npm start` prints "LorSpeed server on
 http://localhost:3003"; in a second terminal, `curl localhost:3003/health` answers `{"ok":true}`;
 then Ctrl+C the first.
 
-Port 3003 **must stay closed** in the EC2 firewall: only Caddy reaches it.
+Port 3003 **must stay closed** in the EC2 firewall: only Caddy reaches it. In production the server
+listens on 127.0.0.1 only.
 
 ### Run it under pm2
 
@@ -255,15 +256,9 @@ systemctl is-enabled pm2-lorspeed     # "enabled", or the game won't start after
 pm2 list        # lorspeed "online"
 ```
 
-Log rotation (pm2 never trims its logs; a full disk stops everything on the machine):
-
-```sh
-pm2 install pm2-logrotate
-pm2 set pm2-logrotate:rotateInterval '0 0 * * *'
-pm2 set pm2-logrotate:max_size 50M
-pm2 set pm2-logrotate:retain 14
-pm2 set pm2-logrotate:compress true
-```
+Logs are kept for 14 days, as the privacy page promises. Ubuntu's logrotate does it for all five
+games: [lorgames-server](https://github.com/lorand77/lorgames-server), `logrotate.conf` and
+`docs/setup.md`. Don't install pm2-logrotate.
 
 ### HTTPS with the domain (Caddy)
 

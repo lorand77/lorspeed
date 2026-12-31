@@ -59,7 +59,7 @@ test('the times the policy gives are the ones in the code and the setup', () => 
   const backups = Number(/--min-age (\d+)d/.exec(read('scripts', 'backup.sh'))?.[1]);
   assert.match(privacy, new RegExp(`each backup is kept for about ${backups} days`));
   assert.match(privacy, new RegExp(`Copies in backups disappear within about ${backups} days`));
-  const logs = Number(/pm2-logrotate:retain (\d+)/.exec(read('docs', 'setup.md'))?.[1]);
+  const logs = Number(/Logs are kept for (\d+) days/.exec(read('docs', 'setup.md'))?.[1]);
   assert.match(privacy, new RegExp(`Logs are deleted after ${logs} days`));
   assert.match(privacy, new RegExp(`log entries within ${logs} days`));
 });

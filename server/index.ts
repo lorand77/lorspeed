@@ -12,7 +12,7 @@ if (!existsSync(config.DIST_DIR)) {
 
 const daily = createDaily({ dir: config.DAILY_DIR, log });
 const { app, close } = createApp({ log, daily });
-const server = app.listen(config.PORT, () => {
+const server = app.listen({ port: config.PORT, host: config.HOST }, () => {
   log.info('server.listening', { url: `http://localhost:${config.PORT}`, db: config.DB_PATH, production: config.PRODUCTION });
   daily.start();
 });

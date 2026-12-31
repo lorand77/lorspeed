@@ -19,6 +19,8 @@ export const config = {
   PRODUCTION,
   /** The HTTP port; production uses 3003 (LorChess 3000, LorCiv 3001, LorConquest 3002). */
   PORT: intEnv('PORT', 3000),
+  /** In production only Caddy, on the same machine, may reach the port; in development anyone who can reach the machine. */
+  HOST: PRODUCTION ? '127.0.0.1' : undefined,
   /** The game's build. */
   DIST_DIR: process.env.DIST_DIR || path.join(ROOT, 'dist'),
   /** The single SQLite file, made on the first start. */
