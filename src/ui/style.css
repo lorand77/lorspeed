@@ -768,6 +768,65 @@ canvas {
   display: none;
 }
 
+/* "The game has been updated" (updatePopup.ts): over everything, as big as the screen allows. */
+.update-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.78);
+}
+
+.update-popup[hidden] {
+  display: none;
+}
+
+.update-popup .box {
+  box-sizing: border-box;
+  width: min(1240px, 94vw);
+  padding: min(4vw, 6vh) min(4vw, 7vh);
+  border: 4px solid var(--accent);
+  border-radius: 20px;
+  background: #10151d;
+  text-align: center;
+}
+
+.update-popup .title {
+  color: var(--accent);
+  font-size: clamp(32px, min(8vw, 14vh), 112px);
+  font-weight: 800;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.update-popup p {
+  margin: min(3vh, 28px) 0 0;
+  font-size: clamp(18px, min(3vw, 5vh), 40px);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.update-popup .buttons {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: min(5vh, 44px);
+}
+
+.update-popup .btn {
+  padding: min(2.4vh, 20px) min(3.4vw, 40px);
+  font-size: clamp(18px, min(2.6vw, 4.6vh), 34px);
+}
+
+/* The button symbols grow with the text. */
+.update-popup .pad,
+.update-popup .key {
+  min-width: 1.9em;
+  height: 1.9em;
+  font-size: 0.75em;
+}
+
 .error-panel {
   position: fixed;
   inset: 24px;

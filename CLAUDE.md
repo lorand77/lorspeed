@@ -156,7 +156,7 @@ src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map)
               legal.ts (loads the two texts from public/ for the menus), controlsHelp.ts (the
               Controls screen: what every button does, the device drawings), board.ts (the
               leaderboard table), prompts.ts (button prompts), credits.ts, errors.ts (the error
-              panel: errors and a lost graphics context shown on screen; short notices),
+              panel: errors and a lost graphics context shown on screen; short notices), updatePopup.ts ("The game has been updated", huge),
               style.css
 server/       Express: app.ts (the app: security headers, /health, /api, the build), index.ts
               (listens), config.ts (every setting from .env), db.ts (node:sqlite: schema and

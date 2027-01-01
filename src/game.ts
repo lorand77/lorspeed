@@ -42,6 +42,7 @@ import { SimWorld } from './sim/world.ts';
 import { racingLine } from './sim/racingLine.ts';
 import { setDeviceDescription, showError, showNotice } from './ui/errors.ts';
 import { formatTime, Hud, type FinishButton, type FinishInfo } from './ui/hud.ts';
+import { UpdatePopup } from './ui/updatePopup.ts';
 import { Menus, type AccountTab, type MenuScreen } from './ui/menus.ts';
 
 export type GameOptions = {
@@ -100,6 +101,8 @@ const PRESET_NAMES: Record<QualityName, string> = { low: 'Low', medium: 'Medium'
 const GO_SHOWN = 800;
 /** The finish screen ignores buttons this long, ms (A is also the handbrake). */
 const FINISH_BUTTONS_AFTER = 700;
+/** How long "The game has been updated" shows before the page loads itself again, ms. */
+const UPDATE_SHOWN = 2500;
 /** Behind the menus the car is settled this long before it is shown, s. */
 const SETTLE_SECONDS = 1.5;
 const HOLD: CarInput = { ...NO_INPUT, handbrake: true };
@@ -451,19 +454,29 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
    * answer normally comes in the countdown; if it comes later, the next start gets it.
    */
   let reloading = false;
+  const updatePopup = new UpdatePopup(container);
+  const loadNewVersion = (version: number, after: number) => {
+    reloading = true;
+    updatePopup.announce();
+    const params = new URLSearchParams(location.search);
+    params.delete('stage');
+    params.set('menu', 'stages');
+    params.set('updated', String(version));
+    setTimeout(() => location.replace(`${location.pathname}?${params}`), after);
+  };
   const checkVersion = async () => {
     if (options.bench || options.demoSeconds || reloading) return;
     const version = await account.newerVersion();
     // Once per version: if loading again didn't bring it (the server is just being updated), drive on.
     if (version === null || version === options.updatedTo || reloading) return;
     if (run?.phase === 'running') return;
-    reloading = true;
-    showNotice('The game has been updated. Loading the new version…');
-    const params = new URLSearchParams(location.search);
-    params.delete('stage');
-    params.set('menu', 'stages');
-    params.set('updated', String(version));
-    location.replace(`${location.pathname}?${params}`);
+    loadNewVersion(version, UPDATE_SHOWN);
+  };
+  /** At the finish: if this page is an old one, its time doesn't count. Says so, and offers to reload. */
+  const offerNewVersion = async () => {
+    const version = await account.newerVersion();
+    if (version === null || reloading || mode !== 'driving' || run?.phase !== 'finished') return;
+    updatePopup.ask(controls.device, () => loadNewVersion(version, 0));
   };
 
   /** A new run from the start line (or the test ground's start). */
@@ -669,6 +682,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
           hud.finishPlace({ kind: 'posted', rank: r.value.rank, total: r.value.total, previousRank: r.value.previousRank, near: r.value.near });
         } else {
           hud.finishPlace({ kind: 'error', text: r.error });
+          void offerNewVersion();
           // Not taken now (no connection): try again on the next start.
           if (/reached|try again/i.test(r.error)) account.keepForLater(post);
         }
@@ -676,6 +690,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     } else if (finishWho === 'guest') {
       account.useFreeRun();
       account.keepForLater(post);
+      void offerNewVersion();
       void account.wouldBe(stage.id, time).then((w) => hud.finishPlace(w ? { kind: 'would', ...w, today: dayOfDaily(stage.id) !== null } : { kind: 'error', text: 'The leaderboard can’t be reached right now.' }));
     }
   };
@@ -802,8 +817,11 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
     controls.poll();
     lap('input');
-    if (busy) {
-      // Loading a stage: nothing to press.
+    if (busy || reloading) {
+      // Loading a stage, or the page again: nothing to press.
+    } else if (updatePopup.asking) {
+      if (controls.menuPressed('confirm')) updatePopup.press(true);
+      else if (controls.menuPressed('back')) updatePopup.press(false);
     } else if (mode !== 'driving') menus.update(controls.nav(time), controls.device);
     else {
       const done = run?.phase === 'finished';
@@ -831,7 +849,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     if (controls.keyboard.wasPressed('KeyI')) info.hidden = !info.hidden;
     lap('input');
 
-    const frozen = mode === 'paused' || options.demoSeconds !== undefined || busy;
+    const frozen = mode === 'paused' || options.demoSeconds !== undefined || busy || reloading;
     const alpha = frozen ? 1 : loop.advance(dt, () => {
       ticksThisFrame++;
       tick(autopilot ? autopilot.input(session.sim.car.state) : controls.carInput(TICK_SECONDS));

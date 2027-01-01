@@ -216,6 +216,11 @@ The guest's free run of the Daily Stage:
 
 ![Finish screen, guest](images/finish-screen-guest.png)
 
+**"The game has been updated"** (2027-01-01): the one thing that must not be missed, so it covers the whole screen:
+huge accent-orange letters, an orange frame, the rest darkened (`src/ui/updatePopup.ts`).
+
+![The game has been updated](images/update-popup.png)
+
 Buttons show controller icons (A green, B red, X blue, Y yellow), or keys after keyboard use.
 
 As built in milestone 4a (no medals or replays yet):
