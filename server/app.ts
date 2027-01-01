@@ -3,6 +3,7 @@ import path from 'node:path';
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { config, ROOT } from './config.ts';
+import { createAchievements } from './achievements.ts';
 import { dailyRoutes } from './daily.ts';
 import type { Daily } from './daily.ts';
 import { openDb } from './db.ts';
@@ -99,6 +100,10 @@ export function createApp({
   const sweeper = setInterval(() => sessions.sweep(), 60 * 60 * 1000);
   sweeper.unref();
 
+  // Runs from before the achievements (or before new ones) count too.
+  const achievements = createAchievements({ db, stages, lookup: { get: (id) => stages.get(id) ?? daily?.get(id) }, log });
+  achievements.catchUp();
+
   const app = express();
   app.disable('x-powered-by');
   // Behind Caddy, the client's address is the one it forwards.
@@ -131,7 +136,8 @@ export function createApp({
   app.use('/api', requireSameOrigin(log), (req: Request, res: Response, next: NextFunction) => sessions.middleware(req, res, next));
   app.use('/api', authRoutes({ db, sessions, throttles }));
   if (daily) app.use('/api', dailyRoutes(daily));
-  app.use('/api', runRoutes({ db, stages, daily }));
+  app.use('/api', runRoutes({ db, stages, daily, achievements }));
+  app.use('/api', achievements.routes());
   app.use('/api', (_req: Request, res: Response) => void res.status(404).json({ error: 'No such request.' }));
 
   // The build's files in assets/ have their content's hash in the name, so a browser may keep

@@ -5,7 +5,7 @@
  *
  * Accounts (users) and their sessions: the cookie's token is kept only as its hash, so a copy of
  * the database holds no live session. Runs: every finished run posted; bests: each player's best
- * per stage, which the leaderboards rank.
+ * per stage, which the leaderboards rank; achievements: what each player earned (achievements.ts).
  *
  * openDb is given the file to open (":memory:" for the tests).
  */
@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS runs (
   resets INTEGER NOT NULL,
   device TEXT NOT NULL,                       -- gamepad | keyboard | tilt | touch
   gearbox TEXT NOT NULL DEFAULT 'automatic',  -- automatic | manual
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  metres INTEGER NOT NULL DEFAULT 0           -- from the start to the finish (a Daily Stage's file goes after a week)
 );
 CREATE INDEX IF NOT EXISTS idx_runs_user ON runs (user_id, stage);
 -- Each player's best run per stage: one row per player and stage, the leaderboard.
@@ -54,11 +55,21 @@ CREATE TABLE IF NOT EXISTS bests (
   PRIMARY KEY (user_id, stage)
 );
 CREATE INDEX IF NOT EXISTS idx_bests_board ON bests (stage, time_ms, set_at);
+CREATE TABLE IF NOT EXISTS achievements (
+  user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  key TEXT NOT NULL,                          -- src/achievements.ts
+  tier INTEGER NOT NULL,                      -- 1 to 3: a row for each step reached
+  earned_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, key, tier)
+);
 `;
 
 /** A leaderboard row. Equal times share a rank. */
 export type BoardRow = { user_id: number; username: string; device: string; gearbox: string; time_ms: number; rank: number };
 export type BestRow = { stage: string; time_ms: number; splits: string; device: string; gearbox: string; set_at: string };
+
+/** A run as the achievements count it; `ghost`: its drive, if it is still the player's best (only allRuns). */
+export type RunRow = { user_id: number; stage: string; time_ms: number; resets: number; gearbox: string; created_at: string; metres: number; ghost: Uint8Array | null };
 
 /** A stage's bests from active accounts, ranked; `pos` is the place in the list (ties broken by date). */
 const RANKED = `WITH ranked AS (
@@ -82,6 +93,10 @@ export function openDb(file: string) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     if (!columns.some((c) => c.name === 'gearbox')) db.exec(`ALTER TABLE ${table} ADD COLUMN gearbox TEXT NOT NULL DEFAULT 'automatic'`);
   }
+
+  // From before achievements (2027-01-01): filled in by achievements.ts.
+  const runColumns = db.prepare('PRAGMA table_info(runs)').all() as { name: string }[];
+  if (!runColumns.some((c) => c.name === 'metres')) db.exec('ALTER TABLE runs ADD COLUMN metres INTEGER NOT NULL DEFAULT 0');
 
   // From before ghosts (2026-12-26): those bests have none.
   const bestColumns = db.prepare('PRAGMA table_info(bests)').all() as { name: string }[];
@@ -114,7 +129,7 @@ export function openDb(file: string) {
     deleteSessionsOf: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     deleteExpiredSessions: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
     ping: db.prepare('SELECT 1 FROM users LIMIT 1'),
-    insertRun: db.prepare('INSERT INTO runs (user_id, stage, time_ms, splits, resets, device, gearbox) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+    insertRun: db.prepare('INSERT INTO runs (user_id, stage, time_ms, splits, resets, device, gearbox, metres) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     bestOf: db.prepare('SELECT stage, time_ms, splits, device, gearbox, set_at FROM bests WHERE user_id = ? AND stage = ?'),
     bestsOf: db.prepare('SELECT stage, time_ms, splits, device, gearbox, set_at FROM bests WHERE user_id = ?'),
     setBest: db.prepare(`INSERT INTO bests (user_id, stage, time_ms, splits, device, gearbox, set_at, ghost) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -126,6 +141,14 @@ export function openDb(file: string) {
     boardAround: db.prepare(`${RANKED}, me AS (SELECT pos FROM ranked WHERE user_id = ?)
       SELECT user_id, username, device, gearbox, time_ms, rank FROM ranked, me WHERE ranked.pos BETWEEN me.pos - ? AND me.pos + ? ORDER BY ranked.pos`),
     boardSize: db.prepare('SELECT COUNT(*) AS n FROM bests b JOIN users u ON u.id = b.user_id WHERE b.stage = ? AND u.deactivated_at IS NULL'),
+    leader: db.prepare(`${RANKED} SELECT user_id, time_ms FROM ranked ORDER BY pos LIMIT 1`),
+    runsOf: db.prepare('SELECT user_id, stage, time_ms, resets, gearbox, created_at, metres, NULL AS ghost FROM runs WHERE user_id = ? ORDER BY id'),
+    allRuns: db.prepare(`SELECT r.user_id, r.stage, r.time_ms, r.resets, r.gearbox, r.created_at, r.metres, b.ghost FROM runs r JOIN users u ON u.id = r.user_id
+      LEFT JOIN bests b ON b.user_id = r.user_id AND b.stage = r.stage AND b.time_ms = r.time_ms WHERE u.deactivated_at IS NULL ORDER BY r.id`),
+    stagesWithoutMetres: db.prepare('SELECT DISTINCT stage FROM runs WHERE metres = 0'),
+    setMetres: db.prepare('UPDATE runs SET metres = ? WHERE stage = ? AND metres = 0'),
+    addAchievement: db.prepare('INSERT OR IGNORE INTO achievements (user_id, key, tier, earned_at) VALUES (?, ?, ?, ?)'),
+    achievementsOf: db.prepare('SELECT key, tier, earned_at AS at FROM achievements WHERE user_id = ? ORDER BY earned_at, key, tier'),
     /** How many active players are faster than `time_ms` on a stage. */
     fasterThan: db.prepare('SELECT COUNT(*) AS n FROM bests b JOIN users u ON u.id = b.user_id WHERE b.stage = ? AND b.time_ms < ? AND u.deactivated_at IS NULL'),
   };
@@ -148,8 +171,8 @@ export function openDb(file: string) {
     deleteExpiredSessions: (now: string) => void s.deleteExpiredSessions.run(now),
     /** Reads a real table, so the query reaches the file (/health). */
     ping: () => void s.ping.get(),
-    insertRun: (userId: number, stage: string, timeMs: number, splits: number[], resets: number, device: string, gearbox: string) =>
-      void s.insertRun.run(userId, stage, timeMs, JSON.stringify(splits), resets, device, gearbox),
+    insertRun: (userId: number, stage: string, timeMs: number, splits: number[], resets: number, device: string, gearbox: string, metres = 0) =>
+      void s.insertRun.run(userId, stage, timeMs, JSON.stringify(splits), resets, device, gearbox, metres),
     bestOf: (userId: number, stage: string) => s.bestOf.get(userId, stage) as BestRow | undefined,
     bestsOf: (userId: number) => s.bestsOf.all(userId) as BestRow[],
     setBest: (userId: number, stage: string, timeMs: number, splits: number[], device: string, gearbox: string, ghost: Uint8Array | null = null) =>
@@ -164,6 +187,20 @@ export function openDb(file: string) {
     boardSize: (stage: string) => (s.boardSize.get(stage) as { n: number }).n,
     /** The rank a time has or would have: 1 + the players strictly faster. */
     rankOf: (stage: string, timeMs: number) => 1 + (s.fasterThan.get(stage, timeMs) as { n: number }).n,
+    /** Who is first on a stage; of two equal times, the earlier. */
+    leader: (stage: string) => (s.leader.get(stage) as { user_id: number; time_ms: number } | undefined) ?? null,
+    /** A player's runs, oldest first. */
+    runsOf: (userId: number) => s.runsOf.all(userId) as RunRow[],
+    /** Every active player's runs, oldest first. */
+    allRuns: () => s.allRuns.iterate() as Iterable<RunRow>,
+    stagesWithoutMetres: () => s.stagesWithoutMetres.all() as { stage: string }[],
+    setMetres: (stage: string, metres: number) => void s.setMetres.run(metres, stage),
+    /** False if the player had it already. */
+    addAchievement: (userId: number, key: string, tier: number, at: string) => s.addAchievement.run(userId, key, tier, at).changes > 0,
+    achievementsOf: (userId: number) => s.achievementsOf.all(userId) as { key: string; tier: number; at: string }[],
+    /** A number SQLite keeps in the file for the program: how far the achievements have caught up. */
+    version: () => (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version,
+    setVersion: (n: number) => db.exec(`PRAGMA user_version = ${Math.trunc(n)}`),
     /** For tools and tests that need SQL of their own. */
     raw: db,
     close: () => db.close(),

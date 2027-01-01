@@ -8,6 +8,7 @@
  *    everything is open and bests stay in the browser, as before accounts.
  *    There is no Daily Stage then: the server makes it.
  */
+import type { AchievementKey, Earned } from '../achievements.ts';
 import type { Device } from '../input/controls.ts';
 import type { Gearbox } from '../settings.ts';
 import { dayOf } from '../sim/daily.ts';
@@ -36,7 +37,11 @@ export type Posted = {
   previousRank: number | null;
   total: number;
   near: BoardRow[];
+  /** Achievements this run earned. */
+  earned: Earned[];
 };
+/** What the player has, and how far they are with the ones that count something. */
+export type MyAchievements = { earned: Earned[]; progress: Partial<Record<AchievementKey, number>> };
 /** An answer, or what went wrong in words for the player. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -83,6 +88,9 @@ export class Account {
   onChange: () => void = () => {};
   /** Boards fetched or being fetched: `value` once it arrived (null: it couldn't be had). */
   readonly #boards = new Map<string, { at: number; board: Promise<Board | null>; value?: Board | null }>();
+
+  /** The player's achievements, as the boards. */
+  #achievements: { at: number; value?: MyAchievements | null } | null = null;
 
   /** Who is playing: asks the server once at the start. */
   async start(): Promise<void> {
@@ -169,6 +177,7 @@ export class Account {
     this.user = null;
     this.bests = {};
     this.#boards.clear();
+    this.#achievements = null;
     this.onChange();
   }
 
@@ -177,6 +186,7 @@ export class Account {
     const result = await call<Posted>('POST', '/api/runs', run);
     if (result.ok) {
       this.#boards.delete(run.stage);
+      this.#achievements = null;
       await this.#loadBests();
       this.onChange();
     }
@@ -235,6 +245,18 @@ export class Account {
     return cached.value;
   }
 
+  /** The player's achievements (logged in), for drawing: undefined while they're on their way, null if they can't be had. */
+  achievementsNow(): MyAchievements | null | undefined {
+    const cached = this.#achievements;
+    if (cached && performance.now() - cached.at < BOARD_FRESH_MS) return cached.value;
+    const entry = (this.#achievements = { at: performance.now(), value: cached?.value });
+    void call<MyAchievements>('GET', '/api/achievements').then((r) => {
+      entry.value = r.ok ? r.value : null;
+      if (this.#achievements === entry) this.onChange();
+    });
+    return entry.value;
+  }
+
   /** The drive of the player's best on a stage (logged in), or of the fastest on its leaderboard. */
   async ghost(stageId: string, whose: 'me' | 'top'): Promise<ServerGhost | null> {
     if (!this.online || (whose === 'me' && !this.user)) return null;
@@ -252,6 +274,7 @@ export class Account {
     if (!result.ok) return result;
     this.user = result.value;
     this.#boards.clear();
+    this.#achievements = null;
     await this.#loadBests();
     this.onChange();
     return result;

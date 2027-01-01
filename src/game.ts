@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import stageIndexUrl from '../assets/stages/index.json?url';
+import { earnedText } from './achievements.ts';
 import { EngineSound } from './audio/engineSound.ts';
 import { Benchmark, FRAME_PARTS, GraphicsTimer, type FramePart } from './bench.ts';
 import { Music } from './audio/music.ts';
@@ -679,7 +680,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
       void account.post(post).then((r) => {
         if (r.ok) {
           ghosts.forgetTop(stage.id);
-          hud.finishPlace({ kind: 'posted', rank: r.value.rank, total: r.value.total, previousRank: r.value.previousRank, near: r.value.near });
+          hud.finishPlace({ kind: 'posted', rank: r.value.rank, total: r.value.total, previousRank: r.value.previousRank, near: r.value.near, earned: r.value.earned });
         } else {
           hud.finishPlace({ kind: 'error', text: r.error });
           void offerNewVersion();
@@ -735,7 +736,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   // A run that couldn't be posted last time (no connection): post it now.
   if (account.user && account.pending) {
     void account.postPending().then((p) => {
-      if (p?.result.ok) showNotice(`Your ${formatTime(p.run.time)} from last time is posted: #${p.result.value.rank} of ${p.result.value.total}.`, 6000);
+      if (p?.result.ok) showNotice(`Your ${formatTime(p.run.time)} from last time is posted: #${p.result.value.rank} of ${p.result.value.total}.${earnedText(p.result.value.earned)}`, 8000);
       else if (p && !p.result.ok && p.run.handling !== HANDLING) showNotice(`Your ${formatTime(p.run.time)} from last time couldn’t be posted: ${p.result.error}`, 8000);
     });
   }

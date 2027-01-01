@@ -231,6 +231,12 @@ the player's place with the rows around it ("#1 of 12 · up from #8"), and for a
 
 ![Finish screen, guest, milestone 4a](images/finish-4a-guest.png)
 
+**New achievements** (chosen 2027-01-01 from three mockups: a banner at the top, cards beside the result, a big
+pop-up): cards to the right of the result, with an accent left border, the step as a small bronze, silver or gold label.
+More than five at once lose their descriptions. Under 1240 px wide and on phones they are small labels under the place.
+
+![New achievements at the finish](images/finish-achievements.png)
+
 ## Menus
 
 Chosen in milestone 2 from five main-menu and two stage-select mockups (`prototype/menus/`).
@@ -246,6 +252,8 @@ a server it is dimmed.
 Under the logo, the **account chip** (milestone 4a, chosen from four mockups in
 `prototype/accounts/`): the player's initial on an accent disc, the name and "N stages driven ·
 best rank #R"; for a guest a grey person and "Log in / Sign up". It is the sidebar's first row.
+
+In a low window the eight items move closer together; under 700 px each is one line, its note on the right, as on phones.
 
 ![Main menu](images/menu-main.png)
 
@@ -268,6 +276,13 @@ The **Daily Stage** is the first card; its panel says the day and when the next 
 player's row), the same table as stage select.
 
 ![Leaderboards](images/menu-boards.png)
+
+**Achievements** (chosen 2027-01-01 from four mockups: cards, list and details, trophy wall, rally plates): cards in
+groups, three beside each other (two in a narrow window and on phones), the list scrolls. A card has an emoji, the name, what the next step takes
+and, where something is counted, a bar and "137 / 500"; three dots fill with bronze, silver and gold. Not earned: a grey icon. Secret: "❔ ???".
+How many of all at the top right, and under the item in the main menu. A guest sees them all, and a way to sign up.
+
+![Achievements](images/menu-achievements.png)
 
 **Account: one screen, two tabs** (Log in | Sign up; LB/RB switch them on a controller). The
 form on the left (fields with a hint under each, the error line, a full-width accent button),

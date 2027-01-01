@@ -3,7 +3,8 @@
  *
  *   GET  /api/version              -> { handling }              (src/sim/handling.ts)
  *   POST /api/runs  { stage, time, splits, resets, device, gearbox, handling, ghost }   (logged in)
- *     -> { improved, best: { time, splits }, previousBest, rank, previousRank, total, near }
+ *     -> { improved, best: { time, splits }, previousBest, rank, previousRank, total, near, earned }
+ *     (earned: new achievements, [{ key, tier, at }]; achievements.ts)
  *   GET  /api/bests                                           (logged in)
  *     -> { bests: { [stage]: { time, splits, rank, total } } }
  *   GET  /api/boards/:stage        -> { total, top, me, near }   (me and near only when logged in)
@@ -30,11 +31,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import type { Request, Response, Router } from 'express';
+import type { RoadFacts } from '../src/sim/driveFeats.ts';
 import { decodeGhost, ghostFits } from '../src/sim/ghost.ts';
 import { HANDLING } from '../src/sim/handling.ts';
 import type { StageData } from '../src/sim/stage.ts';
 import type { StageSummary } from '../src/sim/stageIndex.ts';
 import { dayOfDaily } from '../src/sim/daily.ts';
+import { type Achievements, metresOf } from './achievements.ts';
 import type { Daily } from './daily.ts';
 import type { BoardRow, Db } from './db.ts';
 import { requireAuth, userOf } from './auth/session.ts';
@@ -42,16 +45,17 @@ import type { Logger } from './log.ts';
 
 /**
  * What the server needs to know of a stage to check a run: how far along the road the start and the
- * checkpoints are, m, and where on the map each checkpoint is (gates).
+ * checkpoints are, m, and where on the map each checkpoint is (gates); and the road,
+ * to see how it was driven.
  */
-export type StageFacts = { id: string; name: string; start: number; checkpoints: number[]; gates: [x: number, z: number][] };
+export type StageFacts = { id: string; name: string; start: number; checkpoints: number[]; gates: [x: number, z: number][]; road: RoadFacts };
 
 export function factsOf({ id, name, start, checkpoints, road }: StageData): StageFacts {
   const gates = checkpoints.map((s): [number, number] => {
     const i = Math.min(road.points.length / 3 - 1, Math.round(s / road.spacing));
     return [road.points[i * 3], road.points[i * 3 + 2]];
   });
-  return { id, name, start, checkpoints, gates };
+  return { id, name, start, checkpoints, gates, road: { points: road.points, spacing: road.spacing, width: road.width } };
 }
 
 /** The car's top speed is about 58 m/s (210 km/h): no stretch is believable on average above this. */
@@ -117,7 +121,7 @@ export const OLD_VERSION = 'The game has been updated. Reload the page to post t
 const ms = (seconds: number) => Math.round(seconds * 1000);
 const seconds = (milliseconds: number) => milliseconds / 1000;
 
-export function runRoutes({ db, stages, daily }: { db: Db; stages: Map<string, StageFacts>; daily?: Daily }): Router {
+export function runRoutes({ db, stages, daily, achievements }: { db: Db; stages: Map<string, StageFacts>; daily?: Daily; achievements: Achievements }): Router {
   const router = express.Router();
   const all: StageLookup = { get: (id) => stages.get(id) ?? daily?.get(id) };
   const lastPost = new Map<number, number>();
@@ -174,14 +178,16 @@ export function runRoutes({ db, stages, daily }: { db: Db; stages: Map<string, S
     const result = db.tx(() => {
       const before = db.bestOf(user.id, run.stage);
       const previousRank = before ? db.rankOf(run.stage, before.time_ms) : null;
-      db.insertRun(user.id, run.stage, timeMs, splits, run.resets, run.device, gearbox);
+      const leader = db.leader(run.stage);
+      db.insertRun(user.id, run.stage, timeMs, splits, run.resets, run.device, gearbox, metresOf(all.get(run.stage)!));
       const improved = !before || timeMs < before.time_ms;
       if (improved) db.setBest(user.id, run.stage, timeMs, splits, run.device, gearbox, drive);
       const best = improved ? { time: seconds(timeMs), splits } : { time: seconds(before.time_ms), splits: JSON.parse(before.splits) as number[] };
-      return { improved, best, previousBest: before ? seconds(before.time_ms) : null, previousRank };
+      const earned = achievements.award(user.id, { rank: db.rankOf(run.stage, ms(best.time)), leader }, drive);
+      return { improved, best, previousBest: before ? seconds(before.time_ms) : null, previousRank, earned };
     });
     const bestMs = ms(result.best.time);
-    log.info('run.posted', { user: user.id, stage: run.stage, time_ms: timeMs, improved: result.improved });
+    log.info('run.posted', { user: user.id, stage: run.stage, time_ms: timeMs, improved: result.improved, ...(result.earned.length ? { earned: result.earned.map((e) => `${e.key}:${e.tier}`).join() } : {}) });
     res.json({
       ...result,
       rank: db.rankOf(run.stage, bestMs),

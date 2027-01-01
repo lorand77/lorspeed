@@ -1,6 +1,7 @@
+import { ACHIEVEMENT_GROUPS, type Achievement, ACHIEVEMENTS, describe, earnedText, TIER_NAMES } from '../achievements.ts';
 import { byTouch, type Controls, type Device, type Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
-import type { Account } from '../net/account.ts';
+import type { Account, MyAchievements } from '../net/account.ts';
 import { PAINTS, paintOf, STRIPES, stripePaintOf } from '../render/paints.ts';
 import { isBrave, needsHomeScreen } from '../phone.ts';
 import { loadBest } from '../records.ts';
@@ -14,7 +15,7 @@ import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
 import { LEGAL, LEGAL_PAGES, type LegalPage, legalPageOf, legalText, loadLegal } from './legal.ts';
 
-export type MenuScreen = 'main' | 'stages' | 'boards' | 'car' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
+export type MenuScreen = 'main' | 'stages' | 'boards' | 'achievements' | 'car' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
 /** The Your car screen's tabs. */
 const CAR_TABS = { colour: 'Colour', stripes: 'Stripes' } as const;
 type CarTab = keyof typeof CAR_TABS;
@@ -46,6 +47,7 @@ const MAIN_ITEMS = [
   { id: 'daily', label: 'Daily Stage', note: 'One new stage a day for everyone' },
   { id: 'stages', label: 'Stages', note: 'Drive any stage against your best time' },
   { id: 'boards', label: 'Leaderboards', note: 'The fastest times on every stage' },
+  { id: 'achievements', label: 'Achievements', note: 'What there is to earn on the road' },
   { id: 'car', label: 'Your car', note: 'Choose its colour and stripes' },
   CONTROLS_ITEM,
   { id: 'settings', label: 'Settings', note: 'Steering, graphics and sound' },
@@ -119,7 +121,7 @@ export class Menus {
   #screen: MenuScreen | null = null;
   /** Screens to go back to. */
   #stack: MenuScreen[] = [];
-  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, car: 0, account: 1, controls: 0, settings: 0, credits: 0, legal: 0, pause: 0 };
+  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, achievements: 0, car: 0, account: 1, controls: 0, settings: 0, credits: 0, legal: 0, pause: 0 };
   #device: Device = 'keyboard';
   #pauseLabel = '';
   /** The Controls screen's tab. */
@@ -152,7 +154,8 @@ export class Menus {
       // (Not on Your car: only a click chooses.)
       if (row && this.#screen && this.#screen !== 'car' && Number(row.dataset.i) !== this.#focus[this.#screen]) {
         this.#focus[this.#screen] = Number(row.dataset.i);
-        this.#render();
+        // (Achievements fill the screen: they don't move under the mouse.)
+        this.#render(this.#screen !== 'achievements');
       }
     });
     this.#root.addEventListener('click', (e) => {
@@ -184,7 +187,7 @@ export class Menus {
       if (target instanceof HTMLInputElement) return;
       if (target.closest('[data-confirm]')) return this.#activate();
       // Tapping a stage shows it; a setting's arrows change it.
-      if (this.#finger && (this.#screen === 'stages' || this.#screen === 'boards' || this.#screen === 'settings')) return;
+      if (this.#finger && (this.#screen === 'stages' || this.#screen === 'boards' || this.#screen === 'achievements' || this.#screen === 'settings')) return;
       if (row && this.#screen === 'car') return this.#chooseCard(Number(row.dataset.i));
       if (row) this.#activate();
     });
@@ -268,6 +271,7 @@ export class Menus {
     }
     if (this.#screen === 'car' && (nav.prevTab || nav.nextTab)) return this.#setCarTab(nav.prevTab ? 'colour' : 'stripes');
     if (this.#screen === 'car' && (nav.up || nav.down || nav.left || nav.right)) return this.#moveCard(nav);
+    if (this.#screen === 'achievements' && (nav.up || nav.down || nav.left || nav.right)) return this.#moveAchievement(nav);
     const count = this.#count();
     const f = this.#focus[this.#screen];
     if (nav.up && count > 0) this.#setFocus((f - 1 + count) % count);
@@ -404,6 +408,10 @@ export class Menus {
         }
         return;
       }
+      case 'achievements':
+        if (!this.#account.guest) return;
+        this.#openForm('signup');
+        return this.#go('account');
       case 'car':
         return this.#back(); // it is painted already
       case 'account':
@@ -468,7 +476,8 @@ export class Menus {
     return `<div class="prompts">${items.join('')}</div>`;
   }
 
-  #render(): void {
+  /** `follow`: a list scrolls to its focused row. */
+  #render(follow = !this.#finger): void {
     const screen = this.#screen;
     if (!screen) return;
     this.#listStages();
@@ -481,6 +490,7 @@ export class Menus {
     if (screen === 'main' || screen === 'pause') this.#root.innerHTML = this.#sidebar(screen);
     else if (screen === 'stages') this.#root.innerHTML = this.#stageSelect();
     else if (screen === 'boards') this.#root.innerHTML = this.#boards();
+    else if (screen === 'achievements') this.#root.innerHTML = this.#achievementsScreen();
     else if (screen === 'car') this.#root.innerHTML = this.#carScreen();
     else if (screen === 'account') this.#root.innerHTML = this.#accountScreen();
     else if (screen === 'controls') this.#root.innerHTML = this.#controlsScreen();
@@ -488,7 +498,7 @@ export class Menus {
     else if (screen === 'legal') this.#root.innerHTML = this.#legalScreen();
     else this.#root.innerHTML = this.#credits();
     this.#root.querySelectorAll('.scrolls').forEach((e, i) => (e.scrollTop = scrolled[i] ?? 0));
-    if (!this.#finger) this.#root.querySelector('.scrolls .focus')?.scrollIntoView({ block: 'nearest' });
+    if (follow) this.#root.querySelector('.scrolls .focus')?.scrollIntoView({ block: 'nearest' });
     // The password goes back into its field as a value, never into the HTML.
     const password = this.#field('password');
     if (password) password.value = this.#form.password;
@@ -518,7 +528,7 @@ export class Menus {
         const daily = item.id === 'daily';
         const off = daily && !this.#account.daily;
         return `<div class="item${i === focus ? ' focus' : ''}${off ? ' off' : ''}" data-i="${i}">
-          <div class="label">${item.label}</div><div class="note">${daily ? this.#dailyNote(item.note) : item.note}</div></div>`;
+          <div class="label">${item.label}</div><div class="note">${daily ? this.#dailyNote(item.note) : item.id === 'achievements' ? this.#achievementsNote(item.note) : item.note}</div></div>`;
       })
       .join('');
     const chip = main ? this.#chip(focus === 0) : '';
@@ -571,6 +581,12 @@ export class Menus {
     // Phones have no room for the words in .long (style.css).
     if (daily) return `<span class="long">Today: </span>${esc(daily.stage.name)}, ${esc(daily.stage.region)} · new <span class="long">stage </span>in ${timeLeft(daily.endsAt)}`;
     return online ? `${note}. Today’s is on its way…` : 'Needs the game’s server';
+  }
+
+  /** Under "Achievements" in the main menu: how many the player has. */
+  #achievementsNote(note: string): string {
+    const mine = this.#account.user && this.#account.achievementsNow();
+    return mine ? `${countOf(mine)} of ${ACHIEVEMENTS.length} earned` : note;
   }
 
   /** What the lists call a stage: today's is "Daily Stage" (its place name is in the panel). */
@@ -657,6 +673,47 @@ export class Menus {
       <div class="list boards-list scrolls">${list}</div>
       <div class="detail panel board-detail scrolls"><div class="board-head"><div class="title">${esc(s.name)}</div><div class="note">${dayOfDaily(s.id) ? 'Today’s top 10' : 'Top 10'}${a.user ? ' · and you' : ''}</div></div>${this.#boardOf(s, 10)}</div>
       <div class="foot">${this.#prompts([this.#drivePrompt(s, 'Drive this stage'), BACK])}</div>`;
+  }
+
+  /** Achievements (mockup A): cards in groups, each with its next step and how far the player is. */
+  #achievementsScreen(): string {
+    const a = this.#account;
+    const mine = a.user ? a.achievementsNow() : null;
+    const card = (one: (typeof ACHIEVEMENTS)[number], i: number) => {
+      const have = Math.max(0, ...(mine?.earned ?? []).filter((e) => e.key === one.key).map((e) => e.tier));
+      const hidden = one.secret && !have;
+      const steps = one.tiers?.length ?? 1;
+      const next = Math.min(have + 1, steps);
+      const needed = one.tiers ? one.tiers[next - 1] : one.n;
+      const number = mine?.progress[one.key];
+      const dots = one.tiers ? `<span class="steps">${TIER_NAMES.map((name, t) => `<i${t < have ? ` class="${name.toLowerCase()}"` : ''}></i>`).join('')}</span>` : '';
+      const counting = have < steps && number !== undefined && needed !== undefined;
+      const bar = counting ? `<div class="bar"><div style="width:${Math.min(100, (number / needed) * 100).toFixed(0)}%"></div></div>` : '';
+      return `<div class="feat${have ? '' : ' not'}${i === this.#focus.achievements ? ' focus' : ''}" data-i="${i}"><span class="icon">${hidden ? '❔' : one.icon}</span>
+        <div><div class="name">${hidden ? '???' : one.name}${dots}${counting ? `<span class="num">${number} / ${needed.toLocaleString('en')}</span>` : ''}</div>
+          <div class="note">${hidden ? 'A secret. Earn it to see what it is.' : describe(one, next)}</div>${bar}</div></div>`;
+    };
+    const groups = (Object.keys(ACHIEVEMENT_GROUPS) as Achievement['group'][]).map((group) => {
+      const cards = ACHIEVEMENTS.map((one, i) => (one.group === group ? card(one, i) : '')).join('');
+      return `<div class="lbl">${ACHIEVEMENT_GROUPS[group]}</div><div class="cards">${cards}</div>`;
+    });
+    let count = `<b class="num">${ACHIEVEMENTS.length}</b> to earn`;
+    if (!a.online) count = 'Need the game’s server';
+    else if (a.user) count = mine ? `<b class="num">${countOf(mine)}</b> of ${ACHIEVEMENTS.length}` : mine === null ? 'Yours can’t be loaded right now' : 'Loading yours…';
+    const prompts: Prompt[] = [{ pad: 'dpad', key: '← ↑ ↓ →', label: 'Choose' }, ...(a.guest ? [{ ...SELECT, tap: true as const, label: 'Sign up to earn them' }] : []), BACK];
+    return `${this.#header(a.user ? esc(a.user.username) : '', 'Achievements')}<div class="count">${count}</div>
+      <div class="feats scrolls">${groups.join('')}</div>
+      <div class="foot">${this.#prompts(prompts)}</div>`;
+  }
+
+  /** The d-pad on the achievements: left and right through all of them, up and down by rows, also into the next group. */
+  #moveAchievement(nav: Nav): void {
+    const at = this.#focus.achievements;
+    if (nav.left || nav.right) return this.#setFocus(Math.min(ACHIEVEMENTS.length - 1, Math.max(0, at + (nav.left ? -1 : 1))));
+    const rows = this.#cardGrids().flatMap(({ cards, columns }) => cards.flatMap((_, n) => (n % columns ? [] : [cards.slice(n, n + columns)])));
+    const row = rows.findIndex((r) => r.includes(at));
+    const to = rows[row + (nav.up ? -1 : 1)];
+    if (to) this.#setFocus(to[Math.min(rows[row].indexOf(at), to.length - 1)]);
   }
 
   /** The account screen (mockup C): log in or sign up with what an account gives; or who is logged in. */
@@ -775,7 +832,7 @@ export class Menus {
     else if (posted.result.ok) {
       const id = posted.run.stage;
       const name = dayOfDaily(id) ? 'the Daily Stage' : (this.#fixed.find((s) => s.id === id)?.name ?? id);
-      showNotice(`${welcome} Your ${formatTime(posted.run.time)} on ${name} is posted: #${posted.result.value.rank} of ${posted.result.value.total}.`, 8000);
+      showNotice(`${welcome} Your ${formatTime(posted.run.time)} on ${name} is posted: #${posted.result.value.rank} of ${posted.result.value.total}.${earnedText(posted.result.value.earned)}`, 8000);
     } else showNotice(`${welcome} Your free run couldn’t be posted: ${posted.result.error}`, 8000);
     if (this.#screen === 'account') this.#back();
   }
@@ -962,12 +1019,17 @@ export class Menus {
     this.#setFocus(i);
   }
 
-  /** The d-pad on the cards, however many the screen has beside each other; up and down also go between the designs and their colours. */
-  #moveCard(nav: Nav): void {
-    const grids = [...this.#root.querySelectorAll<HTMLElement>('.cards')].map((grid) => ({
+  /** The screen's grids of cards, and how many each has beside each other. */
+  #cardGrids(): { cards: number[]; columns: number }[] {
+    return [...this.#root.querySelectorAll<HTMLElement>('.cards')].map((grid) => ({
       cards: [...grid.children].map((card) => Number((card as HTMLElement).dataset.i)),
       columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
     }));
+  }
+
+  /** The d-pad on the cards, however many the screen has beside each other; up and down also go between the designs and their colours. */
+  #moveCard(nav: Nav): void {
+    const grids = this.#cardGrids();
     const at = grids.findIndex((g) => g.cards.includes(this.#focus.car));
     if (at < 0) return;
     const { cards, columns } = grids[at];
@@ -1022,6 +1084,9 @@ export class Menus {
     return `<div class="shade"></div><div class="header"><div class="lbl">${small}</div><div class="title">${big}</div></div>`;
   }
 }
+
+/** How many achievements a player has, whatever their step. */
+const countOf = (mine: MyAchievements) => new Set(mine.earned.map((e) => e.key)).size;
 
 /** How far one press of up or down scrolls the Terms & Privacy texts, px. */
 const LEGAL_STEP = 140;

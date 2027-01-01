@@ -261,6 +261,18 @@ there too. The I key (information line) is left out: it is for development.
   already on the leaderboards stay. *(Rejected: only refusing, which costs players their runs; only reloading, which
   pages already open can't do; a leaderboard per version, kept in mind for a change that makes the car clearly
   faster or slower; driving every run again on the server.)*
+- **Achievements (chosen 2027-01-01):** 22, in seven kinds: Daily Stage, clean driving, milestones, places, leaderboards,
+  style and three secret ones. `src/achievements.ts` lists them; four have steps (bronze, silver, gold). They need an
+  account; pictures in look.md.
+  - **The server decides** (`server/achievements.ts`), from the runs it keeps and, for style, from the recorded drive
+    (`src/sim/driveFeats.ts`: top speed, slides, wheels off the asphalt); the page claims nothing. After every posted run it goes
+    through the player's runs again.
+  - **Runs from before count too**, with their own dates: gone through once at the first start (raise `AWARDS_VERSION` when
+    the list gains something old runs could have earned). Style then only from the bests, whose drives are kept.
+  - Nothing earned is ever taken away. **No minimum number of drivers** for the leaderboard ones: there are too few
+    players for one, so the first on a stage gets Top Ten, Podium and King of the Hill at once. Giant Slayer needs somebody to beat.
+  - Flat Out (200 km/h) and Sideways (30° for 1.5 s) were set by trying them with the real car.
+  - For the manual gearbox: Man Over Machine, beating your own automatic best. *(Not chosen: 5, 25 and 100 manual runs.)*
 - **Ghosts** are recorded as the car's **position and rotation 10 times a second** (about 12 KB for
   a 90 s run, `src/sim/ghost.ts`). They play back the same in every browser, and old ones stay right
   when the handling changes. *(Rejected: driving the recorded inputs again: a second simulation to

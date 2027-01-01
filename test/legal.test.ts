@@ -71,14 +71,16 @@ test('the database keeps nothing about a player that the policy leaves out, and 
     // Something new here? Say so in public/privacy.html, then add it.
     assert.deepEqual(columns('users'), ['id', 'username', 'password_hash', 'created_at', 'deactivated_at']);
     assert.deepEqual(columns('sessions'), ['token_hash', 'user_id', 'created_at', 'expires_at']);
-    assert.deepEqual(columns('runs'), ['id', 'user_id', 'stage', 'time_ms', 'splits', 'resets', 'device', 'gearbox', 'created_at']);
+    assert.deepEqual(columns('runs'), ['id', 'user_id', 'stage', 'time_ms', 'splits', 'resets', 'device', 'gearbox', 'created_at', 'metres']);
     assert.deepEqual(columns('bests'), ['user_id', 'stage', 'time_ms', 'splits', 'device', 'gearbox', 'set_at', 'ghost']);
+    assert.deepEqual(columns('achievements'), ['user_id', 'key', 'tier', 'earned_at']);
     const tables = (raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map((t) => t.name);
-    assert.deepEqual(tables, ['bests', 'runs', 'sessions', 'users']);
+    assert.deepEqual(tables, ['achievements', 'bests', 'runs', 'sessions', 'users']);
 
     const { id } = (await s.post('/api/register', { username: 'Gravel', password: 'secret1' })).body as { id: number };
     s.db.insertRun(id, 'tuscany-1', 90_000, [90], 0, 'tilt', 'automatic');
     s.db.setBest(id, 'tuscany-1', 90_000, [90], 'tilt', 'automatic', new Uint8Array(8));
+    s.db.addAchievement(id, 'spotless', 1, '2027-01-01T12:00:00Z');
     deleteAccount(s.db, 'Gravel');
     for (const table of tables) assert.equal((raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n, 0, table);
   }));

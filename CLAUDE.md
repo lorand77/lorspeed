@@ -109,7 +109,7 @@ Folders not created yet are marked *(later)*.
 index.html    the page Vite serves and builds; loads src/main.ts
 src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2 drives it
               straight away (test: the test ground; daily: the Daily Stage, needs npm start), ?debug=1 (information line, I toggles
-              it); for screenshots ?menu=stages|boards|car|account|controls|settings|credits|legal|pause, ?demo=20&cam=bonnet
+              it); for screenshots ?menu=stages|boards|achievements|car|account|controls|settings|credits|legal|pause, ?demo=20&cam=bonnet
               (drive 20 s instantly before the first frame, the autopilot on stages; &hb=3
               pulls the handbrake after 3 s on the test ground), &eye=x,y,z&at=x,y,z (a fixed
               camera, for looking at scenery); ?bench=1 or ?bench=tuscany-2 (the autopilot
@@ -119,6 +119,7 @@ src/main.ts   entry point; reads URL options: none = main menu; ?stage=tuscany-2
 src/game.ts   glue: menus or driving; loads and swaps stages in place, creates sim, views,
               controls, HUD, applies settings, vibration; the frame loop
 src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now);
+src/achievements.ts  the achievements: names, icons, what each takes (the server and the game use it);
 src/ghosts.ts  which ghost to race: your best or the leaderboard's #1;
 src/bench.ts  the benchmark mode's measurements (?bench=1); src/wakeLock.ts  keeps the screen
               awake while driving
@@ -129,7 +130,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               drivetrain.ts (engine, automatic and manual gearbox), world.ts (SimWorld: tick, restart,
               reset), ground.ts (shapes the physics is built from), stage.ts (stage file,
               road queries, terrain heights), stageIndex.ts (summaries for stage select),
-              run.ts (countdown, clock, checkpoints, resets), ghost.ts (a drive recorded, as text, played back), autopilot.ts (simple driver
+              run.ts (countdown, clock, checkpoints, resets), ghost.ts (a drive recorded, as text, played back), driveFeats.ts (what happened in a recorded drive: top speed, slides, for the achievements), autopilot.ts (simple driver
               for tests and demos; a brisk pace for the cut check), racingLine.ts (the fastest way through the bends, and its speeds), gripLimit.ts (the most steering the tyres can use, for the steering dot), scenery.ts (the stage file's scenery: sizes, colliders,
               fields), lands.ts (the kinds of landscape and their sun; a region can have several), buttes.ts (Monument Valley's rocks as shapes),
               fins.ts (Arches' walls, arches and balanced rocks), spires.ts (Bryce Canyon's spires),
@@ -152,7 +153,7 @@ src/audio/    engineSound.ts (pitch follows rpm, mix follows load), worldSound.t
 src/net/      account.ts (the player's account, posting runs, leaderboards: talks to /api;
               logged in, guest or offline)
 src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map), menus.ts (main with the account chip,
-              stage select, leaderboards, your car, account, controls, settings, credits, terms & privacy, pause),
+              stage select, leaderboards, achievements, your car, account, controls, settings, credits, terms & privacy, pause),
               legal.ts (loads the two texts from public/ for the menus), controlsHelp.ts (the
               Controls screen: what every button does, the device drawings), board.ts (the
               leaderboard table), prompts.ts (button prompts), credits.ts, errors.ts (the error
@@ -163,7 +164,7 @@ server/       Express: app.ts (the app: security headers, /health, /api, the bui
               statements), log.ts, health.ts, accounts.ts (the owner's account actions),
               auth/ (sign-up and log-in routes, sessions, password hashing, throttles,
               same-origin check, username policy; from LorConquest), runs.ts (posted
-              runs, plausibility check, leaderboards), daily.ts (the Daily Stage: has it made, hands it out)
+              runs, plausibility check, leaderboards), achievements.ts (who earned what, from the stored runs), daily.ts (the Daily Stage: has it made, hands it out)
 tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges), billboards.py (draws the billboards),
               makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
               scenery.ts places the scenery, desert.ts Monument Valley's, arches.ts Arches', bryce.ts Bryce Canyon's land and spires, cuts.ts checks that cutting across the grass

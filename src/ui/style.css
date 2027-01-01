@@ -1592,6 +1592,141 @@ canvas {
   }
 }
 
+/* Achievements (mockup A): cards in groups, the whole width. */
+.menus .count {
+  position: absolute;
+  right: 72px;
+  top: 72px;
+  font-size: 18px;
+  font-weight: 600;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.menus .count .num {
+  font-size: 30px;
+}
+
+.menus .feats {
+  position: absolute;
+  left: 72px;
+  right: 72px;
+  top: 132px;
+  bottom: 92px;
+  max-width: 1400px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.55) transparent;
+}
+
+.menus .feats .cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 7px 8px 14px 0;
+}
+
+.menus .feat {
+  display: flex;
+  gap: 13px;
+  padding: 11px 14px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: rgba(12, 16, 22, 0.66);
+  /* Its group's name stays in view too. */
+  scroll-margin-top: 30px;
+}
+
+.menus .feat.focus {
+  border-color: var(--accent);
+}
+
+.menus .feat > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.menus .feat .icon {
+  font-size: 32px;
+  line-height: 1.15;
+}
+
+.menus .feat .name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.menus .feat .name .num {
+  margin-left: auto;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.menus .feat .note {
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.menus .feat.not .icon {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.menus .feat.not .name {
+  opacity: 0.75;
+}
+
+.menus .steps {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+}
+
+.menus .steps i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.menus .steps .bronze,
+.earned .bronze {
+  background: #d08a4e;
+}
+
+.menus .steps .silver,
+.earned .silver {
+  background: #cfd6de;
+}
+
+.menus .steps .gold,
+.earned .gold {
+  background: #ffc93c;
+}
+
+.menus .feat .bar {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.menus .feat .bar div {
+  height: 100%;
+  background: var(--accent);
+}
+
+@media (max-width: 1000px) {
+  .menus .feats .cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 /* Terms & Privacy: one page of text, a comfortable line long. */
 .menus .legal {
   position: absolute;
@@ -2065,6 +2200,112 @@ button.btn {
   color: #ff8a7a;
 }
 
+/* New achievements at the finish: cards beside the result (640 px wide, in the middle). */
+.earned.beside {
+  position: absolute;
+  left: calc(50% + 338px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(320px, 50vw - 360px);
+  text-shadow: none;
+}
+
+.earned .lbl {
+  margin-bottom: 10px;
+  color: var(--accent);
+  opacity: 1;
+}
+
+.earned.beside .lbl {
+  text-shadow: 0 1px 5px #000;
+}
+
+.earned .one {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.earned.beside .one {
+  margin-top: 10px;
+  padding: 13px 14px;
+  border-left: 5px solid var(--accent);
+  border-radius: 12px;
+  background: rgba(12, 16, 22, 0.9);
+}
+
+.earned.beside .icon {
+  font-size: 36px;
+  line-height: 1.1;
+}
+
+.earned b {
+  font-size: 16px;
+}
+
+.earned i {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: #1a1200;
+  font: 700 13px 'Barlow Semi Condensed', system-ui, sans-serif;
+}
+
+.earned.beside .note {
+  margin-top: 2px;
+}
+
+.earned.many .one {
+  margin-top: 6px;
+  padding: 6px 14px;
+}
+
+.earned.many .icon {
+  font-size: 24px;
+}
+
+.earned.many .note {
+  display: none;
+}
+
+/* No room beside the result: small ones in it, under the place. */
+.earned.inside {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.earned.inside .lbl {
+  margin: 0 4px 0 0;
+}
+
+.earned.inside .one {
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.earned.inside b {
+  font-size: 14px;
+}
+
+.earned.inside .note {
+  display: none;
+}
+
+@media (max-width: 1239px), (max-height: 500px) {
+  .earned.beside {
+    display: none;
+  }
+
+  .earned.inside {
+    display: flex;
+  }
+}
+
 /* On an iPhone, over the scene beside the main menu: how to get a full screen. */
 .home-hint {
   position: absolute;
@@ -2087,30 +2328,20 @@ button.btn {
   }
 }
 
-/* A low window (720p, a small laptop's browser): the main menu's rows closer together. */
-@media (min-height: 501px) and (max-height: 800px) {
+/* The main menu's eight rows: closer together in a lower window (720p, a small laptop's browser)… */
+@media (min-height: 501px) and (max-height: 950px) {
   .sidebar.with-chip .item {
-    padding: 6px 40px;
+    padding: 9px 40px;
   }
 }
 
-@media (min-height: 501px) and (max-height: 700px) {
-  .menus-settings .settings-list {
-    top: 114px;
-  }
-
-  .menus-settings .setting {
-    row-gap: 2px;
-    margin-bottom: 2px;
-    padding: 1px 16px;
-  }
-
+@media (min-height: 501px) and (max-height: 840px) {
   .sidebar.with-chip {
     padding-top: 24px;
   }
 
   .sidebar.with-chip .item {
-    padding: 7px 40px;
+    padding: 5px 40px;
   }
 
   .sidebar.with-chip .foot {
@@ -2122,15 +2353,44 @@ button.btn {
   }
 }
 
-@media (min-height: 501px) and (max-height: 665px) {
+/* … and in a very low one a line each, as on phones. */
+@media (min-height: 501px) and (max-height: 700px) {
   .sidebar.with-chip .item {
-    padding: 3px 40px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 5px 28px 5px 40px;
+  }
+
+  .sidebar.with-chip .item .long {
+    display: none;
+  }
+
+  .sidebar.with-chip .item .note {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 12px;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .menus-settings .settings-list {
+    top: 114px;
+  }
+
+  .menus-settings .setting {
+    row-gap: 2px;
+    margin-bottom: 2px;
+    padding: 1px 16px;
   }
 }
 
-@media (min-height: 501px) and (max-height: 605px) {
+@media (min-height: 501px) and (max-height: 560px) {
   .sidebar.with-chip .item {
-    padding: 0 40px;
+    padding: 2px 28px 2px 40px;
   }
 }
 
@@ -2456,6 +2716,45 @@ button.btn {
 
   .menus .credits .columns {
     columns: 1;
+  }
+
+  .menus .count {
+    right: calc(var(--right) + 96px);
+    top: 20px;
+    font-size: 15px;
+  }
+
+  .menus .count .num {
+    font-size: 20px;
+  }
+
+  .menus .feats {
+    left: var(--left);
+    right: var(--right);
+    top: 58px;
+    bottom: 10px;
+  }
+
+  .menus .feats .cards {
+    gap: 8px;
+    margin: 6px 0 10px;
+  }
+
+  .menus .feat {
+    gap: 10px;
+    padding: 7px 12px;
+  }
+
+  .menus .feat .icon {
+    font-size: 26px;
+  }
+
+  .menus .feat .name {
+    font-size: 15px;
+  }
+
+  .menus .feat .note {
+    font-size: 12px;
   }
 
   .menus .paint-row {

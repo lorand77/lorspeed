@@ -1,3 +1,4 @@
+import { ACHIEVEMENT, describe, type Earned, TIER_NAMES } from '../achievements.ts';
 import type { Device } from '../input/controls.ts';
 import type { BoardRow } from '../net/account.ts';
 import { OFF } from '../render/switches.ts';
@@ -39,7 +40,7 @@ export type FinishInfo = {
 
 /** The leaderboard part of the finish screen, once the server answered. */
 export type FinishPlace =
-  | { kind: 'posted'; rank: number; total: number; previousRank: number | null; near: BoardRow[] }
+  | { kind: 'posted'; rank: number; total: number; previousRank: number | null; near: BoardRow[]; earned: Earned[] }
   | { kind: 'would'; rank: number; total: number; today: boolean }
   | { kind: 'error'; text: string };
 
@@ -228,7 +229,22 @@ export class Hud {
     else {
       const moved = place.previousRank !== null && place.previousRank > place.rank ? ` · up from #${place.previousRank}` : '';
       box.innerHTML = `<div class="row"><span>Your place</span><span><b>#${place.rank}</b> <span class="dim">of ${place.total}${moved}</span></span></div>${nearTable(place.near)}`;
+      if (place.earned.length) this.#showEarned(box, place.earned);
     }
+  }
+
+  /** New achievements: cards beside the result; where there is no room for them (style.css), small ones in it. */
+  #showEarned(box: HTMLElement, earned: Earned[]): void {
+    const label = `<div class="lbl">${earned.length > 1 ? `${earned.length} achievements` : 'Achievement'}</div>`;
+    const cards = earned.map(({ key, tier }) => {
+      const a = ACHIEVEMENT[key];
+      const step = a.tiers ? ` <i class="${TIER_NAMES[tier - 1].toLowerCase()}">${TIER_NAMES[tier - 1]}</i>` : '';
+      return `<div class="one"><span class="icon">${a.icon}</span><div><b>${a.name}</b>${step}<div class="note">${describe(a, tier)}</div></div></div>`;
+    });
+    const html = label + cards.join('');
+    box.insertAdjacentHTML('beforeend', `<div class="earned inside">${html}</div>`);
+    // Many at once (a first drive): without what each took, so they all fit.
+    this.#finish.insertAdjacentHTML('beforeend', `<div class="earned beside${earned.length > 5 ? ' many' : ''}">${html}</div>`);
   }
 
   /** The benchmark's results (?bench=1) in the finish screen's card, with its buttons. */
