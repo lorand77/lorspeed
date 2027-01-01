@@ -1,143 +1,49 @@
 # LorSpeed: Setup
 
-LorSpeed is developed directly on an **Ubuntu server** (no dev container). Milestone 0 adds the
-project's own commands here; milestone 4a adds putting it online.
+LorSpeed is developed in an Ubuntu VM. How that is set up is in
+[lorvm](https://github.com/lorand77/lorvm); here is what LorSpeed itself needs, and how it is put
+online.
 
 ## The package rule: nothing younger than 7 days
 
-npm is configured to **only install package versions published at least 7 days ago**
-(`min-release-age=7`). This protects against freshly published malicious versions. **Never work
-around it**:
+npm and pip only install versions published at least 7 days ago. **Never work around it**:
+[lorvm, packages.md](https://github.com/lorand77/lorvm/blob/main/docs/packages.md) has the whole rule.
 
-- no `--min-release-age=0`, no `--before=<date>`, no `min-release-age-exclude` entries;
-- no `npm_config_*` environment overrides of these settings;
-- no installing from git URLs, tarballs or other registries to get a newer version;
-- if a package version is too new, wait, or use an older version.
+In LorSpeed:
 
-Exact versions, like LorChess and LorConquest: no `^` or `~` in `package.json`
-(`save-exact=true` does this), and `package-lock.json` is committed, with an integrity hash for
-every package, including the indirect ones.
-
-Supply-chain attacks mostly come through **npm and pip**: anyone can publish there, and a hijacked
-maintainer account can push a malicious version within minutes. That is what the rules guard:
-
-| Way in | Protection |
-|---|---|
-| npm packages and everything they depend on | 7-day age (`min-release-age=7`), Socket scan, install scripts off, exact versions, **committed `package-lock.json`** |
-| `npx` | same settings; only used for tools already in `node_modules` |
-| pip packages and their dependencies | 7-day age (`uploaded-prior-to = P7D`), wheels only (no build scripts) |
-| Playwright's Chromium | one fixed build per Playwright version |
-| **The production server** | **`npm ci --ignore-scripts`**: installs exactly the committed lockfile and checks every package against its integrity hash, so the age rule is not needed for it. Never `npm install`, `npm update`, `npm audit fix` or `npx` of something not installed there (as in LorChess's operations doc). Global tools (pm2, Socket CLI) **do** pick versions: set `min-release-age=7` on the server too, or pin them (`npm install -g pm2@<exact version>`), never `@latest` |
-| **Code loaded at runtime from a CDN** | **not allowed in the game**: everything is bundled from npm, no `<script src="https://…">`. (`prototype/` loads a pinned old Three.js from jsDelivr; it is a local throwaway.) |
-| New packages, Vite plugins | ask first; the plan needs only `three`, `@dimforge/rapier3d-compat`, `express`, `typescript`, `vite`, plus the type-only `@types/three`, `@types/express`, `@types/node` (approved in milestone 0) |
-
-Not covered by a cool-off, and fine: **apt packages** from Ubuntu and other official signed
-repositories (Node.js from NodeSource, Caddy in production, Chromium's libraries), pip's one-time
-bootstrap below (an exact, older pip), and **assets** (models, textures, fonts: data, not code).
+- **Its packages:** `three`, `@dimforge/rapier3d-compat` and `express`; for development
+  `typescript`, `vite` and the type-only `@types/three`, `@types/express`, `@types/node`. **Ask
+  before adding one**, Vite plugins too.
+- **None needs its install script:** Vite's and TypeScript 7's native parts come as ordinary
+  platform packages. If a package ever fails because its script didn't run, stop and ask.
+- **Exact versions:** no `^` or `~` in `package.json`, and `package-lock.json` is committed.
+- **The project's `.npmrc`** repeats `ignore-scripts`, `save-exact` and `min-release-age=7`, so the
+  rules hold even on a machine without the global settings.
+- **No `npx` in this repo.** It lives on a VMware shared folder, which can't make symlinks, so
+  `.npmrc` sets `bin-links=false` and `node_modules/.bin` stays empty: `npx tsc` would download an
+  unrelated `tsc` package. The npm scripts call the tools directly
+  (`node node_modules/typescript/bin/tsc`), so use `npm run typecheck`, `npm run dev`, and so on.
+- **No code from a CDN in the game:** everything is bundled from npm. (`prototype/` loads a pinned
+  old Three.js from jsDelivr; it is a local throwaway.)
+- **On the production server** only `npm ci --ignore-scripts`: exactly the lockfile.
 
 ## Server setup (once)
 
-Node 24 from NodeSource, npm's safety settings, and the Socket wrapper:
-
-```sh
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-npm config set ignore-scripts true     # packages may not run install scripts
-npm config set save-exact true         # package.json gets exact versions
-npm config set min-release-age=7       # only versions at least 7 days old
-
-npm config set prefix ~/.npm-global    # global packages without sudo
-echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc
-
-# open a new terminal
-
-npm install -g @socketsecurity/cli
-
-cat >> ~/.bashrc <<'EOF'
-
-# Socket only for commands that add packages (its npm breaks audit, rebuild, test)
-npm() {
-  case "$1" in
-    install|i|in|ins|add|update|up|upgrade|ci|clean-install|ic) socket npm "$@" ;;
-    *) command npm "$@" ;;
-  esac
-}
-alias npx="socket npx"
-EOF
-```
-
-What this means for the project:
-
-- `npm install` goes through **Socket**, which checks packages for supply-chain risks first.
-  The wrapper lives in `.bashrc`, so only interactive shells have it: scripts and Claude's shell
-  call `socket npm install …` directly.
-- **Install scripts don't run** (`ignore-scripts`). LorSpeed's packages (`three`,
-  `@dimforge/rapier3d-compat`, `express`, `typescript`, `vite`, and the type-only `@types/three`,
-  `@types/express`, `@types/node`) don't need theirs. Vite's and TypeScript 7's native parts come
-  as ordinary platform packages. If a package ever fails because its script didn't run, **stop
-  and ask** before running `npm rebuild` or allowing scripts.
-- **No `npx` in this repo.** The repo lives on a VMware shared folder (`~/shares`, `vmhgfs`),
-  which can't make symlinks, so the project's `.npmrc` sets `bin-links=false` and
-  `node_modules/.bin` stays empty. `npx tsc` would then not find the local TypeScript and would
-  try to download an unrelated `tsc` package instead. The npm scripts call the tools directly
-  (`node node_modules/typescript/bin/tsc`), so use `npm run typecheck`, `npm run dev`, and so on.
-- The project's `.npmrc` repeats `ignore-scripts`, `save-exact` and `min-release-age=7`, so the
-  rules hold even on a machine without the global settings.
+Node 24, npm's safety settings and Socket:
+[lorvm, setup.md, step 6](https://github.com/lorand77/lorvm/blob/main/docs/setup.md#6-node-npm-and-socket).
 
 ### Python and pip (already set up)
 
-pip comes from a pinned wheel, not from apt, and is configured with the same 7-day rule:
-
-```sh
-sudo apt-get update
-sudo apt-get install -y python3 python3-venv        # do NOT install python3-pip
-
-mkdir -p ~/.config/pip
-cat > ~/.config/pip/pip.conf <<'EOF'
-[global]
-# Ignore package versions uploaded in the last 7 days (needs pip >= 26.1)
-uploaded-prior-to = P7D
-# Never build from source: no setup.py / build scripts run at install time
-only-binary = :all:
-# Allow `pip install --user` despite Ubuntu's PEP 668 marker (CLAUDE.md: apt first, pip --user second)
-break-system-packages = true
-EOF
-
-python3 -m venv /tmp/pipboot
-/tmp/pipboot/bin/pip download --no-deps --only-binary :all: -d /tmp/pipboot/w "pip==26.3"
-python3 /tmp/pipboot/w/pip-26.3-py3-none-any.whl/pip install --user /tmp/pipboot/w/pip-26.3-py3-none-any.whl
-rm -rf /tmp/pipboot
-
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
-```
-
-The same "never work around it" list applies to pip: no `--uploaded-prior-to` overrides, no
-`--no-binary`, no `PIP_*` environment overrides.
+[lorvm, setup.md, step 7](https://github.com/lorand77/lorvm/blob/main/docs/setup.md#7-pip).
 
 ### Playwright (screenshots), already installed
 
-LorSpeed uses the server's **Python** Playwright with its headless Chromium, not the npm package:
+[lorvm, setup.md, step 8](https://github.com/lorand77/lorvm/blob/main/docs/setup.md#8-playwright-a-browser-for-scripts-and-screenshots);
+upgrading it: [operations.md](https://github.com/lorand77/lorvm/blob/main/docs/operations.md#updates).
 
-```sh
-sudo apt-get install -y --no-install-recommends \
-  libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libdbus-1-3 libxcomposite1 libxdamage1 \
-  libxfixes3 libxrandr2 libgbm1 libxkbcommon0 libasound2t64 libnss3 libnspr4
-
-# Playwright itself
-pip install --user playwright
-
-# Headless Chromium, about 290 MB in ~/.cache/ms-playwright
-python3 -m playwright install --only-shell chromium
-```
-
-- Test: `python3 -m playwright screenshot https://example.com /tmp/t.png && file /tmp/t.png`
-- It is a user install: run it with `python3`, **not** `python3 -I` (that hides user packages).
-- WebGL in headless Chromium needs `--use-angle=swiftshader --enable-unsafe-swiftshader`
-  (software rendering: right look, slow speed).
-- Upgrading: `pip install --user --upgrade playwright` (pip's 7-day rule picks the newest version
-  that is old enough), then run the `install --only-shell chromium` line again (each version needs
-  its own browser build).
+LorSpeed uses this **Python** Playwright with its headless Chromium, not the npm package.
+`tools/shot.py` starts it with `--use-angle=swiftshader --enable-unsafe-swiftshader` (software
+rendering: right look, slow speed).
 
 ## The project
 
@@ -167,10 +73,10 @@ the runtime).
 ## Playing while developing (controller)
 
 Browsers only give controller access to **secure** pages: HTTPS or `localhost`. The dev server
-runs on the Ubuntu server, so open it on your computer as **`http://localhost:<port>`** through a
-forwarded port (VS Code Remote-SSH forwards ports automatically, or
-`ssh -L 5173:localhost:5173 <server>`). `http://<server-ip>:5173` would load, but the controller
-wouldn't work.
+runs in the VM, so **`http://localhost:5173`** is the address in a browser inside the VM. On the
+Windows PC, `http://<address of the VM>:5173` would not give the page the controller. It would need
+a forwarded port (`ssh -L 5173:localhost:5173 <VM>`), and the VM has no SSH server running; or use
+the deployed site.
 
 For the Xbox, the MacBook and phones, use HTTPS: the deployed site, or a local certificate set up
 when first needed.

@@ -23,7 +23,7 @@ Live at `lorspeed.lorand77.dev` (once milestone 4 is done).
 - [docs/design.md](docs/design.md): what LorSpeed is and every decision, with the reasons.
 - [docs/plan.md](docs/plan.md): the milestones and what "done" means for each.
 - [docs/look.md](docs/look.md): the visual target (Tuscany, the HUD, the finish screens).
-- [docs/setup.md](docs/setup.md): the Ubuntu server setup, the 7-day package rule, running it.
+- [docs/setup.md](docs/setup.md): its packages, running it, putting it online.
 - [assets/CREDITS.md](assets/CREDITS.md): authors and licences of every asset.
 
 ## Licence
