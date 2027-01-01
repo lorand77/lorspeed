@@ -18,7 +18,7 @@ import { CAR } from '../src/sim/tuning.ts';
 import { SimWorld } from '../src/sim/world.ts';
 
 /** The driving as it is at this version: both change together. */
-const KNOWN = { handling: 2, fingerprint: '87c21103d2e6' };
+const KNOWN = { handling: 3, fingerprint: '962596b033bb' };
 
 /** To the millimetre, so that another processor's last digit makes no difference. What a thing looks like doesn't count. */
 const rounded = (key: string, value: unknown) => (key === 'look' ? undefined : typeof value === 'number' ? Math.round(value * 1000) : value);

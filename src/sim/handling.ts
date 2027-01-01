@@ -8,4 +8,4 @@
  * for the server's before a run and loads itself again if they differ (src/game.ts).
  * test/handling.test.ts fails when the driving changed and this number didn't; every build runs it first.
  */
-export const HANDLING: number = 2;
+export const HANDLING: number = 3;
