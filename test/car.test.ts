@@ -160,7 +160,7 @@ test('letting go of the gas in a bend moves the tail, and a touch of brake catch
         most = Math.max(most, tail());
       }
       const text = `${speed} km/h, ${steer * 100}% steering: the tail went out`;
-      assert.ok(most < 24, `${text} ${most.toFixed(0)}°`);
+      assert.ok(most < 28, `${text} ${most.toFixed(0)}°`);
       furthest = Math.max(furthest, most);
       at(speed);
       drive(sim, 1.2, { steer, throttle: 0.6 });

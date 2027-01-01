@@ -49,6 +49,13 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   Smooth test drivers lap as fast as before; clumsy ones leave the road in 6 of 42 laps instead of 3. The roads didn't
   change, so old times stay. *(Rejected: letting the tail out a few degrees before stability control steps in, which turned the car 2.5 to
   3.4 times too far with light steering, the old "random" slides.)*
+- **A looser tail** (2027-01-01, the same day): still a little too easy, so rear grip 1.25 → 1.23, like a rally car's set-up
+  (a normal road car's front slides first). Letting go of the gas in a fast bend moves the tail by up to 25° (18° before),
+  and a second of half brake still catches it (4° left). Braking with a little steering and handbrake turns are practically as before.
+  Of about 780 mistakes made on purpose on the six stages, a test driver lost the car in 1%, as before: livelier, not
+  more punishing. The roads didn't change, so old times stay. *(Rejected: half the help when steering into a slide
+  (0.6 → 0.3): 3% lost instead of 1%, so hardly harder, but full braking from 100 km/h with 10% steering turned the
+  car 49° instead of 34°; firmer stability control against that would make braking easier again.)*
 - **Gearbox: automatic (default) or manual**, in Settings (manual chosen 2026-12-25). Manual is
   purely manual: RB / E up, LB / Q down, no help with a wrong gear; reverse stays the brake at a
   standstill. It counts from the next start, so a run is wholly one or the other. *(Rejected: a

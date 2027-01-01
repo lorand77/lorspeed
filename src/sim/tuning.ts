@@ -57,16 +57,16 @@ export const CAR = {
   // ---- Grip -------------------------------------------------------------------------------------
   /**
    * Tyre friction: how many g of sideways or forward force a tyre can take before it slides, on
-   * grip 1 asphalt. Real road cars ≈ 1. A little less at the rear, so letting go of
-   * the gas in a fast bend moves the tail: by up to 18°. With 1.3 it hardly moved (6°, too easy),
-   * with 1.2 it swung out by 31°.
+   * grip 1 asphalt. Real road cars ≈ 1. A little less at the rear, like a rally car's set-up, so
+   * letting go of the gas in a fast bend moves the tail: by up to 25°. With 1.25 it was 18°, with
+   * 1.3 it hardly moved (6°, too easy), with 1.2 it swung out by 31°.
    */
   frictionFront: 1.3,
-  frictionRear: 1.25,
+  frictionRear: 1.23,
   /** How strongly the tyres resist sliding sideways below their limit (1 = fully). */
   sideStiffness: 1.0,
   /** Rear friction × this while the handbrake is held: the rear steps out. frictionRear × this stays 0.54. */
-  handbrakeRearFriction: 0.432,
+  handbrakeRearFriction: 0.439,
 
   // ---- Steering -----------------------------------------------------------------------------
   steering: {
