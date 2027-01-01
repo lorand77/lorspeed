@@ -127,7 +127,7 @@ export const CAR = {
   /** Share of braking at the front. */
   brakeFront: 0.62,
   /** Handbrake force on the rear wheels, N. */
-  handbrakeForce: 7000,
+  handbrakeForce: 7001,
   /**
    * Stability control: braking moves the weight to the front wheels, so in a bend the light rear
    * would slide out and the car spin. While braking, a car turning faster than the steering asks
