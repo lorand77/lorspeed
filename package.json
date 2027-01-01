@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "node node_modules/vite/bin/vite.js",
-    "build": "node node_modules/vite/bin/vite.js build",
+    "build": "node --test test/handling.test.ts && node node_modules/vite/bin/vite.js build",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",

@@ -13,6 +13,9 @@ fails ([more](https://github.com/lorand77/lorgames-server/blob/main/docs/operati
 cd ~/lorgames-server && git pull && bash deploy-games.sh lorspeed
 ```
 
+If the build stops with "The driving or a stage changed", the version of the driving wasn't raised
+(`src/sim/handling.ts`): fix that, push, deploy again.
+
 By hand, as `lorspeed` (a failed step stops it before the restart):
 
 ```sh

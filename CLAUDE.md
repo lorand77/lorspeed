@@ -42,8 +42,8 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
   from the seeded generator, never `Math.random()` in `src/sim/`.
 - Habit in `src/sim/`: prefer `+ − × ÷ sqrt` over `Math.sin/cos/exp/pow`. Those differ between
   browsers in the last digit and would break replay checking, which may be switched on later.
-- **A change of the driving raises `HANDLING`** (`src/sim/handling.ts`), or pages left open could post times from the old car;
-  `test/handling.test.ts` says when.
+- **A change of the driving raises `HANDLING`** (`src/sim/handling.ts`), or pages left open could post times from the old car
+  or an old stage (its road, land, or anything the car can hit). `test/handling.test.ts` says when; never just update its fingerprint.
 - **The input format is the only way into the car**:
   `{ steer: -1..1, throttle: 0..1, brake: 0..1, handbrake: boolean, shift: -1 | 0 | 1 }`. Devices are adapters.
 - **Every screen works with a controller alone** (Xbox has no mouse or keyboard). Mouse and
@@ -93,7 +93,7 @@ npm run shot -- "/?a=1" --size 1920x1080 --out /tmp/x   # other pages, sizes, fo
 npm run models       # web-ready models: assets/source/{cars,models}/*.glb → assets/{cars,models}/
 npm run billboards   # draw the billboards' pictures into assets/billboards/ (tools/billboards.py; add a name for one)
 npm run stages       # generate the fixed stages into assets/stages/ (tools/stage/stages.ts)
-npm run build        # Vite build into dist/
+npm run build        # Vite build into dist/; first the version test (test/handling.test.ts), and no build if it fails
 npm start            # Express server (serves dist/, /health) on PORT, default 3000; reads .env if there is one
 ```
 

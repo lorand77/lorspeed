@@ -255,7 +255,9 @@ there too. The I key (information line) is left out: it is for development.
   and every time is posted with the one it was driven with. The server refuses any other, and times with none (pages from
   before this). At every start the game asks the server for its version; if it differs, the page loads itself again, back
   to stage select, never during a run. Both are said in a pop-up over the whole screen, in huge letters: after a run
-  that didn't count it offers Reload now or Close, before a run it reloads by itself after 2.5 s. `test/handling.test.ts` fails if the driving changed and the number didn't. Times
+  that didn't count it offers Reload now or Close, before a run it reloads by itself after 2.5 s. `test/handling.test.ts`
+  fails if the driving or a fixed stage (road, land, anything solid) changed and the number didn't; every build runs it first, so a forgotten number stops
+  the deploy. Times
   already on the leaderboards stay. *(Rejected: only refusing, which costs players their runs; only reloading, which
   pages already open can't do; a leaderboard per version, kept in mind for a change that makes the car clearly
   faster or slower; driving every run again on the server.)*
