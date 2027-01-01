@@ -42,6 +42,8 @@ LorConquest (github.com/Lorand77) are the model for conventions and for the acco
   from the seeded generator, never `Math.random()` in `src/sim/`.
 - Habit in `src/sim/`: prefer `+ − × ÷ sqrt` over `Math.sin/cos/exp/pow`. Those differ between
   browsers in the last digit and would break replay checking, which may be switched on later.
+- **A change of the driving raises `HANDLING`** (`src/sim/handling.ts`), or pages left open could post times from the old car;
+  `test/handling.test.ts` says when.
 - **The input format is the only way into the car**:
   `{ steer: -1..1, throttle: 0..1, brake: 0..1, handbrake: boolean, shift: -1 | 0 | 1 }`. Devices are adapters.
 - **Every screen works with a controller alone** (Xbox has no mouse or keyboard). Mouse and
@@ -133,7 +135,7 @@ src/sim/      car physics, stage data, timing, checkpoints (no rendering):
               fins.ts (Arches' walls, arches and balanced rocks), spires.ts (Bryce Canyon's spires),
               billboards.ts (signs for the other Lor games: designs, LorCraft's opening day, shapes),
               roadside.ts (posts and flags the car knocks over, the banners' solid poles), daily.ts (the Daily Stage's days and ids), testGround.ts (flat ground, ramps, bumps), surfaces.ts
-              (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts
+              (asphalt, verge, fields: grip, traction, drag), input.ts (the input format), loop.ts (fixed step), physics.ts, random.ts, handling.ts (the version of the driving)
 src/render/   Three.js: looks.ts (each land's sky, light, haze, ground and dust), rocks.ts (Utah's rocks), badlands.ts (Bryce's layered rock and spires), sunMap.ts (the shade of Arches' and Bryce's rocks), desert.ts (its bushes, dry grass, junipers), paints.ts (the car's colours and stripe designs), stripes.ts (draws the stripes in the paint's shader), environment.ts (renderer, sky, sun, Ultra's cascaded shadows), carView.ts (model, wheels,
               interpolation), cameras.ts (chase, bonnet), stageView.ts (terrain, road, posts,
               start/finish), polesView.ts (posts and checkpoint flags, standing or knocked over), sceneryView.ts (trees, vines, grass, houses, walls, rails:

@@ -250,6 +250,14 @@ there too. The I key (information line) is left out: it is for development.
 - **Checking times:** at first the server checks **plausibility** (time vs stage length,
   checkpoints in order, top speed). Each run also stores its **input log**, so full **replay
   checking** (the server replays the run headless) can be switched on if cheating appears.
+- **Only times driven with the current car count** (2027-01-01): a page left open for days (an Xbox in standby) keeps the
+  car it was loaded with. The driving has a version number (`src/sim/handling.ts`), raised only when the driving changes,
+  and every time is posted with the one it was driven with. The server refuses any other, and times with none (pages from
+  before this). At every start the game asks the server for its version; if it differs, the page loads itself again, back
+  to stage select, never during a run. `test/handling.test.ts` fails if the driving changed and the number didn't. Times
+  already on the leaderboards stay. *(Rejected: only refusing, which costs players their runs; only reloading, which
+  pages already open can't do; a leaderboard per version, kept in mind for a change that makes the car clearly
+  faster or slower; driving every run again on the server.)*
 - **Ghosts** are recorded as the car's **position and rotation 10 times a second** (about 12 KB for
   a 90 s run, `src/sim/ghost.ts`). They play back the same in every browser, and old ones stay right
   when the handling changes. *(Rejected: driving the recorded inputs again: a second simulation to

@@ -11,6 +11,7 @@ import { ROOT } from '../server/config.ts';
 import { createDaily } from '../server/daily.ts';
 import { silentLog } from '../server/log.ts';
 import { dailyId, DAY_MS, dayOf, dayOfDaily } from '../src/sim/daily.ts';
+import { HANDLING } from '../src/sim/handling.ts';
 import type { StageData } from '../src/sim/stage.ts';
 import { DAILY_REGIONS, dailySpec, STAGES } from '../tools/stage/stages.ts';
 import { withServer } from './serverHelper.ts';
@@ -39,7 +40,7 @@ async function withDaily(fn: (t: { daily: ReturnType<typeof createDaily>; dir: s
 /** A believable run of a day's (copied) stage. */
 function run(day: string, speed = 30) {
   const splits = model.checkpoints.map((s) => Math.round(((s - model.start) / speed) * 1000) / 1000);
-  return { stage: dailyId(day), time: splits[splits.length - 1], splits, resets: 0, device: 'gamepad', gearbox: 'automatic' };
+  return { stage: dailyId(day), time: splits[splits.length - 1], splits, resets: 0, device: 'gamepad', gearbox: 'automatic', handling: HANDLING };
 }
 
 test('a day has its own id, place name and seeds; only real days have an id', () => {

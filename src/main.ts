@@ -15,6 +15,7 @@ debug.textContent = 'Loading…';
 // &cam=bonnet|orbit, &angle=0.7 (orbit angle, held), &hud=0, &eye=x,y,z&at=x,y,z (fixed camera);
 // &ghost=1.5 (with demo or bench: race the autopilot's own drive, started 1.5 s earlier);
 // &line=1 (the racing line; a demo then drives briskly); &dot=1 (the steering dot);
+// ?updated=2: the game loaded itself again to get that version of the driving (game.ts);
 // ?bench=1 (or ?bench=tuscany-2): the autopilot drives the stage, fps results at the finish.
 const params = new URLSearchParams(location.search);
 const bench = params.get('bench');
@@ -33,6 +34,7 @@ try {
     stage: params.get('stage') ?? (bench && bench !== '1' ? bench : undefined),
     bench: bench !== null,
     menu: MENUS.find((m) => m === menu),
+    updatedTo: params.has('updated') ? Number(params.get('updated')) : undefined,
     debug: params.has('debug'),
     demoSeconds: demo > 0 ? demo : undefined,
     demoSteer: Number(params.get('steer') ?? 0),

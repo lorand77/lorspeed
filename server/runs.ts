@@ -1,7 +1,8 @@
 /**
  * Runs and leaderboards, under /api (design.md §3):
  *
- *   POST /api/runs  { stage, time, splits, resets, device, gearbox, ghost }   (logged in)
+ *   GET  /api/version              -> { handling }              (src/sim/handling.ts)
+ *   POST /api/runs  { stage, time, splits, resets, device, gearbox, handling, ghost }   (logged in)
  *     -> { improved, best: { time, splits }, previousBest, rank, previousRank, total, near }
  *   GET  /api/bests                                           (logged in)
  *     -> { bests: { [stage]: { time, splits, rank, total } } }
@@ -18,6 +19,9 @@
  * Times go over the wire in seconds and are kept in milliseconds. A board row is
  * { rank, username, device, gearbox, time, me? }. Equal times share a rank.
  *
+ * A time driven with another version of the car (a page left open since before an update) is refused:
+ * it wouldn't be fair. Pages from before 2027-01-01 send no version, so theirs are refused too.
+ *
  * Plausibility (no replays yet): the stage exists, every checkpoint is there in order, and no
  * stretch between two checkpoints was driven faster on average than the car can go. A ghost that
  * doesn't belong to the time is left out; the time counts all the same.
@@ -27,6 +31,7 @@ import path from 'node:path';
 import express from 'express';
 import type { Request, Response, Router } from 'express';
 import { decodeGhost, ghostFits } from '../src/sim/ghost.ts';
+import { HANDLING } from '../src/sim/handling.ts';
 import type { StageData } from '../src/sim/stage.ts';
 import type { StageSummary } from '../src/sim/stageIndex.ts';
 import { dayOfDaily } from '../src/sim/daily.ts';
@@ -57,7 +62,7 @@ const MAX_TIME = 3600;
 const POST_EVERY_MS = 10_000;
 /** tilt, touch: a phone or tablet, steered by tilting it or with the slider on the screen. */
 const DEVICES = new Set(['gamepad', 'keyboard', 'tilt', 'touch']);
-/** A run without one is from a page loaded before the manual gearbox came: automatic. */
+/** A run without one is automatic. */
 const GEARBOXES = new Set<unknown>(['automatic', 'manual', undefined]);
 /** Rows shown above and below the player's own. */
 const AROUND = 2;
@@ -78,7 +83,7 @@ export function loadStages(root: string): Map<string, StageFacts> {
 /** Where a stage is looked up by its id. */
 export type StageLookup = { get(id: string): StageFacts | undefined };
 
-export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: string; gearbox?: string; ghost?: string };
+export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: string; gearbox?: string; handling?: number; ghost?: string };
 
 /** Why a posted run can't be accepted, or null. `body` is whatever the page sent. */
 export function runProblem(stages: StageLookup, body: unknown): string | null {
@@ -106,6 +111,9 @@ export function runProblem(stages: StageLookup, body: unknown): string | null {
   return null;
 }
 
+/** Not "try again": the game would keep the time and post it later (src/game.ts). */
+export const OLD_VERSION = 'The game has been updated. Reload the page to post times.';
+
 const ms = (seconds: number) => Math.round(seconds * 1000);
 const seconds = (milliseconds: number) => milliseconds / 1000;
 
@@ -127,9 +135,18 @@ export function runRoutes({ db, stages, daily }: { db: Db; stages: Map<string, S
     return stage;
   };
 
+  router.get('/version', (_req: Request, res: Response) => void res.set('Cache-Control', 'no-store').json({ handling: HANDLING }));
+
   router.post('/runs', requireAuth, (req: Request, res: Response) => {
     const log = res.locals.log as Logger;
     const user = userOf(res)!;
+    // First of all: an old page's run may not even fit the stage any more. Old pages show this text.
+    const handling = (req.body as Partial<RunPost> | undefined)?.handling;
+    if (handling !== HANDLING) {
+      log.info('run.oldVersion', { user: user.id, handling: typeof handling === 'number' ? handling : null });
+      res.status(400).json({ error: OLD_VERSION });
+      return;
+    }
     const now = Date.now();
     if (now - (lastPost.get(user.id) ?? 0) < POST_EVERY_MS) {
       res.status(429).json({ error: 'Too many times posted. Try again in a moment.' });

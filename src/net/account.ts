@@ -11,6 +11,7 @@
 import type { Device } from '../input/controls.ts';
 import type { Gearbox } from '../settings.ts';
 import { dayOf } from '../sim/daily.ts';
+import { HANDLING } from '../sim/handling.ts';
 import type { StageSummary } from '../sim/stageIndex.ts';
 
 /** The guest's free run if the server has no Daily Stage (yet: it is made in the first seconds). */
@@ -23,8 +24,8 @@ export type User = { id: number; username: string; joined: string };
 export type BoardRow = { rank: number; username: string; device: string; gearbox: Gearbox; time: number; me?: true };
 export type Board = { total: number; top: BoardRow[]; me: BoardRow | null; near: BoardRow[] };
 export type ServerBest = { time: number; splits: number[]; rank: number; total: number };
-/** A finished run, as posted. */
-export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: Device; gearbox: Gearbox; ghost?: string };
+/** A finished run, as posted. `handling`: the version it was driven with (src/sim/handling.ts). */
+export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: Device; gearbox: Gearbox; handling: number; ghost?: string };
 /** A recorded drive on the server: its time, and the drive as text (src/sim/ghost.ts). */
 export type ServerGhost = { time: number; data: string; rank?: number; username?: string; me?: true };
 export type Posted = {
@@ -96,6 +97,21 @@ export class Account {
     }
     if (this.online) await Promise.all([this.#loadDaily(), this.user ? this.#loadBests() : null]);
     this.onChange();
+  }
+
+  /**
+   * The server's version of the driving if this page has another (the game was updated since it was
+   * loaded); null if they are the same, or the server can't be asked.
+   */
+  async newerVersion(): Promise<number | null> {
+    if (!this.online) return null;
+    try {
+      const res = await fetch('/api/version', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      const { handling } = (await res.json()) as { handling?: unknown };
+      return res.ok && typeof handling === 'number' && handling !== HANDLING ? handling : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Every frame in the menus: gets the new Daily Stage once the day is over (or there was none yet). */
@@ -185,7 +201,8 @@ export class Account {
   async postPending(): Promise<{ run: RunPost; result: Result<Posted> } | null> {
     const run = this.pending;
     if (!run || !this.user) return null;
-    const result = await this.post(run);
+    // Driven before an update, and the page loaded again since: reloading won't help this one.
+    const result: Result<Posted> = run.handling === HANDLING ? await this.post(run) : { ok: false, error: 'The game has been updated since you drove it.' };
     // Posted, or refused for good (a 4xx other than "too soon"): either way it's done.
     if (result.ok || !/try again/i.test(result.error)) localStorage.removeItem(PENDING);
     return { run, result };

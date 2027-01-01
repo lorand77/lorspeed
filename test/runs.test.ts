@@ -10,9 +10,10 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ROOT } from '../server/config.ts';
 import { openDb } from '../server/db.ts';
-import { loadStages, MAX_AVERAGE_SPEED, runProblem } from '../server/runs.ts';
+import { loadStages, MAX_AVERAGE_SPEED, OLD_VERSION, runProblem } from '../server/runs.ts';
 import type { RunPost } from '../server/runs.ts';
 import { GhostRecorder } from '../src/sim/ghost.ts';
+import { HANDLING } from '../src/sim/handling.ts';
 import { Stage, type StageData } from '../src/sim/stage.ts';
 import { withServer } from './serverHelper.ts';
 import type { Started } from './serverHelper.ts';
@@ -23,7 +24,7 @@ const facts = stages.get('tuscany-1')!;
 /** A believable run of Val d'Orcia at `speed` m/s all the way. */
 function run(speed: number, extra: Partial<RunPost> = {}): RunPost {
   const splits = facts.checkpoints.map((s) => Math.round(((s - facts.start) / speed) * 1000) / 1000);
-  return { stage: 'tuscany-1', time: splits[splits.length - 1], splits, resets: 0, device: 'gamepad', ...extra };
+  return { stage: 'tuscany-1', time: splits[splits.length - 1], splits, resets: 0, device: 'gamepad', handling: HANDLING, ...extra };
 }
 
 async function player(s: Started, name: string): Promise<void> {
@@ -145,6 +146,21 @@ test('one leaderboard for both gearboxes, each time says which; a run without on
     }
     const top = (await s.get('/api/boards/tuscany-1')).body.top as { username: string; gearbox: string }[];
     assert.deepEqual(top.map((r) => [r.username, r.gearbox]), [['Stick', 'manual'], ['Auto', 'automatic'], ['OldPage', 'automatic']]);
+  }));
+
+test('a time driven with another version of the car is refused, and leaves nothing behind', () =>
+  withServer(async (s) => {
+    assert.deepEqual((await s.get('/api/version')).body, { handling: HANDLING });
+    await player(s, 'Sleeper');
+    // undefined: a page from before the versions. Its run may not even fit the stage any more.
+    for (const old of [run(40, { handling: undefined }), run(40, { handling: HANDLING - 1 }), run(40, { handling: HANDLING + 1 }), { ...run(40, { handling: undefined }), splits: [1] }]) {
+      const r = await s.post('/api/runs', old);
+      assert.deepEqual([r.status, r.body.error], [400, OLD_VERSION]);
+    }
+    // The game keeps a time it is told to try again with (src/game.ts): not this one.
+    assert.doesNotMatch(OLD_VERSION, /reached|try again/i);
+    assert.equal((await s.get('/api/boards/tuscany-1')).body.total, 0);
+    assert.equal((await s.post('/api/runs', run(30))).status, 200, 'the page loaded again: posted at once');
   }));
 
 /** The drive of `run(speed)`: along the middle of the road at that speed. */

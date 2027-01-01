@@ -30,6 +30,7 @@ import { NO_INPUT, type CarInput } from './sim/input.ts';
 import { dayOfDaily } from './sim/daily.ts';
 import { decodeGhost, GhostRecorder } from './sim/ghost.ts';
 import { gripLimit } from './sim/gripLimit.ts';
+import { HANDLING } from './sim/handling.ts';
 import { FixedStep } from './sim/loop.ts';
 import { TICK_SECONDS } from './sim/physics.ts';
 import { RESET_PENALTY_SECONDS, StageRun, type RunEvent } from './sim/run.ts';
@@ -48,6 +49,8 @@ export type GameOptions = {
   stage?: string;
   /** Open this menu screen first (screenshots); 'pause' needs a stage. */
   menu?: MenuScreen;
+  /** The page just loaded itself again to get this version of the driving (src/sim/handling.ts). */
+  updatedTo?: number;
   /** For screenshots: drive this many seconds before the first frame (the autopilot on stages). */
   demoSeconds?: number;
   demoSteer?: number;
@@ -442,8 +445,30 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     });
   };
 
+  /**
+   * Asked at every start: was the game updated since this page was loaded (an Xbox wakes up with the
+   * page from days ago)? Then it loads itself again, back to stage select. Never during a run: the
+   * answer normally comes in the countdown; if it comes later, the next start gets it.
+   */
+  let reloading = false;
+  const checkVersion = async () => {
+    if (options.bench || options.demoSeconds || reloading) return;
+    const version = await account.newerVersion();
+    // Once per version: if loading again didn't bring it (the server is just being updated), drive on.
+    if (version === null || version === options.updatedTo || reloading) return;
+    if (run?.phase === 'running') return;
+    reloading = true;
+    showNotice('The game has been updated. Loading the new version…');
+    const params = new URLSearchParams(location.search);
+    params.delete('stage');
+    params.set('menu', 'stages');
+    params.set('updated', String(version));
+    location.replace(`${location.pathname}?${params}`);
+  };
+
   /** A new run from the start line (or the test ground's start). */
   const restart = () => {
+    void checkVersion();
     // The next song for a new drive; restarting halfway keeps the one playing.
     if (mode === 'menu' || run?.phase === 'finished') music.next();
     session.sim.restart();
@@ -563,6 +588,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const drive = async (id: string) => {
     if (busy) return;
     busy = true;
+    void checkVersion(); // before the stage loads, not only after
     const ready = phoneReady();
     menus.close();
     try {
@@ -631,7 +657,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   /** A run reached the finish: post it (logged in), keep it for after sign-up (a guest), or keep it here (no server). */
   const finishRun = (stage: Stage, finishedRun: StageRun, time: number) => {
-    const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device, gearbox: session.sim.car.manual ? 'manual' : 'automatic', ghost: recording ?? undefined };
+    const post: RunPost = { stage: stage.id, time, splits: [...finishedRun.splits], resets: finishedRun.resets, device: controls.device, gearbox: session.sim.car.manual ? 'manual' : 'automatic', handling: HANDLING, ghost: recording ?? undefined };
     finishWho = account.user ? 'player' : account.guest ? 'guest' : 'offline';
     const previous = account.user ? (account.bests[stage.id]?.time ?? null) : (recordRun(stage.id, time, post.splits, post.ghost)?.time ?? null);
     if (previous === null || time < previous) ghosts.keep(stage.id, time, recording);
@@ -695,6 +721,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   if (account.user && account.pending) {
     void account.postPending().then((p) => {
       if (p?.result.ok) showNotice(`Your ${formatTime(p.run.time)} from last time is posted: #${p.result.value.rank} of ${p.result.value.total}.`, 6000);
+      else if (p && !p.result.ok && p.run.handling !== HANDLING) showNotice(`Your ${formatTime(p.run.time)} from last time couldn’t be posted: ${p.result.error}`, 8000);
     });
   }
   /** ?ghost=1.5: the autopilot drives the stage in one go, and its drive is the ghost. */
@@ -718,6 +745,14 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
   const showAutopilot = options.ghostLead !== undefined && session.stage ? raceAutopilot(session.stage) : null;
   if (options.stage || options.demoSeconds || options.bench) restart();
   else toMenu(options.menu ?? 'main');
+  if (options.updatedTo !== undefined) {
+    showNotice('The game has been updated.', 5000);
+    // Out of the address again, so a later reload starts as usual.
+    const params = new URLSearchParams(location.search);
+    params.delete('menu');
+    params.delete('updated');
+    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+  }
   showAutopilot?.();
   if (options.camera === 'orbit') rig.mode = 'orbit';
 
