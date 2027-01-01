@@ -40,8 +40,15 @@ Decisions marked *(default)* were proposed and not objected to; the rest were ch
   the rear tyres grip as much as the front (1.2 → 1.3): 100 km/h, full brake, 10% steering turns
   the car 29° instead of 77°, and the tail stays within 6°. The handbrake number went down in step,
   so handbrake turns are as before. A test driver's best laps are 0.1–0.5 s faster at a clean pace
-  and 0.5–1.7 s when it pushes 8% harder; old times stay on the leaderboards. *(Rejected: strength 8, which still turned twice as far from
-  140 km/h; above 16 there was little more to gain.)*
+  and 0.5–1.7 s when it pushes 8% harder; old times stay on the leaderboards.
+- **A bit livelier again** (2027-01-01, chosen over only one of the two, a Normal/Expert setting, medal times first, and a
+  faster car): the calmer car was almost too easy. Halfway back: rear grip 1.3 → 1.25, stability control 16 → 8. Letting
+  go of the gas in a fast bend moves the tail by up to 18° (6° before, 31° with the first handling). It builds up over a
+  second or two and comes back by itself; a touch of brake or gas catches it at once. Under full braking from 100 km/h, 10% steering
+  turns the car 34° (29° before, 77° at first), from 140 km/h 72° (51° before). Handbrake turns are exactly as they were.
+  Smooth test drivers lap as fast as before; clumsy ones leave the road in 6 of 42 laps instead of 3. The roads didn't
+  change, so old times stay. *(Rejected: letting the tail out a few degrees before stability control steps in, which turned the car 2.5 to
+  3.4 times too far with light steering, the old "random" slides.)*
 - **Gearbox: automatic (default) or manual**, in Settings (manual chosen 2026-12-25). Manual is
   purely manual: RB / E up, LB / Q down, no help with a wrong gear; reverse stays the brake at a
   standstill. It counts from the next start, so a run is wholly one or the other. *(Rejected: a
@@ -273,9 +280,9 @@ there too. The I key (information line) is left out: it is for development.
   and can't see it: at 100 km/h the tyres use at most about a quarter of the steering, on a phone
   7° of tilt. The dot shows the steering, and a green zone that shrinks with speed shows that limit (`src/sim/gripLimit.ts`: speed, downforce and the ground's
   grip; measured with the real car, where braking hardly changes it). Not in the benchmark.
-  **Red only while braking:** since the handling fix, too much steering no longer slides the car. On the gas it changes
-  almost nothing (100 km/h for 3 s: 77° turned at the limit, 73° at full lock), but on the brakes it takes their grip
-  (1.5 s of full braking from 100 km/h: down to 49 km/h at half the limit, 60 at the limit, 76 at twice the limit).
+  **Red only while braking:** too much steering doesn't slide the car. On the gas it changes
+  almost nothing (100 km/h for 3 s: 75° turned at the limit, 71° at full lock), but on the brakes it takes their grip
+  (1.5 s of full braking from 100 km/h: down to 53 km/h at half the limit, 67 at the limit, 80 at twice the limit).
 
 ## 4. Technology
 

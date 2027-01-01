@@ -115,7 +115,7 @@ async function asphaltWorld(): Promise<{ sim: SimWorld; at: (speed: number) => v
   return { sim, at };
 }
 
-test('braking with a little steering turns the car about as far as the steering asks', async () => {
+test('braking with a little steering turns the car at most about twice as far as the steering asks', async () => {
   const { sim, at } = await asphaltWorld();
   const { maxAngle, falloffSpeed } = CAR.steering;
   const wheelbase = CAR.wheels[0].x - CAR.wheels[2].x;
@@ -133,16 +133,23 @@ test('braking with a little steering turns the car about as far as the steering 
       assert.ok(sim.car.state.speed <= 2 && (steer === 0 || asked > 0.05), 'braked to a stop');
       const degrees = 180 / Math.PI;
       const text = `${speed} km/h, ${steer * 100}% steering: turned ${(turned * degrees).toFixed(0)}°, asked ${(asked * degrees).toFixed(0)}°`;
-      assert.ok(turned * degrees < 1.6 * asked * degrees + 3, text);
+      assert.ok(turned * degrees < 2 * asked * degrees + 3, text);
       assert.ok(turned * degrees > 0.7 * asked * degrees - 1, text);
     }
   }
   sim.free();
 });
 
-test('letting go of the gas in a bend keeps the tail in', async () => {
+test('letting go of the gas in a bend moves the tail, and a touch of brake catches it', async () => {
   const { sim, at } = await asphaltWorld();
   const forward = new Vector3();
+  /** The angle between where the car faces and where it goes, degrees. */
+  const tail = () => {
+    const v = sim.car.body.linvel();
+    forward.set(1, 0, 0).applyQuaternion(sim.car.state.rotation);
+    return Math.abs(Math.atan2(forward.x * v.z - forward.z * v.x, forward.x * v.x + forward.z * v.z)) * (180 / Math.PI);
+  };
+  let furthest = 0;
   for (const speed of [80, 120, 160]) {
     for (const steer of [0.1, 0.15, 0.2, 0.5]) {
       at(speed);
@@ -150,14 +157,19 @@ test('letting go of the gas in a bend keeps the tail in', async () => {
       let most = 0;
       for (let i = 0; i < 150; i++) {
         sim.tick({ ...NO_INPUT, steer });
-        const v = sim.car.body.linvel();
-        forward.set(1, 0, 0).applyQuaternion(sim.car.state.rotation);
-        const angle = Math.atan2(forward.x * v.z - forward.z * v.x, forward.x * v.x + forward.z * v.z);
-        most = Math.max(most, Math.abs(angle) * (180 / Math.PI));
+        most = Math.max(most, tail());
       }
-      assert.ok(most < 12, `${speed} km/h, ${steer * 100}% steering: the tail went out ${most.toFixed(0)}°`);
+      const text = `${speed} km/h, ${steer * 100}% steering: the tail went out`;
+      assert.ok(most < 24, `${text} ${most.toFixed(0)}°`);
+      furthest = Math.max(furthest, most);
+      at(speed);
+      drive(sim, 1.2, { steer, throttle: 0.6 });
+      drive(sim, 1, { steer });
+      drive(sim, 1, { steer, brake: 0.5 });
+      assert.ok(tail() < 8, `${text}, and after braking it was still ${tail().toFixed(0)}° out`);
     }
   }
+  assert.ok(furthest > 12, `the tail only went out ${furthest.toFixed(0)}°: too easy`);
   sim.free();
 });
 

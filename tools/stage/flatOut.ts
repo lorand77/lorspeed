@@ -98,7 +98,10 @@ export async function flatOut(stage: Stage): Promise<FlatOut[]> {
   let speed = 0;
   let after = from;
   for (;;) {
-    const way = drive(line, STYLES[0], from, speed, last, [from, last], (at, over, side) => (at >= after && over > 0) || side > 8);
+    const follow = (start: number, v: number) => drive(line, STYLES[0], start, v, last, [start, last], (at, over, side) => (at >= after && over > 0) || side > 8);
+    let way = follow(from, speed);
+    // Put down in the middle of a bend, the car can slide off at once: then all the way from the start line.
+    if (way.side > 8) way = follow(points(stage.data.start), 0);
     const red = way.end;
     if (red >= last || way.side > 8) break;
     // The bend it says to brake for: where the speed it allows stops falling.
