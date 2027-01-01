@@ -184,41 +184,22 @@ The production server needs only **Node 24, pm2 and Caddy**: no Python, pip or P
 making the Daily Stage and later replay checking, is TypeScript run by Node. Everyday work on
 the live server (deploying, logs, rolling back) is in [operations.md](operations.md).
 
-LorSpeed runs on the **same EC2 instance as LorChess, LorCiv and LorConquest** (t4g.small: ARM64,
-2 GB), as a separate process under its own system user, on its own port (**3003**; LorChess has
-3000, LorCiv 3001, LorConquest 3002), with its own `.env` and pm2 daemon. Node 24, the global
-pm2, Caddy and rclone are already installed there by the LorChess setup and are not repeated
-here. Commands starting with `sudo` run as `ubuntu`; everything else as `lorspeed`, after
-`sudo -u lorspeed -i`.
+LorSpeed shares its server with LorChess, LorCiv, LorConquest and LorCraft, and has its own system user,
+port (**3003**), `.env`, database and pm2 daemon. What the games share comes first and is in
+[lorgames-server](https://github.com/lorand77/lorgames-server): its
+[setup.md](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md) has the machine, swap,
+Node, pm2, Caddy, the user `lorspeed`, the nightly job and log rotation. Here is what LorSpeed itself
+needs (step 7 there). Commands starting with `sudo` run as `ubuntu`; everything else as `lorspeed`,
+after `sudo -u lorspeed -i`.
 
-Unlike the other apps, **the game is built on the server** (design.md §4): `npm ci` installs the
+Unlike LorChess, LorCiv and LorConquest, **the game is built on the server** (design.md §4): `npm ci` installs the
 development tools too (Vite, TypeScript), and `npm run build` makes `dist/`. Measured on the dev
-server: the build takes a few seconds and at most about 350 MB of memory; the lockfile has Vite's
-ARM64 parts.
+server: the build takes a few seconds and at most about 350 MB of memory, and making a Daily Stage
+about 210; the lockfile has Vite's ARM64 parts.
 
-### Swap (once per machine)
-
-The four games and their pm2 processes leave about 900 of the machine's 1,834 MB available after a
-reboot, less as they fill up; a build here takes up to 350 MB and making a Daily Stage about 210.
-Without swap, Linux kills a program when memory runs out, possibly another game's; with it, idle
-programs move to the disk instead. As `ubuntu`, once for all four games:
+### The code
 
 ```sh
-df -h /; swapon --show             # 5 GB or more available, and no swap yet
-sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
-grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab   # keeps it after a restart
-sudo systemctl daemon-reload       # systemd reads the changed fstab
-swapon --show; free -m; sudo findmnt --verify     # swap is on, 0 errors (a warning that /swapfile is a regular file is normal)
-```
-
-Looking at the memory later, and removing the swap: [operations.md](operations.md), "Memory and swap".
-
-### The user and the code
-
-```sh
-ssh ubuntu@IP_ADDRESS
-sudo ss -ltnp | grep 3003          # prints nothing: the port is free
-sudo adduser --disabled-password --gecos "" lorspeed
 sudo -u lorspeed -i
 git clone https://github.com/lorand77/lorspeed.git
 cd lorspeed
@@ -240,7 +221,7 @@ then `chmod 600 .env`. Try it by hand: `npm start` prints "LorSpeed server on
 http://localhost:3003"; in a second terminal, `curl localhost:3003/health` answers `{"ok":true}`;
 then Ctrl+C the first.
 
-Port 3003 **must stay closed** in the EC2 firewall: only Caddy reaches it. In production the server
+Port 3003 **must stay closed** to the world: only Caddy reaches it. In production the server
 listens on 127.0.0.1 only.
 
 ### Run it under pm2
@@ -250,35 +231,22 @@ listens on 127.0.0.1 only.
 # The same command as "start" in package.json: when that changes, `pm2 delete` it,
 # start it again with the new command, then `pm2 save`.
 pm2 start node --name lorspeed -- --env-file-if-exists=.env server/index.ts
-pm2 save
-pm2 startup     # prints a `sudo env PATH=... pm2 startup ... -u lorspeed --hp /home/lorspeed` line: run that as ubuntu
-systemctl is-enabled pm2-lorspeed     # "enabled", or the game won't start after a reboot
 pm2 list        # lorspeed "online"
 ```
 
-Logs are kept for 14 days, as the privacy page promises. Ubuntu's logrotate does it for all five
-games: [lorgames-server](https://github.com/lorand77/lorgames-server), `logrotate.conf` and
-`docs/setup.md`. Don't install pm2-logrotate.
+Then `pm2 save` and `pm2 startup`, so that it comes back after a reboot:
+[step 7](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md#7-each-game).
+
+Logs are kept for 14 days, as the privacy page promises: change both together (a test compares
+them). The number is in `server/logrotate.conf` of lorgames-server. Don't install pm2-logrotate.
 
 ### HTTPS with the domain (Caddy)
 
-DNS at name.com: an **A record, host `lorspeed`**, to the server's elastic IP. Then add a block to
-`/etc/caddy/Caddyfile`:
-
-```
-lorspeed.lorand77.dev {
-    header Strict-Transport-Security "max-age=31536000"
-    encode zstd gzip
-    reverse_proxy localhost:3003
-}
-```
-
-and `sudo systemctl reload caddy`. Caddy gets the certificate by itself on the first visit (port
-80 is already open for that). `encode` compresses what is sent: the game is about 19 MB
-uncompressed (the sky 5 MB, physics 4 MB, the three stages 4 MB, the car 2 MB), and the stages
-and code shrink to a fraction. The build's files carry their content's hash in their names, so
-the server lets browsers keep them for a year (`server/app.ts`): a returning player downloads
-only what changed.
+The site `lorspeed.lorand77.dev` is in `server/Caddyfile` of lorgames-server. Its `encode` line
+compresses what is sent: the game is about 19 MB uncompressed (the sky 5 MB, physics 4 MB, the three
+stages 4 MB, the car 2 MB), and the stages and code shrink to a fraction. The build's files carry
+their content's hash in their names, so the server lets browsers keep them for a year
+(`server/app.ts`): a returning player downloads only what changed.
 
 Check: `https://lorspeed.lorand77.dev/health` answers `{"ok":true}`, and the game loads and
 drives, on PC and on the Xbox.
@@ -301,21 +269,9 @@ and, later, runs. Nothing to set up; `sqlite3` isn't needed (Node has SQLite bui
 
 ### Backups
 
-rclone is installed on the machine, but its settings are per user. Make a bucket
-`lorspeed-backups` in Backblaze B2 (and an application key for it), then as `lorspeed`:
+The bucket is `lorspeed-backups`. Setting up rclone and the nightly cron line:
+[step 8](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md#8-the-nightly-backups).
+`scripts/backup.sh` makes the copy, keeps 7 days in `~/backups`, sends it to B2 and keeps 90 days
+there.
 
-```sh
-mkdir -p ~/backups
-rclone config                      # a remote named b2, with the bucket's key
-node tools/backup.ts ~/backups     # a first copy by hand: prints the file
-rclone copy ~/backups b2:lorspeed-backups/ && rclone ls b2:lorspeed-backups/
-```
-
-Then the nightly job: `crontab -e` and add one line (`scripts/backup.sh` makes the copy, keeps 7
-days in `~/backups`, sends it to B2 and keeps 90 days there):
-
-```
-0 3 * * * /home/lorspeed/lorspeed/scripts/backup.sh >> /home/lorspeed/backups/backup.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null <heartbeat URL>
-```
-
-Restoring is in [operations.md](operations.md).
+By hand, and restoring: [operations.md](operations.md).

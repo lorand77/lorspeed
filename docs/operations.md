@@ -6,7 +6,14 @@ Everything done again and again on the live server (installing it is in [setup.m
 
 ## Deploying new code
 
-As one line (a failed step stops it before the restart):
+As `ubuntu`; it shows what is new, asks, and puts the old version back if the install or the build
+fails ([more](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md#deploying-the-games)):
+
+```sh
+cd ~/lorgames-server && git pull && bash deploy-games.sh lorspeed
+```
+
+By hand, as `lorspeed` (a failed step stops it before the restart):
 
 ```sh
 cd ~/lorspeed && git pull && npm ci --ignore-scripts && npm run build && pm2 restart lorspeed
@@ -19,7 +26,7 @@ The build empties `dist/` first, so for its few seconds the site can't load; a p
 driving is not affected (the game is in their browser). A restart loses nothing: accounts and
 sessions are in the database, and players stay logged in.
 
-**If the build fails,** `dist/` may be left empty or half-written, and the site with no game:
+**If the build fails** by hand, `dist/` may be left empty or half-written, and the site with no game:
 go back to the last good commit and build that, then fix it on the dev server.
 
 ```sh
@@ -48,52 +55,10 @@ pm2 list                        # "online"? then:
 pm2 save                        # or the old command comes back after a reboot
 ```
 
-## Updating Node and pm2
+## Node, pm2, memory, rebooting
 
-Node and the global pm2 are shared with the other apps on the machine; update them as in
-LorChess's `docs/operations.md`. Afterwards, as `lorspeed`: `pm2 update`, then `pm2 list`.
-
-## Memory and swap
-
-The machine has 2 GB for all four games, plus a swap file, `/swapfile` (setup.md, "Swap"). A
-little swap in use is normal. As `ubuntu`:
-
-```sh
-free -m                                                         # "available" is what counts, not "free"
-sudo ps -eo user:12,pid,rss,etime,args --sort=-rss | head -30 | cut -c1-130     # the biggest programs (RSS in KB)
-vmstat 1 5                                                      # si and so: swap traffic; skip the first line
-sudo journalctl -k | grep -i "out of memory"                    # did Linux kill something?
-```
-
-If `si` and `so` stay above 0 in everyday use, the machine is short of memory: free some, don't
-add more swap. RSS counts memory that programs share once for each of them, so it adds up to too much.
-
-To remove the swap file (only with more memory available than swap in use):
-
-```sh
-sudo swapoff /swapfile && sudo sed -i '\#^/swapfile #d' /etc/fstab && sudo rm /swapfile
-```
-
-## Rebooting the server
-
-It stops all four games for a minute or two, so when nobody is playing. As `ubuntu`, first check that
-every game will come back: four times "enabled" and `/usr/bin/node`.
-
-```sh
-for u in lorchess lorciv lorconquest lorspeed; do echo "$u: $(systemctl is-enabled pm2-$u 2>&1), $(sudo grep -m1 pm_exec_path /home/$u/.pm2/dump.pm2)"; done
-```
-
-If one says `not-found`, its `pm2 startup` was never finished (setup.md, "Run it under pm2"): do that
-first. Then `sudo reboot`, log in again after a minute or two, and check:
-
-```sh
-uptime; free -m; swapon --show; systemctl is-active caddy      # /swapfile listed, "active"
-for u in lorchess lorciv lorconquest lorspeed; do echo "$u: $(sudo -u $u -i pm2 pid $u)"; done     # a number each; 0 or nothing: not running
-curl -s https://lorspeed.lorand77.dev/health; echo             # {"ok":true}
-```
-
-Then open all four sites. If a game is missing, this starts its saved list (here LorSpeed's):
-`sudo -u lorspeed -i pm2 resurrect`.
+All five games share these. How to update Node, pm2 and Ubuntu, look at the memory and the swap, and
+reboot is in [lorgames-server, operations.md](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md).
 
 ## Accounts
 
@@ -159,4 +124,6 @@ rm -f data/lorspeed.sqlite-wal data/lorspeed.sqlite-shm
 pm2 start lorspeed
 ```
 
-If the whole machine is gone: set up a new one from setup.md, "Putting it online", then restore.
+If the whole server is gone:
+[lorgames-server, "If the server is lost"](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md#if-the-server-is-lost),
+then restore as above.
