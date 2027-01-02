@@ -186,8 +186,15 @@ export function createAchievements({ db, stages, lookup, log }: { db: Db; stages
     return { career, earned };
   };
 
+  /** What a player has, oldest first, and how far they are with the rest. */
+  const of = (userId: number) => ({
+    earned: db.achievementsOf(userId).filter((e): e is Earned => e.key in ACHIEVEMENT),
+    progress: careerOf(userId).career.progress,
+  });
+
   return {
     catchUp,
+    of,
     /** After a player's run was stored, in the same transaction: what is new. */
     award(userId: number, standing: Standing, ghost: Uint8Array | null): Earned[] {
       return careerOf(userId, { standing, ghost }).earned.filter(({ key, tier, at }) => db.addAchievement(userId, key, tier, at));
@@ -195,8 +202,7 @@ export function createAchievements({ db, stages, lookup, log }: { db: Db; stages
     routes(): Router {
       const router = express.Router();
       router.get('/achievements', requireAuth, (_req: Request, res: Response) => {
-        const user = userOf(res)!;
-        res.json({ earned: db.achievementsOf(user.id).filter((e) => e.key in ACHIEVEMENT), progress: careerOf(user.id).career.progress });
+        res.json(of(userOf(res)!.id));
       });
       return router;
     },

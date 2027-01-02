@@ -15,11 +15,15 @@ const KEYS_ICON = `<svg class="dev" viewBox="0 0 24 24" aria-label="keyboard" fi
 /** A phone turned like a wheel; a finger on the screen. */
 const TILT_ICON = `<svg class="dev" viewBox="0 0 24 24" aria-label="phone, tilt" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4.5" y="7.5" width="15" height="9" rx="2" transform="rotate(-20 12 12)"/><path d="M3.5 7.5A10 10 0 0 1 7 3.6M20.5 16.5a10 10 0 0 1-3.5 3.9"/></svg>`;
 const TOUCH_ICON = `<svg class="dev" viewBox="0 0 24 24" aria-label="phone, touch" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 13V6.5a1.7 1.7 0 0 1 3.4 0V11l4.3.9a2 2 0 0 1 1.6 2.2l-.6 4a3 3 0 0 1-3 2.6h-2.6a3.5 3.5 0 0 1-2.9-1.5L6.3 14.7a1.5 1.5 0 0 1 2.3-1.9z"/><path d="M6.8 8.5a4.7 4.7 0 1 1 8.8 0"/></svg>`;
-const DEVICE_ICONS: Record<string, string> = { gamepad: PAD_ICON, keyboard: KEYS_ICON, tilt: TILT_ICON, touch: TOUCH_ICON };
+export const DEVICE_ICONS: Record<string, string> = { gamepad: PAD_ICON, keyboard: KEYS_ICON, tilt: TILT_ICON, touch: TOUCH_ICON };
 
-/** One row; `gap` is shown in the last column (to the first place, or to the player). */
-function row(r: BoardRow, gap: string): string {
-  return `<div class="brow${r.me ? ' me' : ''}"><span class="r">${r.rank}</span><span class="who">${esc(r.username)}</span>${DEVICE_ICONS[r.device] ?? '<span></span>'}<span class="box">${r.gearbox === 'manual' ? 'Manual' : 'Automatic'}</span><span class="tm num">${formatTime(r.time)}</span><span class="gap">${gap}</span></div>`;
+/**
+ * One row; `gap` is shown in the last column (to the first place, or to the player). `chosen`: the
+ * player whose row is highlighted, where the names open profiles (undefined: they don't here).
+ */
+function row(r: BoardRow, gap: string, chosen?: string | null): string {
+  const opens = chosen === undefined ? '' : ` data-player="${esc(r.username)}"`;
+  return `<div class="brow${r.me ? ' me' : ''}${r.username === chosen ? ' focus' : ''}"${opens}><span class="r">${r.rank}</span><span class="who">${esc(r.username)}</span>${DEVICE_ICONS[r.device] ?? '<span></span>'}<span class="box">${r.gearbox === 'manual' ? 'Manual' : 'Automatic'}</span><span class="tm num">${formatTime(r.time)}</span><span class="gap">${gap}</span></div>`;
 }
 
 const behind = (r: BoardRow, first: number | null) => (first === null || r.rank === 1 ? '' : `+${(r.time - first).toFixed(2)}`);
@@ -28,15 +32,15 @@ const HEAD = `<div class="brow head"><span>#</span><span>Player</span><span></sp
 
 /**
  * The top `top` rows, then a gap and the player's own rows if they're further down. `tail` (HTML)
- * replaces the player's rows when they have none (a guest: "Sign up to post your times").
+ * replaces the player's rows when they have none (a guest: "Sign up to post your times"). `chosen`: see row().
  */
-export function boardTable(board: Board, top: number, { head = true, tail = '' } = {}): string {
+export function boardTable(board: Board, top: number, { head = true, tail = '', chosen }: { head?: boolean; tail?: string; chosen?: string | null } = {}): string {
   const first = board.top[0]?.time ?? null;
   const shown = board.top.slice(0, top);
   const meShown = shown.some((r) => r.me);
-  const mine = !meShown && board.me ? `<div class="bgap">· · ·</div>${row(board.me, behind(board.me, first))}` : '';
+  const mine = !meShown && board.me ? `<div class="bgap">· · ·</div>${row(board.me, behind(board.me, first), chosen)}` : '';
   const empty = shown.length === 0 ? '<div class="bnote">No times yet: be the first.</div>' : '';
-  return `<div class="board">${head ? HEAD : ''}${shown.map((r) => row(r, behind(r, first))).join('')}${empty}${mine || tail}</div>`;
+  return `<div class="board">${head ? HEAD : ''}${shown.map((r) => row(r, behind(r, first), chosen)).join('')}${empty}${mine || tail}</div>`;
 }
 
 /** Only the rows around the player (finish screen): the gaps are to the player's own time. */

@@ -42,6 +42,17 @@ export type Posted = {
 };
 /** What the player has, and how far they are with the ones that count something. */
 export type MyAchievements = { earned: Earned[]; progress: Partial<Record<AchievementKey, number>> };
+/** Another player's profile, or one's own (server/players.ts). `earned`: oldest first; `secrets`: how many more they have that the viewer hasn't. */
+export type Profile = {
+  username: string;
+  /** The month, "2026-12". */
+  joined: string;
+  totals: { seconds: number; metres: number; runs: number; days: number; firsts: number; podiums: number };
+  bests: Record<string, { time: number; rank: number; total: number; device: string; gearbox: Gearbox }>;
+  earned: Omit<Earned, 'at'>[];
+  secrets: number;
+  progress: MyAchievements['progress'];
+};
 /** An answer, or what went wrong in words for the player. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -91,6 +102,9 @@ export class Account {
 
   /** The player's achievements, as the boards. */
   #achievements: { at: number; value?: MyAchievements | null } | null = null;
+
+  /** Profiles looked at, by name. */
+  readonly #profiles = new Map<string, { at: number; value?: Result<Profile> }>();
 
   /** Who is playing: asks the server once at the start. */
   async start(): Promise<void> {
@@ -177,6 +191,7 @@ export class Account {
     this.user = null;
     this.bests = {};
     this.#boards.clear();
+    this.#profiles.clear();
     this.#achievements = null;
     this.onChange();
   }
@@ -186,6 +201,7 @@ export class Account {
     const result = await call<Posted>('POST', '/api/runs', run);
     if (result.ok) {
       this.#boards.delete(run.stage);
+      this.#profiles.clear();
       this.#achievements = null;
       await this.#loadBests();
       this.onChange();
@@ -257,6 +273,19 @@ export class Account {
     return entry.value;
   }
 
+  /** A player's profile, for drawing: undefined while it's on its way, or why it can't be had. */
+  profileNow(name: string): Result<Profile> | undefined {
+    const cached = this.#profiles.get(name);
+    if (cached && performance.now() - cached.at < BOARD_FRESH_MS) return cached.value;
+    const entry = { at: performance.now(), value: cached?.value };
+    this.#profiles.set(name, entry);
+    void call<Profile>('GET', `/api/players/${encodeURIComponent(name)}`).then((r) => {
+      entry.value = r;
+      if (this.#profiles.get(name) === entry) this.onChange();
+    });
+    return entry.value;
+  }
+
   /** The drive of the player's best on a stage (logged in), or of the fastest on its leaderboard. */
   async ghost(stageId: string, whose: 'me' | 'top'): Promise<ServerGhost | null> {
     if (!this.online || (whose === 'me' && !this.user)) return null;
@@ -274,6 +303,7 @@ export class Account {
     if (!result.ok) return result;
     this.user = result.value;
     this.#boards.clear();
+    this.#profiles.clear();
     this.#achievements = null;
     await this.#loadBests();
     this.onChange();

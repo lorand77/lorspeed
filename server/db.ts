@@ -143,6 +143,8 @@ export function openDb(file: string) {
     boardSize: db.prepare('SELECT COUNT(*) AS n FROM bests b JOIN users u ON u.id = b.user_id WHERE b.stage = ? AND u.deactivated_at IS NULL'),
     leader: db.prepare(`${RANKED} SELECT user_id, time_ms FROM ranked ORDER BY pos LIMIT 1`),
     runsOf: db.prepare('SELECT user_id, stage, time_ms, resets, gearbox, created_at, metres, NULL AS ghost FROM runs WHERE user_id = ? ORDER BY id'),
+    totalsOf: db.prepare(`SELECT COUNT(*) AS runs, COALESCE(SUM(time_ms), 0) AS ms, COALESCE(SUM(resets), 0) AS resets, COALESCE(SUM(metres), 0) AS metres,
+      COUNT(DISTINCT CASE WHEN stage LIKE 'daily-%' THEN stage END) AS days FROM runs WHERE user_id = ?`),
     allRuns: db.prepare(`SELECT r.user_id, r.stage, r.time_ms, r.resets, r.gearbox, r.created_at, r.metres, b.ghost FROM runs r JOIN users u ON u.id = r.user_id
       LEFT JOIN bests b ON b.user_id = r.user_id AND b.stage = r.stage AND b.time_ms = r.time_ms WHERE u.deactivated_at IS NULL ORDER BY r.id`),
     stagesWithoutMetres: db.prepare('SELECT DISTINCT stage FROM runs WHERE metres = 0'),
@@ -191,6 +193,8 @@ export function openDb(file: string) {
     leader: (stage: string) => (s.leader.get(stage) as { user_id: number; time_ms: number } | undefined) ?? null,
     /** A player's runs, oldest first. */
     runsOf: (userId: number) => s.runsOf.all(userId) as RunRow[],
+    /** All a player's runs together; `days`: how many different Daily Stages. */
+    totalsOf: (userId: number) => s.totalsOf.get(userId) as { runs: number; ms: number; resets: number; metres: number; days: number },
     /** Every active player's runs, oldest first. */
     allRuns: () => s.allRuns.iterate() as Iterable<RunRow>,
     stagesWithoutMetres: () => s.stagesWithoutMetres.all() as { stage: string }[],

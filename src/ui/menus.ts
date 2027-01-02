@@ -1,7 +1,7 @@
 import { ACHIEVEMENT_GROUPS, type Achievement, ACHIEVEMENTS, describe, earnedText, TIER_NAMES } from '../achievements.ts';
 import { byTouch, type Controls, type Device, type Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
-import type { Account, MyAchievements } from '../net/account.ts';
+import type { Account } from '../net/account.ts';
 import { PAINTS, paintOf, STRIPES, stripePaintOf } from '../render/paints.ts';
 import { isBrave, needsHomeScreen } from '../phone.ts';
 import { loadBest } from '../records.ts';
@@ -14,8 +14,9 @@ import { CREDITS, LICENCES } from './credits.ts';
 import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
 import { LEGAL, LEGAL_PAGES, type LegalPage, legalPageOf, legalText, loadLegal } from './legal.ts';
+import { earnedCount, profileHtml, type ProfileRow } from './profile.ts';
 
-export type MenuScreen = 'main' | 'stages' | 'boards' | 'achievements' | 'car' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
+export type MenuScreen = 'main' | 'stages' | 'boards' | 'achievements' | 'profile' | 'car' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
 /** The Your car screen's tabs. */
 const CAR_TABS = { colour: 'Colour', stripes: 'Stripes' } as const;
 type CarTab = keyof typeof CAR_TABS;
@@ -35,12 +36,15 @@ export type MenuActions = {
   settingsChanged(): void;
 };
 
-/** A footer prompt: the controller button (a, b, x, y, dir, updown or dpad for the d-pad) or key, and what it does. */
+/** A footer prompt: the controller button (a, b, x, y, dir, updown, left, right or dpad for the d-pad) or key, and what it does. */
 type Prompt = { pad: string; key: string; label: string; back?: true; /** On a touch screen: a button. */ tap?: true };
 const SELECT: Prompt = { pad: 'a', key: 'Enter', label: 'Select' };
 const BACK: Prompt = { pad: 'b', key: 'Esc', label: 'Back', back: true, tap: true };
 const CHANGE: Prompt = { pad: 'dir', key: '← →', label: 'Change' };
 const CHOOSE: Prompt = { pad: 'updown', key: '↑ ↓', label: 'Choose' };
+/** From the stages into the leaderboard beside them, and back. */
+const PLAYERS: Prompt = { pad: 'right', key: '→', label: 'Players' };
+const STAGES: Prompt = { pad: 'left', key: '←', label: 'Stages' };
 
 const CONTROLS_ITEM = { id: 'controls', label: 'Controls', note: 'What every button does' } as const;
 const MAIN_ITEMS = [
@@ -121,7 +125,12 @@ export class Menus {
   #screen: MenuScreen | null = null;
   /** Screens to go back to. */
   #stack: MenuScreen[] = [];
-  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, achievements: 0, car: 0, account: 1, controls: 0, settings: 0, credits: 0, legal: 0, pause: 0 };
+  #focus: Record<MenuScreen, number> = { main: 1, stages: 0, boards: 0, achievements: 0, profile: 0, car: 0, account: 1, controls: 0, settings: 0, credits: 0, legal: 0, pause: 0 };
+  /** Stage select and Leaderboards: the player highlighted in the table; null: the stages are. */
+  #player: string | null = null;
+  /** Whose profile is open (null: the player's own), and whose achievements. */
+  #who: string | null = null;
+  #whose: string | null = null;
   #device: Device = 'keyboard';
   #pauseLabel = '';
   /** The Controls screen's tab. */
@@ -150,16 +159,21 @@ export class Menus {
     this.#root.addEventListener('pointerdown', (e) => (this.#finger = e.pointerType === 'touch'));
     this.#root.addEventListener('mousemove', (e) => {
       if (this.#finger) return;
+      const player = (e.target as HTMLElement).closest<HTMLElement>('[data-player]')?.dataset.player;
+      if (player && player !== this.#player) return this.#choosePlayer(player);
       const row = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
       // (Not on Your car: only a click chooses.)
-      if (row && this.#screen && this.#screen !== 'car' && Number(row.dataset.i) !== this.#focus[this.#screen]) {
+      if (row && this.#screen && this.#screen !== 'car' && (Number(row.dataset.i) !== this.#focus[this.#screen] || (this.#hasBoard && this.#player !== null))) {
         this.#focus[this.#screen] = Number(row.dataset.i);
+        if (this.#hasBoard) this.#player = null;
         // (Achievements fill the screen: they don't move under the mouse.)
         this.#render(this.#screen !== 'achievements');
       }
     });
     this.#root.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
+      const player = target.closest<HTMLElement>('[data-player]')?.dataset.player;
+      if (player) return this.#openProfile(player);
       // A finger didn't hover first: the row it taps is the focused one from now on.
       const row = target.closest<HTMLElement>('[data-i]');
       const moved = this.#screen !== null && row !== null && Number(row.dataset.i) !== this.#focus[this.#screen];
@@ -188,6 +202,7 @@ export class Menus {
       if (target.closest('[data-confirm]')) return this.#activate();
       // Tapping a stage shows it; a setting's arrows change it.
       if (this.#finger && (this.#screen === 'stages' || this.#screen === 'boards' || this.#screen === 'achievements' || this.#screen === 'settings')) return;
+      if (this.#finger && this.#screen === 'profile' && typeof this.#profileRow() === 'object') return;
       if (row && this.#screen === 'car') return this.#chooseCard(Number(row.dataset.i));
       if (row) this.#activate();
     });
@@ -228,6 +243,11 @@ export class Menus {
     for (const screen of ['stages', 'boards'] as const) this.#focus[screen] = Math.max(0, this.#stages.findIndex((s) => s.id === before[this.#focus[screen]].id));
   }
 
+  /** The open screen has a leaderboard beside its stages. */
+  get #hasBoard(): boolean {
+    return this.#screen === 'stages' || this.#screen === 'boards';
+  }
+
   get screen(): MenuScreen | null {
     return this.#screen;
   }
@@ -235,6 +255,7 @@ export class Menus {
   /** Opens a screen, forgetting where it came from (for top-level openings). */
   open(screen: MenuScreen, focusStage?: string, tab?: AccountTab): void {
     this.#stack = screen === 'account' || screen === 'boards' ? ['main'] : [];
+    this.#player = this.#who = this.#whose = null;
     this.#show(screen);
     this.#listStages();
     // Without a server there is no Daily Stage: start on Stages.
@@ -272,6 +293,7 @@ export class Menus {
     if (this.#screen === 'car' && (nav.prevTab || nav.nextTab)) return this.#setCarTab(nav.prevTab ? 'colour' : 'stripes');
     if (this.#screen === 'car' && (nav.up || nav.down || nav.left || nav.right)) return this.#moveCard(nav);
     if (this.#screen === 'achievements' && (nav.up || nav.down || nav.left || nav.right)) return this.#moveAchievement(nav);
+    if (this.#hasBoard && this.#player !== null && (nav.up || nav.down)) return this.#movePlayer(nav.up ? -1 : 1);
     const count = this.#count();
     const f = this.#focus[this.#screen];
     if (nav.up && count > 0) this.#setFocus((f - 1 + count) % count);
@@ -302,6 +324,7 @@ export class Menus {
 
   #go(screen: MenuScreen): void {
     if (this.#screen) this.#stack.push(this.#screen);
+    if (screen === 'stages' || screen === 'boards') this.#player = null;
     this.#show(screen);
     this.#render();
   }
@@ -326,6 +349,8 @@ export class Menus {
       case 'stages':
       case 'boards':
         return this.#stages.length;
+      case 'profile':
+        return this.#profileRows().length;
       case 'account':
         return this.#account.user ? 1 : this.#account.online ? FORM_ROWS.length - (this.#form.tab === 'signup' ? 0 : 1) : 0;
       case 'controls':
@@ -361,6 +386,8 @@ export class Menus {
   #setFocus(i: number): void {
     if (!this.#screen) return;
     this.#focus[this.#screen] = i;
+    // (Going back from a profile, the player it was opened from is highlighted again.)
+    if (this.#hasBoard) this.#player = null;
     this.#render();
   }
 
@@ -369,11 +396,10 @@ export class Menus {
     switch (this.#screen) {
       case 'main': {
         if (i === 0) {
-          if (this.#account.online) {
-            if (!this.#account.user) this.#openForm(this.#form.tab);
-            this.#go('account');
-          }
-          return;
+          if (!this.#account.online) return;
+          if (this.#account.user) return this.#openProfile(null);
+          this.#openForm(this.#form.tab);
+          return this.#go('account');
         }
         if (i >= FIRST_LINK) return this.#openLegal(LINKS[i - FIRST_LINK].id);
         const item = MAIN_ITEMS[i - 1];
@@ -385,7 +411,10 @@ export class Menus {
         else if (item.id === 'boards') {
           this.#focus.boards = this.#focus.stages;
           this.#go('boards');
-        } else this.#go(item.id);
+        } else {
+          this.#whose = null;
+          this.#go(item.id);
+        }
         return;
       }
       case 'pause': {
@@ -398,18 +427,18 @@ export class Menus {
         return;
       }
       case 'stages':
-      case 'boards': {
-        const id = this.#stages[i].id;
-        if (this.#account.canDrive(id)) this.#actions.drive(id);
-        else {
-          // A guest: this stage needs an account (or the free run is used).
-          this.#openForm('signup');
-          this.#go('account');
-        }
-        return;
+      case 'boards':
+        if (this.#player !== null) return this.#openProfile(this.#player);
+        return this.#drive(this.#stages[i].id);
+      case 'profile': {
+        const row = this.#profileRow();
+        if (typeof row === 'object') return this.#drive(row.stage);
+        if (row === 'achievements') this.#whose = this.#who;
+        else this.#focus.account = 0;
+        return this.#go(row);
       }
       case 'achievements':
-        if (!this.#account.guest) return;
+        if (!this.#account.guest || this.#whose) return;
         this.#openForm('signup');
         return this.#go('account');
       case 'car':
@@ -436,8 +465,58 @@ export class Menus {
     }
   }
 
+  /** Drives a stage, or asks a guest to sign up if it needs an account (or the free run is used). */
+  #drive(id: string): void {
+    if (this.#account.canDrive(id)) return this.#actions.drive(id);
+    this.#openForm('signup');
+    this.#go('account');
+  }
+
+  /** Opens a player's profile (null: the player's own). */
+  #openProfile(name: string | null): void {
+    this.#who = name === this.#account.user?.username ? null : name;
+    this.#focus.profile = 0;
+    this.#go('profile');
+  }
+
+  /** Highlights a player in the leaderboard (null: back to the stages). */
+  #choosePlayer(name: string | null): void {
+    this.#player = name;
+    this.#render();
+  }
+
+  /** Up and down through the players in the leaderboard; from the stages, onto the first. */
+  #movePlayer(step: number): void {
+    const names = [...this.#root.querySelectorAll<HTMLElement>('[data-player]')].map((row) => row.dataset.player!);
+    const at = this.#player === null ? -1 : names.indexOf(this.#player);
+    if (names.length) this.#choosePlayer(names[Math.min(names.length - 1, Math.max(0, at + step))]);
+  }
+
+  /** What can be chosen on the open profile. */
+  #profileRows(): ProfileRow[] {
+    const name = this.#who ?? this.#account.user?.username;
+    if (!name || !this.#account.profileNow(name)?.ok) return [];
+    return ['achievements', ...(this.#who ? [] : ['account' as const]), ...this.#stages.map((s) => ({ stage: s.id }))];
+  }
+
+  #profileRow(): ProfileRow {
+    return this.#profileRows()[this.#focus.profile] ?? 'achievements';
+  }
+
   /** Left/right on a setting (and on the main menu's links, and the tabs of the account, Controls and Terms & Privacy screens). */
   #change(direction: number): void {
+    // The leaderboard is beside the stages, a profile's times beside the licence.
+    if (this.#hasBoard) {
+      if (direction < 0) this.#choosePlayer(null);
+      else if (this.#player === null) this.#movePlayer(1);
+      return;
+    }
+    if (this.#screen === 'profile') {
+      const times = this.#profileRows().findIndex((r) => typeof r === 'object');
+      if (direction < 0) this.#setFocus(0);
+      else if (this.#focus.profile === 0 && times > 0) this.#setFocus(times);
+      return;
+    }
     // The main menu's links are side by side.
     if (this.#screen === 'main' && this.#focus.main >= FIRST_LINK) return this.#setFocus(Math.min(this.#count() - 1, Math.max(FIRST_LINK, this.#focus.main + direction)));
     if (this.#screen === 'account' && FORM_ROWS[this.#focus.account] === 'tabs') return this.#setTab(direction < 0 ? 'login' : 'signup');
@@ -469,7 +548,7 @@ export class Menus {
       return `<div class="prompts">${buttons.reverse().join('')}</div>`;
     }
     const items = list.map((p) => {
-      const text = p.pad === 'dir' ? '◂▸' : p.pad === 'dpad' ? '✥' : p.pad === 'updown' ? '▴▾' : p.pad.toUpperCase();
+      const text = p.pad === 'dir' ? '◂▸' : p.pad === 'dpad' ? '✥' : p.pad === 'updown' ? '▴▾' : p.pad === 'left' ? '◂' : p.pad === 'right' ? '▸' : p.pad.toUpperCase();
       const badge = this.#device === 'gamepad' ? `<span class="pad pad-${p.pad}">${text}</span>` : `<span class="key">${p.key}</span>`;
       return `<span class="prompt"${p.back ? ' data-back' : ''}>${badge}${p.label}</span>`;
     });
@@ -491,6 +570,7 @@ export class Menus {
     else if (screen === 'stages') this.#root.innerHTML = this.#stageSelect();
     else if (screen === 'boards') this.#root.innerHTML = this.#boards();
     else if (screen === 'achievements') this.#root.innerHTML = this.#achievementsScreen();
+    else if (screen === 'profile') this.#root.innerHTML = this.#profileScreen();
     else if (screen === 'car') this.#root.innerHTML = this.#carScreen();
     else if (screen === 'account') this.#root.innerHTML = this.#accountScreen();
     else if (screen === 'controls') this.#root.innerHTML = this.#controlsScreen();
@@ -586,7 +666,7 @@ export class Menus {
   /** Under "Achievements" in the main menu: how many the player has. */
   #achievementsNote(note: string): string {
     const mine = this.#account.user && this.#account.achievementsNow();
-    return mine ? `${countOf(mine)} of ${ACHIEVEMENTS.length} earned` : note;
+    return mine ? `${earnedCount(mine)} of ${ACHIEVEMENTS.length} earned` : note;
   }
 
   /** What the lists call a stage: today's is "Daily Stage" (its place name is in the panel). */
@@ -624,7 +704,12 @@ export class Menus {
     const board = a.boardNow(s.id);
     if (board === undefined) return '<div class="bnote">Loading the leaderboard…</div>';
     if (board === null) return '<div class="bnote">The leaderboard can’t be loaded right now.</div>';
-    return boardTable(board, top, { tail: a.guest ? '<div class="bnote">Sign up to post your times here.</div>' : '' });
+    return boardTable(board, top, { chosen: this.#player, tail: a.guest ? '<div class="bnote">Sign up to post your times here.</div>' : '' });
+  }
+
+  /** The stage's card whose leaderboard is shown: in focus, or a player beside it is. */
+  get #cardFocus(): string {
+    return this.#player === null ? ' focus' : ' open';
   }
 
   /** "Drive", or why not (a guest). */
@@ -632,11 +717,17 @@ export class Menus {
     return { ...SELECT, tap: true, label: this.#account.canDrive(s.id) ? label : 'Sign up to drive' };
   }
 
+  /** The prompts of a list of stages with a leaderboard beside it. */
+  #boardPrompts(drive: Prompt): string {
+    if (this.#player !== null) return this.#prompts([CHOOSE, { ...SELECT, label: 'Profile' }, STAGES, BACK]);
+    return this.#prompts([drive, ...(this.#account.online ? [PLAYERS] : []), BACK]);
+  }
+
   /** Stage select (mockup A): the list, and the focused stage's map, facts and leaderboard. */
   #stageSelect(): string {
     const focus = this.#focus.stages;
     const list = this.#stages
-      .map((s, i) => `<div class="card${i === focus ? ' focus' : ''}${this.#account.canDrive(s.id) ? '' : ' locked'}" data-i="${i}">
+      .map((s, i) => `<div class="card${i === focus ? this.#cardFocus : ''}${this.#account.canDrive(s.id) ? '' : ' locked'}" data-i="${i}">
           <div class="mini">${roadMap(s, 70, 54, 6)}</div>
           <div><div class="name">${this.#listName(s)}</div><div class="note">${this.#stageNote(s)}</div></div></div>`)
       .join('');
@@ -648,7 +739,7 @@ export class Menus {
       <div class="list scrolls">${list}</div>
       <div class="detail panel stage-detail scrolls"><div class="map">${roadMap(s, 300, 410, 22)}</div>
         <div class="facts"><div class="lbl">${this.#kicker(s)}</div><div class="title">${esc(s.name)}</div><div class="factline">${facts}</div>${this.#boardOf(s, 8)}</div></div>
-      <div class="foot">${this.#prompts([this.#drivePrompt(s), BACK])}</div>`;
+      <div class="foot">${this.#boardPrompts(this.#drivePrompt(s))}</div>`;
   }
 
   /** The Leaderboards screen (mockup B): the stages on the left, the focused one's board on the right. */
@@ -665,20 +756,46 @@ export class Menus {
           const best = loadBest(s.id);
           note = best ? `your best ${formatTime(best.time)} (this device)` : 'needs the server';
         } else if (board === null) note = 'can’t be loaded now';
-        return `<div class="card${i === focus ? ' focus' : ''}" data-i="${i}"><div><div class="name">${this.#listName(s)}</div><div class="note">${note}</div></div></div>`;
+        return `<div class="card${i === focus ? this.#cardFocus : ''}" data-i="${i}"><div><div class="name">${this.#listName(s)}</div><div class="note">${note}</div></div></div>`;
       })
       .join('');
     const s = this.#stages[focus];
     return `${this.#header(s.region, 'Leaderboards')}
       <div class="list boards-list scrolls">${list}</div>
       <div class="detail panel board-detail scrolls"><div class="board-head"><div class="title">${esc(s.name)}</div><div class="note">${dayOfDaily(s.id) ? 'Today’s top 10' : 'Top 10'}${a.user ? ' · and you' : ''}</div></div>${this.#boardOf(s, 10)}</div>
-      <div class="foot">${this.#prompts([this.#drivePrompt(s, 'Drive this stage'), BACK])}</div>`;
+      <div class="foot">${this.#boardPrompts(this.#drivePrompt(s, 'Drive this stage'))}</div>`;
   }
 
-  /** Achievements (mockup A): cards in groups, each with its next step and how far the player is. */
+  /** A player's profile (profile.ts): the rally licence and their best times. */
+  #profileScreen(): string {
+    const a = this.#account;
+    const name = this.#who ?? a.user?.username;
+    if (!name) return `${this.#header('', 'Profile')}<div class="profile"><div class="bnote">${a.online ? 'Log in to have a profile.' : 'Profiles need the game’s server.'}</div></div><div class="foot">${this.#prompts([BACK])}</div>`;
+    const rows = this.#profileRows();
+    const row = this.#profileRow();
+    const html = profileHtml({
+      name,
+      profile: a.profileNow(name),
+      own: !this.#who,
+      guest: !a.user,
+      bests: a.bests,
+      stages: this.#stages.map((s) => ({ id: s.id, label: this.#listName(s) })),
+      fixed: this.#fixed.length,
+      rows,
+      focus: this.#focus.profile,
+    });
+    let select: Prompt = { ...SELECT, label: row === 'account' ? 'Account' : 'All achievements' };
+    if (typeof row === 'object') select = this.#drivePrompt(this.#stages.find((s) => s.id === row.stage)!, 'Drive this stage');
+    return `${this.#header('', 'Profile')}${html}
+      <div class="foot">${this.#prompts(rows.length ? [{ pad: 'dpad', key: '← ↑ ↓ →', label: 'Choose' }, select, BACK] : [BACK])}</div>`;
+  }
+
+  /** Achievements (mockup A): cards in groups, each with its next step and how far the player is; or another player's. */
   #achievementsScreen(): string {
     const a = this.#account;
-    const mine = a.user ? a.achievementsNow() : null;
+    const other = this.#whose;
+    const theirs = other ? a.profileNow(other) : undefined;
+    const mine = other ? (theirs?.ok ? theirs.value : theirs && null) : a.user ? a.achievementsNow() : null;
     const card = (one: (typeof ACHIEVEMENTS)[number], i: number) => {
       const have = Math.max(0, ...(mine?.earned ?? []).filter((e) => e.key === one.key).map((e) => e.tier));
       const hidden = one.secret && !have;
@@ -699,9 +816,9 @@ export class Menus {
     });
     let count = `<b class="num">${ACHIEVEMENTS.length}</b> to earn`;
     if (!a.online) count = 'Need the game’s server';
-    else if (a.user) count = mine ? `<b class="num">${countOf(mine)}</b> of ${ACHIEVEMENTS.length}` : mine === null ? 'Yours can’t be loaded right now' : 'Loading yours…';
-    const prompts: Prompt[] = [{ pad: 'dpad', key: '← ↑ ↓ →', label: 'Choose' }, ...(a.guest ? [{ ...SELECT, tap: true as const, label: 'Sign up to earn them' }] : []), BACK];
-    return `${this.#header(a.user ? esc(a.user.username) : '', 'Achievements')}<div class="count">${count}</div>
+    else if (a.user || other) count = mine ? `<b class="num">${earnedCount(mine)}</b> of ${ACHIEVEMENTS.length}` : mine === null ? 'Can’t be loaded right now' : 'Loading…';
+    const prompts: Prompt[] = [{ pad: 'dpad', key: '← ↑ ↓ →', label: 'Choose' }, ...(a.guest && !other ? [{ ...SELECT, tap: true as const, label: 'Sign up to earn them' }] : []), BACK];
+    return `${this.#header(esc(other ?? a.user?.username ?? ''), 'Achievements')}<div class="count">${count}</div>
       <div class="feats scrolls">${groups.join('')}</div>
       <div class="foot">${this.#prompts(prompts)}</div>`;
   }
@@ -841,7 +958,8 @@ export class Menus {
     await this.#account.logout();
     this.#form.username = '';
     this.#openForm('login');
-    if (this.#screen === 'account') this.#back();
+    // (Not back to the profile: that was theirs.)
+    if (this.#screen === 'account') this.open('main');
   }
 
   /** The Controls screen's tabs: touch only where there is a touch screen. */
@@ -1084,9 +1202,6 @@ export class Menus {
     return `<div class="shade"></div><div class="header"><div class="lbl">${small}</div><div class="title">${big}</div></div>`;
   }
 }
-
-/** How many achievements a player has, whatever their step. */
-const countOf = (mine: MyAchievements) => new Set(mine.earned.map((e) => e.key)).size;
 
 /** How far one press of up or down scrolls the Terms & Privacy texts, px. */
 const LEGAL_STEP = 140;

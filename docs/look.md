@@ -284,6 +284,15 @@ How many of all at the top right, and under the item in the main menu. A guest s
 
 ![Achievements](images/menu-achievements.png)
 
+**Player profile** (chosen 2027-01-02 from five mockups: two columns, big numbers on top, rally licence, tabs, head to
+head): a cream **rally licence** with an accent bar, the first letter where the photo would be, the totals, and the latest six
+achievements as stamps (a bronze, silver or gold ring for a step; dashed circles where none is yet). Beside it the best times:
+gold, silver and bronze discs for places 1 to 3, the viewer's time, and the gap in green (the viewer is faster) or red. Your own
+and a guest's view have the device and gearbox there instead. Held upright the times go under the licence. In stage select and
+Leaderboards, right goes into the table to choose a player; the stage's card keeps a pale border meanwhile.
+
+![Player profile](images/menu-profile.png)
+
 **Account: one screen, two tabs** (Log in | Sign up; LB/RB switch them on a controller). The
 form on the left (fields with a hint under each, the error line, a full-width accent button),
 what an account gives on the right. A keyboard player's highlighted field takes the typing at

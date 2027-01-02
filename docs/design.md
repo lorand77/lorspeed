@@ -273,6 +273,15 @@ there too. The I key (information line) is left out: it is for development.
     players for one, so the first on a stage gets Top Ten, Podium and King of the Hill at once. Giant Slayer needs somebody to beat.
   - Flat Out (200 km/h) and Sideways (30° for 1.5 s) were set by trying them with the real car.
   - For the manual gearbox: Man Over Machine, beating your own automatic best. *(Not chosen: 5, 25 and 100 manual runs.)*
+- **Player profiles (chosen 2027-01-02):** the totals (time and distance driven, runs, stages, Daily Stages, first and top 3
+  places), the achievements with a link to all of them, the best time and place on each stage, and the viewer's own times
+  beside them. A name on a leaderboard opens one; your own opens from your name in the main menu, and has the way to Log out.
+  `server/players.ts`; the picture is in look.md.
+  - **Anyone who sees the leaderboards sees profiles**, guests too (without the comparison).
+  - **No dates but the month of joining**, so nobody can read off when somebody plays. Secret achievements the viewer hasn't
+    earned are only counted.
+  - Time driven is that of finished runs, without the 5 s added per reset: runs given up are never sent to the server.
+  - *(Not chosen: only totals and achievements; also favourite stage, device and gearbox, and recent runs.)*
 - **Ghosts** are recorded as the car's **position and rotation 10 times a second** (about 12 KB for
   a 90 s run, `src/sim/ghost.ts`). They play back the same in every browser, and old ones stay right
   when the handling changes. *(Rejected: driving the recorded inputs again: a second simulation to

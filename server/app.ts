@@ -16,6 +16,7 @@ import { authRoutes } from './auth/routes.ts';
 import { createSessions } from './auth/session.ts';
 import { createThrottles } from './auth/throttle.ts';
 import type { Limits } from './auth/throttle.ts';
+import { playerRoutes } from './players.ts';
 import { loadStages, runRoutes } from './runs.ts';
 import type { StageFacts } from './runs.ts';
 
@@ -138,6 +139,7 @@ export function createApp({
   if (daily) app.use('/api', dailyRoutes(daily));
   app.use('/api', runRoutes({ db, stages, daily, achievements }));
   app.use('/api', achievements.routes());
+  app.use('/api', playerRoutes({ db, stages, daily, achievements }));
   app.use('/api', (_req: Request, res: Response) => void res.status(404).json({ error: 'No such request.' }));
 
   // The build's files in assets/ have their content's hash in the name, so a browser may keep

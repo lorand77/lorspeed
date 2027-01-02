@@ -22,7 +22,7 @@ const bench = params.get('bench');
 const demo = Number(params.get('demo') ?? 0);
 const cam = params.get('cam');
 const menu = params.get('menu');
-const MENUS = ['main', 'stages', 'boards', 'achievements', 'car', 'account', 'controls', 'settings', 'credits', 'legal', 'pause'] as const;
+const MENUS = ['main', 'stages', 'boards', 'achievements', 'profile', 'car', 'account', 'controls', 'settings', 'credits', 'legal', 'pause'] as const;
 /** "x,y,z" → a point. */
 const point = (text: string | null): [number, number, number] | undefined => {
   const v = text?.split(',').map(Number);
