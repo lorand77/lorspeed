@@ -14,7 +14,7 @@ import { CREDITS, LICENCES } from './credits.ts';
 import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
 import { LEGAL, LEGAL_PAGES, type LegalPage, legalPageOf, legalText, loadLegal } from './legal.ts';
-import { earnedCount, profileHtml, type ProfileRow } from './profile.ts';
+import { blankProfileHtml, distance, earnedCount, profileHtml, type ProfileRow } from './profile.ts';
 
 export type MenuScreen = 'main' | 'stages' | 'boards' | 'achievements' | 'profile' | 'car' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
 /** The Your car screen's tabs. */
@@ -51,7 +51,7 @@ const MAIN_ITEMS = [
   { id: 'daily', label: 'Daily Stage', note: 'One new stage a day for everyone' },
   { id: 'stages', label: 'Stages', note: 'Drive any stage against your best time' },
   { id: 'boards', label: 'Leaderboards', note: 'The fastest times on every stage' },
-  { id: 'achievements', label: 'Achievements', note: 'What there is to earn on the road' },
+  { id: 'profile', label: 'Profile', note: 'Your licence, best times and achievements' },
   { id: 'car', label: 'Your car', note: 'Choose its colour and stripes' },
   CONTROLS_ITEM,
   { id: 'settings', label: 'Settings', note: 'Steering, graphics and sound' },
@@ -73,13 +73,15 @@ const PAUSE_ITEMS = [
 /** The account screen's rows when logged out: tabs, the two fields, the button; signing up, the terms. */
 const FORM_ROWS = ['tabs', 'username', 'password', 'submit', 'legal'] as const;
 
-/** What an account gives (account screen, right-hand panel; mockup C). */
+/** What an account gives (beside the account screen's form, mockup C, and a guest's blank licence). */
 const BENEFITS = [
   ['Every stage', 'Drive all the stages, not just the free run'],
   ['Leaderboards', 'Your best time on each stage, ranked against everyone'],
   ['Every device', 'Your bests follow you: PC, Xbox, phone'],
   ['Free', 'A username and a password. No email, nothing to pay'],
 ];
+
+const benefitsHtml = () => BENEFITS.map(([t, d]) => `<div class="benefit"><i></i><div><b>${t}</b><div class="note">${d}</div></div></div>`).join('');
 
 /** The settings that are only on or off. */
 const SWITCHES = ['vibration', 'minimap', 'racingLine', 'steeringDot', 'autoGas'] as const;
@@ -397,8 +399,8 @@ export class Menus {
       case 'main': {
         if (i === 0) {
           if (!this.#account.online) return;
-          if (this.#account.user) return this.#openProfile(null);
-          this.#openForm(this.#form.tab);
+          if (this.#account.user) this.#focus.account = 0;
+          else this.#openForm(this.#form.tab);
           return this.#go('account');
         }
         if (i >= FIRST_LINK) return this.#openLegal(LINKS[i - FIRST_LINK].id);
@@ -411,10 +413,8 @@ export class Menus {
         else if (item.id === 'boards') {
           this.#focus.boards = this.#focus.stages;
           this.#go('boards');
-        } else {
-          this.#whose = null;
-          this.#go(item.id);
-        }
+        } else if (item.id === 'profile') this.#openProfile(null);
+        else this.#go(item.id);
         return;
       }
       case 'pause': {
@@ -433,9 +433,12 @@ export class Menus {
       case 'profile': {
         const row = this.#profileRow();
         if (typeof row === 'object') return this.#drive(row.stage);
-        if (row === 'achievements') this.#whose = this.#who;
-        else this.#focus.account = 0;
-        return this.#go(row);
+        if (row === 'signup') {
+          this.#openForm('signup');
+          return this.#go('account');
+        }
+        this.#whose = this.#who;
+        return this.#go('achievements');
       }
       case 'achievements':
         if (!this.#account.guest || this.#whose) return;
@@ -475,7 +478,8 @@ export class Menus {
   /** Opens a player's profile (null: the player's own). */
   #openProfile(name: string | null): void {
     this.#who = name === this.#account.user?.username ? null : name;
-    this.#focus.profile = 0;
+    // A guest's own: on Sign up.
+    this.#focus.profile = this.#who || !this.#account.guest ? 0 : 1;
     this.#go('profile');
   }
 
@@ -495,8 +499,9 @@ export class Menus {
   /** What can be chosen on the open profile. */
   #profileRows(): ProfileRow[] {
     const name = this.#who ?? this.#account.user?.username;
-    if (!name || !this.#account.profileNow(name)?.ok) return [];
-    return ['achievements', ...(this.#who ? [] : ['account' as const]), ...this.#stages.map((s) => ({ stage: s.id }))];
+    if (!name) return this.#account.online ? ['achievements', 'signup'] : ['achievements'];
+    if (!this.#account.profileNow(name)?.ok) return [];
+    return ['achievements', ...this.#stages.map((s) => ({ stage: s.id }))];
   }
 
   #profileRow(): ProfileRow {
@@ -512,9 +517,8 @@ export class Menus {
       return;
     }
     if (this.#screen === 'profile') {
-      const times = this.#profileRows().findIndex((r) => typeof r === 'object');
       if (direction < 0) this.#setFocus(0);
-      else if (this.#focus.profile === 0 && times > 0) this.#setFocus(times);
+      else if (this.#focus.profile === 0 && this.#count() > 1) this.#setFocus(1);
       return;
     }
     // The main menu's links are side by side.
@@ -608,7 +612,7 @@ export class Menus {
         const daily = item.id === 'daily';
         const off = daily && !this.#account.daily;
         return `<div class="item${i === focus ? ' focus' : ''}${off ? ' off' : ''}" data-i="${i}">
-          <div class="label">${item.label}</div><div class="note">${daily ? this.#dailyNote(item.note) : item.id === 'achievements' ? this.#achievementsNote(item.note) : item.note}</div></div>`;
+          <div class="label">${item.label}</div><div class="note">${daily ? this.#dailyNote(item.note) : item.id === 'profile' ? this.#profileNote(item.note) : item.note}</div></div>`;
       })
       .join('');
     const chip = main ? this.#chip(focus === 0) : '';
@@ -663,10 +667,11 @@ export class Menus {
     return online ? `${note}. Today’s is on its way…` : 'Needs the game’s server';
   }
 
-  /** Under "Achievements" in the main menu: how many the player has. */
-  #achievementsNote(note: string): string {
-    const mine = this.#account.user && this.#account.achievementsNow();
-    return mine ? `${earnedCount(mine)} of ${ACHIEVEMENTS.length} earned` : note;
+  /** Under "Profile" in the main menu: how many achievements the player has, and how far they drove. */
+  #profileNote(note: string): string {
+    const { user } = this.#account;
+    const mine = user && this.#account.profileNow(user.username);
+    return mine?.ok ? `${earnedCount(mine.value)} of ${ACHIEVEMENTS.length} achievements · ${distance(mine.value.totals.metres)}<span class="long"> driven</span>` : note;
   }
 
   /** What the lists call a stage: today's is "Daily Stage" (its place name is in the panel). */
@@ -770,10 +775,9 @@ export class Menus {
   #profileScreen(): string {
     const a = this.#account;
     const name = this.#who ?? a.user?.username;
-    if (!name) return `${this.#header('', 'Profile')}<div class="profile"><div class="bnote">${a.online ? 'Log in to have a profile.' : 'Profiles need the game’s server.'}</div></div><div class="foot">${this.#prompts([BACK])}</div>`;
     const rows = this.#profileRows();
     const row = this.#profileRow();
-    const html = profileHtml({
+    const html = !name ? blankProfileHtml({ rows, focus: this.#focus.profile, benefits: benefitsHtml() }) : profileHtml({
       name,
       profile: a.profileNow(name),
       own: !this.#who,
@@ -784,7 +788,7 @@ export class Menus {
       rows,
       focus: this.#focus.profile,
     });
-    let select: Prompt = { ...SELECT, label: row === 'account' ? 'Account' : 'All achievements' };
+    let select: Prompt = row === 'signup' ? { ...SELECT, tap: true, label: 'Sign up' } : { ...SELECT, label: 'All achievements' };
     if (typeof row === 'object') select = this.#drivePrompt(this.#stages.find((s) => s.id === row.stage)!, 'Drive this stage');
     return `${this.#header('', 'Profile')}${html}
       <div class="foot">${this.#prompts(rows.length ? [{ pad: 'dpad', key: '← ↑ ↓ →', label: 'Choose' }, select, BACK] : [BACK])}</div>`;
@@ -854,7 +858,6 @@ export class Menus {
     const focus = this.#focus.account;
     const signup = f.tab === 'signup';
     const row = (name: (typeof FORM_ROWS)[number]) => (FORM_ROWS[focus] === name ? ' focus' : '');
-    const benefits = BENEFITS.map(([t, d]) => `<div class="benefit"><i></i><div><b>${t}</b><div class="note">${d}</div></div></div>`).join('');
     // Inputs carry what was typed (escaped); the password field's value is never drawn into HTML.
     return `${this.#header('Account', signup ? 'Sign up' : 'Log in')}
       <form class="panel account-form scrolls" autocomplete="on">
@@ -869,7 +872,7 @@ export class Menus {
         <button type="submit" class="btn primary wide${row('submit')}" data-i="3"${f.busy ? ' disabled' : ''}>${f.busy ? (signup ? 'Signing up…' : 'Logging in…') : signup ? 'Sign up' : 'Log in'}</button>
         ${signup ? `<div class="agree${row('legal')}" data-i="4">By signing up you agree to the <u data-legal="terms">Terms of Service</u> and the <u data-legal="privacy">Privacy Policy</u>.</div>` : ''}
       </form>
-      <div class="panel account-side"><div class="lbl">With an account</div>${benefits}</div>
+      <div class="panel account-side"><div class="lbl">With an account</div>${benefitsHtml()}</div>
       <div class="foot">${this.#prompts([...(this.#device === 'gamepad' ? [{ pad: 'lb', key: '', label: 'Log in' }, { pad: 'rb', key: '', label: 'Sign up' }] : []), SELECT, BACK])}</div>`;
   }
 
@@ -942,7 +945,7 @@ export class Menus {
       return this.#render();
     }
     f.password = '';
-    this.#focus.account = 0;
+    this.#focus.account = this.#focus.profile = 0;
     const posted = await this.#account.postPending();
     const welcome = `Welcome${f.tab === 'signup' ? '' : ' back'}, ${result.value.username}.`;
     if (!posted) showNotice(welcome, 3000);
@@ -958,8 +961,7 @@ export class Menus {
     await this.#account.logout();
     this.#form.username = '';
     this.#openForm('login');
-    // (Not back to the profile: that was theirs.)
-    if (this.#screen === 'account') this.open('main');
+    if (this.#screen === 'account') this.#back();
   }
 
   /** The Controls screen's tabs: touch only where there is a touch screen. */

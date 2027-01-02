@@ -2231,17 +2231,17 @@ canvas {
   font-size: 20px;
 }
 
-.times .link {
-  padding: 4px 10px;
-  border: 2px solid transparent;
-  border-radius: 8px;
-  color: var(--accent);
-  font-weight: 700;
-  cursor: pointer;
+.times > .btn {
+  margin-top: 18px;
 }
 
-.times .link.focus {
-  border-color: var(--accent);
+.times p {
+  font-size: 16px;
+}
+
+.licence.blank .name,
+.licence.blank .plate {
+  opacity: 0.5;
 }
 
 .times .tr {

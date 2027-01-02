@@ -7,8 +7,8 @@ import type { Profile, Result, ServerBest } from '../net/account.ts';
 import { DEVICE_ICONS, esc } from './board.ts';
 import { formatTime } from './hud.ts';
 
-/** What can be chosen: all achievements (the stamps), the account (one's own profile), a stage by its id. */
-export type ProfileRow = 'achievements' | 'account' | { stage: string };
+/** What can be chosen: all achievements (the stamps), signing up (a guest's own), a stage by its id. */
+export type ProfileRow = 'achievements' | 'signup' | { stage: string };
 
 export type ProfileView = {
   name: string;
@@ -39,13 +39,17 @@ function duration(seconds: number): string {
 }
 
 /** "612 km", "4.3 km". */
-const distance = (metres: number) => `${(metres / 1000).toLocaleString('en', { maximumFractionDigits: metres < 10_000 ? 1 : 0 })} km`;
+export const distance = (metres: number) => `${(metres / 1000).toLocaleString('en', { maximumFractionDigits: metres < 10_000 ? 1 : 0 })} km`;
 
 /** "December 2026" for "2026-12". */
 const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+const fact = (k: string, value: string) => `<div><div class="k">${k}</div><div class="v num">${value}</div></div>`;
+
+const TOP = '<div class="top"><b>LOR<i>SPEED</i></b><span>Rally licence</span></div>';
+
 /** The latest achievements, newest first, each at its highest step. */
-function stamps(p: Profile): string {
+function stamps(p: Pick<Profile, 'earned'>): string {
   const latest = new Map<string, string>();
   for (const { key, tier } of [...p.earned].reverse()) {
     if (latest.has(key) || latest.size === TURNED.length) continue;
@@ -56,6 +60,20 @@ function stamps(p: Profile): string {
   return TURNED.map((_, i) => [...latest.values()][i] ?? '<span class="empty"></span>').join('');
 }
 
+/** Nobody is logged in: a blank licence, and beside it `benefits` (HTML) and the way to sign up, or why there is none (offline). */
+export function blankProfileHtml({ rows, focus, benefits }: { rows: ProfileRow[]; focus: number; benefits: string }): string {
+  const pick = (cls: string, row: ProfileRow) => `class="${cls}${rows[focus] === row ? ' focus' : ''}" data-i="${rows.indexOf(row)}"`;
+  const facts = ['Time driven', 'Distance', 'Runs finished', 'Stages driven', 'Daily Stages', '1st · top 3'].map((k) => fact(k, '–')).join('');
+  const side = rows.includes('signup')
+    ? `<div class="lbl">With an account</div>${benefits}<div ${pick('btn primary', 'signup')}>Sign up</div>`
+    : '<div class="lbl">Offline</div><p>Profiles need the game’s server. Your best times stay on this device.</p>';
+  return `<div class="profile scrolls"><div class="licence blank">${TOP}
+    <div class="who"><div class="plate">?</div><div><div class="k">Driver</div><div class="name long">Your name here</div></div></div>
+      <div class="facts-grid">${facts}</div>
+      <div ${pick('stamps', 'achievements')}>${stamps({ earned: [] })}<div class="more"><b class="num">${ACHIEVEMENTS.length}</b>to earn ›</div></div></div>
+    <div class="panel times">${side}</div></div>`;
+}
+
 export function profileHtml(v: ProfileView): string {
   const p = v.profile?.ok ? v.profile.value : null;
   const at = (row: ProfileRow) => v.rows.findIndex((r) => r === row || (typeof r === 'object' && typeof row === 'object' && r.stage === row.stage));
@@ -64,14 +82,13 @@ export function profileHtml(v: ProfileView): string {
 
   const name = p?.username ?? v.name;
   const size = name.length > 12 ? ' longest' : name.length > 8 ? ' long' : '';
-  const fact = (k: string, value: string) => `<div><div class="k">${k}</div><div class="v num">${value}</div></div>`;
   const driven = p ? v.stages.slice(-v.fixed).filter((s) => p.bests[s.id]).length : 0;
   const body = p
     ? `<div class="facts-grid">${fact('Time driven', duration(p.totals.seconds))}${fact('Distance', distance(p.totals.metres))}${fact('Runs finished', p.totals.runs.toLocaleString('en'))}
         ${fact('Stages driven', `${driven} of ${v.fixed}`)}${fact('Daily Stages', String(p.totals.days))}${fact('1st · top 3', `${p.totals.firsts} · ${p.totals.podiums}`)}</div>
       <div ${pick('stamps', 'achievements')}>${stamps(p)}<div class="more"><b class="num">${earnedCount(p)} of ${ACHIEVEMENTS.length}</b>achievements ›</div></div>`
     : `<div class="wait">${v.profile && !v.profile.ok ? esc(v.profile.error) : 'Loading…'}</div>`;
-  const licence = `<div class="licence"><div class="top"><b>LOR<i>SPEED</i></b><span>Rally licence</span></div>
+  const licence = `<div class="licence">${TOP}
     <div class="who"><div class="plate">${esc(name[0].toUpperCase())}</div><div><div class="k">Driver</div><div class="name${size}">${esc(name)}</div>
       ${p ? `<div class="k">Since</div><div class="v">${monthName(p.joined)}</div>` : ''}</div></div>${body}</div>`;
   if (!p) return `<div class="profile scrolls">${licence}</div>`;
@@ -81,9 +98,8 @@ export function profileHtml(v: ProfileView): string {
   const both = v.stages.filter((s) => p.bests[s.id] && v.bests[s.id]);
   const faster = both.filter((s) => v.bests[s.id].time < p.bests[s.id].time).length;
   let side = '';
-  if (v.own) side = `<span ${pick('link', 'account')}>Account ›</span>`;
-  else if (v.guest) side = '<span class="dim">Sign up to compare your times</span>';
-  else if (both.length) side = `<span>You are faster on <b class="good num">${faster}</b> of ${both.length}</span>`;
+  if (v.guest) side = '<span class="dim">Sign up to compare your times</span>';
+  else if (against && both.length) side = `<span>You are faster on <b class="good num">${faster}</b> of ${both.length}</span>`;
 
   const none = '<span class="dim">–</span>';
   const rows = v.stages.map((s) => {

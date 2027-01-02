@@ -280,7 +280,7 @@ player's row), the same table as stage select.
 **Achievements** (chosen 2027-01-01 from four mockups: cards, list and details, trophy wall, rally plates): cards in
 groups, three beside each other (two in a narrow window and on phones), the list scrolls. A card has an emoji, the name, what the next step takes
 and, where something is counted, a bar and "137 / 500"; three dots fill with bronze, silver and gold. Not earned: a grey icon. Secret: "❔ ???".
-How many of all at the top right, and under the item in the main menu. A guest sees them all, and a way to sign up.
+How many of all at the top right. They open from a profile's stamps; a guest sees them all, and a way to sign up.
 
 ![Achievements](images/menu-achievements.png)
 
@@ -288,7 +288,8 @@ How many of all at the top right, and under the item in the main menu. A guest s
 head): a cream **rally licence** with an accent bar, the first letter where the photo would be, the totals, and the latest six
 achievements as stamps (a bronze, silver or gold ring for a step; dashed circles where none is yet). Beside it the best times:
 gold, silver and bronze discs for places 1 to 3, the viewer's time, and the gap in green (the viewer is faster) or red. Your own
-and a guest's view have the device and gearbox there instead. Held upright the times go under the licence. In stage select and
+and a guest's view have the device and gearbox there instead. Profile in the main menu opens your own; a guest gets a blank
+licence ("Your name here", the achievements to earn) with what an account gives and Sign up beside it. Held upright the times go under the licence. In stage select and
 Leaderboards, right goes into the table to choose a player; the stage's card keeps a pale border meanwhile.
 
 ![Player profile](images/menu-profile.png)

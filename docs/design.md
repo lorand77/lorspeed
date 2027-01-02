@@ -275,7 +275,8 @@ there too. The I key (information line) is left out: it is for development.
   - For the manual gearbox: Man Over Machine, beating your own automatic best. *(Not chosen: 5, 25 and 100 manual runs.)*
 - **Player profiles (chosen 2027-01-02):** the totals (time and distance driven, runs, stages, Daily Stages, first and top 3
   places), the achievements with a link to all of them, the best time and place on each stage, and the viewer's own times
-  beside them. A name on a leaderboard opens one; your own opens from your name in the main menu, and has the way to Log out.
+  beside them. A name on a leaderboard opens one; your own is **Profile in the main menu**, in the place Achievements had (they are
+  one press further, and the menu stays at eight items); your name above it opens the account. A guest sees a blank licence and Sign up.
   `server/players.ts`; the picture is in look.md.
   - **Anyone who sees the leaderboards sees profiles**, guests too (without the comparison).
   - **No dates but the month of joining**, so nobody can read off when somebody plays. Secret achievements the viewer hasn't
