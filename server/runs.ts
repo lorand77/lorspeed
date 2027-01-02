@@ -7,7 +7,8 @@
  *     (earned: new achievements, [{ key, tier, at }]; achievements.ts)
  *   GET  /api/bests                                           (logged in)
  *     -> { bests: { [stage]: { time, splits, rank, total } } }
- *   GET  /api/boards/:stage        -> { total, top, me, near }   (me and near only when logged in)
+ *   GET  /api/boards/:stage        -> { total, top, me, near, unfinished }   (me and near only when logged in)
+ *     unfinished: [{ username, percent, device, gearbox, me? }], who tried it but never finished (tries.ts), the furthest first
  *   GET  /api/boards/:stage/rank?time=…  -> { rank, total }      ("That would be #N of M", for guests)
  *   GET  /api/ghosts/:stage/me     -> { ghost: { time, data } | null }                  (logged in)
  *   GET  /api/ghosts/:stage/top    -> { ghost: { time, data, rank, username, me? } | null }
@@ -61,16 +62,18 @@ export function factsOf({ id, name, start, checkpoints, road }: StageData): Stag
 /** The car's top speed is about 58 m/s (210 km/h): no stretch is believable on average above this. */
 export const MAX_AVERAGE_SPEED = 65;
 /** No real run of a 3 km stage takes this long, s (a car left standing). */
-const MAX_TIME = 3600;
+export const MAX_TIME = 3600;
 /** One posted run per player every this many ms (a stage takes a minute or more). */
 const POST_EVERY_MS = 10_000;
 /** tilt, touch: a phone or tablet, steered by tilting it or with the slider on the screen. */
-const DEVICES = new Set(['gamepad', 'keyboard', 'tilt', 'touch']);
+export const DEVICES = new Set(['gamepad', 'keyboard', 'tilt', 'touch']);
 /** A run without one is automatic. */
-const GEARBOXES = new Set<unknown>(['automatic', 'manual', undefined]);
+export const GEARBOXES = new Set<unknown>(['automatic', 'manual', undefined]);
 /** Rows shown above and below the player's own. */
 const AROUND = 2;
 const TOP = 10;
+/** Players shown who never finished the stage. */
+const UNFINISHED = 50;
 
 /** The fixed stages, from the files the game uses (assets/stages/). */
 export function loadStages(root: string): Map<string, StageFacts> {
@@ -117,6 +120,9 @@ export function runProblem(stages: StageLookup, body: unknown): string | null {
 
 /** Not "try again": the game would keep the time and post it later (src/game.ts). */
 export const OLD_VERSION = 'The game has been updated. Reload the page to post times.';
+
+/** How far a try got, as a whole number of percent: 100 is only for the finish. */
+export const percentOf = ({ furthest, length }: { furthest: number; length: number }) => Math.min(99, Math.floor((furthest / length) * 100));
 
 const ms = (seconds: number) => Math.round(seconds * 1000);
 const seconds = (milliseconds: number) => milliseconds / 1000;
@@ -180,6 +186,7 @@ export function runRoutes({ db, stages, daily, achievements }: { db: Db; stages:
       const previousRank = before ? db.rankOf(run.stage, before.time_ms) : null;
       const leader = db.leader(run.stage);
       db.insertRun(user.id, run.stage, timeMs, splits, run.resets, run.device, gearbox, metresOf(all.get(run.stage)!));
+      db.closeTry(user.id, run.stage);
       const improved = !before || timeMs < before.time_ms;
       if (improved) db.setBest(user.id, run.stage, timeMs, splits, run.device, gearbox, drive);
       const best = improved ? { time: seconds(timeMs), splits } : { time: seconds(before.time_ms), splits: JSON.parse(before.splits) as number[] };
@@ -216,6 +223,7 @@ export function runRoutes({ db, stages, daily, achievements }: { db: Db; stages:
       top: db.boardTop(stage.id, TOP).map((r) => toRow(r, me)),
       me: near.find((r) => r.me) ?? null,
       near,
+      unfinished: db.unfinished(stage.id, UNFINISHED).map((u) => ({ username: u.username, percent: percentOf(u), device: u.device, gearbox: u.gearbox, ...(u.user_id === me ? { me: true } : {}) })),
     });
   });
 

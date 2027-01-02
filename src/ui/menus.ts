@@ -1,4 +1,5 @@
 import { ACHIEVEMENT_GROUPS, type Achievement, ACHIEVEMENTS, describe, earnedText, TIER_NAMES } from '../achievements.ts';
+import { POINTS } from '../championship.ts';
 import { byTouch, type Controls, type Device, type Nav } from '../input/controls.ts';
 import type { Gamepad } from '../input/gamepad.ts';
 import type { Account } from '../net/account.ts';
@@ -14,6 +15,7 @@ import { CREDITS, LICENCES } from './credits.ts';
 import { showNotice } from './errors.ts';
 import { formatTime } from './hud.ts';
 import { LEGAL, LEGAL_PAGES, type LegalPage, legalPageOf, legalText, loadLegal } from './legal.ts';
+import { overallTable } from './overall.ts';
 import { blankProfileHtml, distance, earnedCount, profileHtml, type ProfileRow } from './profile.ts';
 
 export type MenuScreen = 'main' | 'stages' | 'boards' | 'achievements' | 'profile' | 'car' | 'account' | 'controls' | 'settings' | 'credits' | 'legal' | 'pause';
@@ -235,14 +237,22 @@ export class Menus {
     this.#render();
   }
 
+  /** The stage whose leaderboard is open; null: the overall one, which comes before the stages. */
+  #boardStage(): StageSummary | null {
+    return this.#stages[this.#focus.boards - 1] ?? null;
+  }
+
   /** Puts today's Daily Stage first in the lists; the highlighted stage stays highlighted. */
   #listStages(): void {
     const daily = this.#account.daily?.stage;
     if (this.#stages[0].id === (daily ?? this.#fixed[0]).id) return;
-    const before = this.#stages;
+    const stage = this.#stages[this.#focus.stages];
+    const board = this.#boardStage();
     this.#stages = daily ? [daily, ...this.#fixed] : this.#fixed;
     // Yesterday's stage was highlighted: now today's is.
-    for (const screen of ['stages', 'boards'] as const) this.#focus[screen] = Math.max(0, this.#stages.findIndex((s) => s.id === before[this.#focus[screen]].id));
+    const now = (before: StageSummary) => Math.max(0, this.#stages.findIndex((s) => s.id === before.id));
+    this.#focus.stages = now(stage);
+    if (board) this.#focus.boards = now(board) + 1;
   }
 
   /** The open screen has a leaderboard beside its stages. */
@@ -262,7 +272,10 @@ export class Menus {
     this.#listStages();
     // Without a server there is no Daily Stage: start on Stages.
     if (screen === 'main' && !this.#account.daily && this.#focus.main === 1) this.#focus.main = 2;
-    if (focusStage) this.#focus.stages = this.#focus.boards = Math.max(0, this.#stages.findIndex((s) => s.id === focusStage));
+    if (focusStage) {
+      this.#focus.stages = Math.max(0, this.#stages.findIndex((s) => s.id === focusStage));
+      this.#focus.boards = this.#focus.stages + 1;
+    }
     if (tab) this.#openForm(tab);
     this.#render();
   }
@@ -349,8 +362,9 @@ export class Menus {
       case 'pause':
         return this.#pauseItems().length;
       case 'stages':
-      case 'boards':
         return this.#stages.length;
+      case 'boards':
+        return this.#stages.length + 1; // the overall one first
       case 'profile':
         return this.#profileRows().length;
       case 'account':
@@ -411,7 +425,7 @@ export class Menus {
           this.#go('stages');
         } else if (item.id === 'stages') this.#go('stages');
         else if (item.id === 'boards') {
-          this.#focus.boards = this.#focus.stages;
+          this.#focus.boards = 0;
           this.#go('boards');
         } else if (item.id === 'profile') this.#openProfile(null);
         else this.#go(item.id);
@@ -429,7 +443,9 @@ export class Menus {
       case 'stages':
       case 'boards':
         if (this.#player !== null) return this.#openProfile(this.#player);
-        return this.#drive(this.#stages[i].id);
+        if (this.#screen === 'stages') return this.#drive(this.#stages[i].id);
+        // (Overall: there is nothing to drive, so into the table.)
+        return this.#boardStage() ? this.#drive(this.#boardStage()!.id) : this.#movePlayer(1);
       case 'profile': {
         const row = this.#profileRow();
         if (typeof row === 'object') return this.#drive(row.stage);
@@ -696,7 +712,7 @@ export class Menus {
     }
     if (a.user) {
       const best = a.bests[s.id];
-      return `${km} · ${best ? `you #${best.rank} of ${best.total}` : 'not driven yet'}`;
+      return `${km} · ${best ? `you #${best.rank} of ${best.total}` : 'not finished yet'}`;
     }
     const best = loadBest(s.id);
     return `${km} · ${best ? `best ${formatTime(best.time)}` : 'not driven yet'}`;
@@ -723,9 +739,9 @@ export class Menus {
   }
 
   /** The prompts of a list of stages with a leaderboard beside it. */
-  #boardPrompts(drive: Prompt): string {
+  #boardPrompts(drive: Prompt | null): string {
     if (this.#player !== null) return this.#prompts([CHOOSE, { ...SELECT, label: 'Profile' }, STAGES, BACK]);
-    return this.#prompts([drive, ...(this.#account.online ? [PLAYERS] : []), BACK]);
+    return this.#prompts([...(drive ? [drive] : []), ...(this.#account.online ? [PLAYERS] : []), BACK]);
   }
 
   /** Stage select (mockup A): the list, and the focused stage's map, facts and leaderboard. */
@@ -742,21 +758,34 @@ export class Menus {
     const facts = `${(s.length / 1000).toFixed(1)} km · climbs ${s.climb} m · ${s.checkpoints} checkpoints${best ? ` · your best <b class="num">${formatTime(best.time)}</b>` : ''}`;
     return `${this.#header(s.region, 'Stages')}
       <div class="list scrolls">${list}</div>
-      <div class="detail panel stage-detail scrolls"><div class="map">${roadMap(s, 300, 410, 22)}</div>
-        <div class="facts"><div class="lbl">${this.#kicker(s)}</div><div class="title">${esc(s.name)}</div><div class="factline">${facts}</div>${this.#boardOf(s, 8)}</div></div>
+      <div class="detail panel stage-detail"><div class="map">${roadMap(s, 300, 410, 22)}</div>
+        <div class="facts scrolls"><div class="lbl">${this.#kicker(s)}</div><div class="title">${esc(s.name)}</div><div class="factline">${facts}</div>${this.#boardOf(s, 8)}</div></div>
       <div class="foot">${this.#boardPrompts(this.#drivePrompt(s))}</div>`;
   }
 
-  /** The Leaderboards screen (mockup B): the stages on the left, the focused one's board on the right. */
+  /** The overall leaderboard for the panel, or why there is none. */
+  #overallBoard(): string {
+    const a = this.#account;
+    const overall = a.online ? a.overallNow() : null;
+    if (overall) return overallTable(overall, this.#fixed.map((s) => ({ id: s.id, label: esc(s.name) })), this.#player);
+    return `<div class="bnote">${!a.online ? 'Leaderboards need the game’s server; your times stay on this device.' : overall === null ? 'The leaderboard can’t be loaded right now.' : 'Loading the leaderboard…'}</div>`;
+  }
+
+  /** The Leaderboards screen (mockup B): overall and the stages on the left, the focused one's board on the right. */
   #boards(): string {
     const focus = this.#focus.boards;
     const a = this.#account;
-    const list = this.#stages
-      .map((s, i) => {
+    const players = a.online ? a.overallNow()?.rows : undefined;
+    const rank = players?.find((r) => r.me)?.rank;
+    const overallNote = players ? `${players.length} player${players.length === 1 ? '' : 's'}${rank ? ` · you #${rank}` : ''}` : a.online ? 'points from all the stages' : 'needs the server';
+    const overall = `<div class="card${focus === 0 ? this.#cardFocus : ''}" data-i="0"><div><div class="name">Overall</div><div class="note">${overallNote}</div></div></div>`;
+    const list = overall + this.#stages
+      .map((s, n) => {
+        const i = n + 1;
         const board = a.boardNow(s.id);
         const mine = a.bests[s.id];
         let note = a.online ? 'loading…' : 'needs the server';
-        if (board) note = board.total === 0 ? 'no times yet' : `${board.total} driver${board.total > 1 ? 's' : ''}${mine ? ` · you #${mine.rank}` : ''}`;
+        if (board) note = board.total === 0 ? (board.unfinished.length ? 'nobody finished yet' : 'no times yet') : `${board.total} driver${board.total > 1 ? 's' : ''}${mine ? ` · you #${mine.rank}` : ''}`;
         else if (!a.online) {
           const best = loadBest(s.id);
           note = best ? `your best ${formatTime(best.time)} (this device)` : 'needs the server';
@@ -764,11 +793,13 @@ export class Menus {
         return `<div class="card${i === focus ? this.#cardFocus : ''}" data-i="${i}"><div><div class="name">${this.#listName(s)}</div><div class="note">${note}</div></div></div>`;
       })
       .join('');
-    const s = this.#stages[focus];
-    return `${this.#header(s.region, 'Leaderboards')}
+    const s = this.#boardStage();
+    const title = s ? esc(s.name) : 'Overall';
+    const about = s ? `${dayOfDaily(s.id) ? 'Today’s top 10' : 'Top 10'}${a.user ? ' · and you' : ''}` : `Points for your place on each stage<span class="scale">: ${POINTS.join(', ')}</span>`;
+    return `${this.#header(s?.region ?? 'All stages', 'Leaderboards')}
       <div class="list boards-list scrolls">${list}</div>
-      <div class="detail panel board-detail scrolls"><div class="board-head"><div class="title">${esc(s.name)}</div><div class="note">${dayOfDaily(s.id) ? 'Today’s top 10' : 'Top 10'}${a.user ? ' · and you' : ''}</div></div>${this.#boardOf(s, 10)}</div>
-      <div class="foot">${this.#boardPrompts(this.#drivePrompt(s, 'Drive this stage'))}</div>`;
+      <div class="detail panel board-detail scrolls"><div class="board-head"><div class="title">${title}</div><div class="note">${about}</div></div>${s ? this.#boardOf(s, 10) : this.#overallBoard()}</div>
+      <div class="foot">${this.#boardPrompts(s && this.#drivePrompt(s, 'Drive this stage'))}</div>`;
   }
 
   /** A player's profile (profile.ts): the rally licence and their best times. */

@@ -74,12 +74,14 @@ test('the database keeps nothing about a player that the policy leaves out, and 
     assert.deepEqual(columns('runs'), ['id', 'user_id', 'stage', 'time_ms', 'splits', 'resets', 'device', 'gearbox', 'created_at', 'metres']);
     assert.deepEqual(columns('bests'), ['user_id', 'stage', 'time_ms', 'splits', 'device', 'gearbox', 'set_at', 'ghost']);
     assert.deepEqual(columns('achievements'), ['user_id', 'key', 'tier', 'earned_at']);
+    assert.deepEqual(columns('tries'), ['user_id', 'stage', 'length', 'furthest', 'device', 'gearbox', 'metres', 'ms', 'started_at', 'last_metres', 'last_ms']);
     const tables = (raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map((t) => t.name);
-    assert.deepEqual(tables, ['achievements', 'bests', 'runs', 'sessions', 'users']);
+    assert.deepEqual(tables, ['achievements', 'bests', 'runs', 'sessions', 'tries', 'users']);
 
     const { id } = (await s.post('/api/register', { username: 'Gravel', password: 'secret1' })).body as { id: number };
     s.db.insertRun(id, 'tuscany-1', 90_000, [90], 0, 'tilt', 'automatic');
     s.db.setBest(id, 'tuscany-1', 90_000, [90], 'tilt', 'automatic', new Uint8Array(8));
+    s.db.startTry(id, 'tuscany-1', 3000, 'tilt', 'automatic', 1);
     s.db.addAchievement(id, 'spotless', 1, '2027-01-01T12:00:00Z');
     deleteAccount(s.db, 'Gravel');
     for (const table of tables) assert.equal((raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n, 0, table);

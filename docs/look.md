@@ -277,6 +277,14 @@ player's row), the same table as stage select.
 
 ![Leaderboards](images/menu-boards.png)
 
+Under the times, "Did not finish": who never did, with "62 % of the stage" (or "started") in place of a time.
+
+**Overall** is the first card (chosen 2027-01-02 from five mockups: table, podium, points from each stage, bars, whole screen): a
+column for each stage with the points it gave, on gold, silver and bronze for places 1 to 3, and the sum; then "No points yet" with the
+month they joined and how far they drove. Where there is no room (phones, iPads held upright) "5 of 6" stages stands for the columns.
+
+![Overall leaderboard](images/menu-overall.png)
+
 **Achievements** (chosen 2027-01-01 from four mockups: cards, list and details, trophy wall, rally plates): cards in
 groups, three beside each other (two in a narrow window and on phones), the list scrolls. A card has an emoji, the name, what the next step takes
 and, where something is counted, a bar and "137 / 500"; three dots fill with bronze, silver and gold. Not earned: a grey icon. Secret: "❔ ???".

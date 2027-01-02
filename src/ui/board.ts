@@ -2,7 +2,7 @@
  * A leaderboard table as HTML (stage select, the Leaderboards screen, the finish screen; mockups
  * in prototype/accounts/): rank, player, the device and gearbox they drove with, time, gap to the first.
  */
-import type { Board, BoardRow } from '../net/account.ts';
+import type { Board, BoardRow, UnfinishedRow } from '../net/account.ts';
 import { formatTime } from './hud.ts';
 
 /** Text for HTML: usernames are letters, digits and _, but nothing from the server goes in raw. */
@@ -26,12 +26,18 @@ function row(r: BoardRow, gap: string, chosen?: string | null): string {
   return `<div class="brow${r.me ? ' me' : ''}${r.username === chosen ? ' focus' : ''}"${opens}><span class="r">${r.rank}</span><span class="who">${esc(r.username)}</span>${DEVICE_ICONS[r.device] ?? '<span></span>'}<span class="box">${r.gearbox === 'manual' ? 'Manual' : 'Automatic'}</span><span class="tm num">${formatTime(r.time)}</span><span class="gap">${gap}</span></div>`;
 }
 
+/** Somebody who never finished the stage: how far they got instead of a time. */
+function unfinishedRow(r: UnfinishedRow, chosen?: string | null): string {
+  const opens = chosen === undefined ? '' : ` data-player="${esc(r.username)}"`;
+  return `<div class="brow dnf${r.me ? ' me' : ''}${r.username === chosen ? ' focus' : ''}"${opens}><span class="r">–</span><span class="who">${esc(r.username)}</span>${DEVICE_ICONS[r.device] ?? '<span></span>'}<span class="box">${r.gearbox === 'manual' ? 'Manual' : 'Automatic'}</span><span class="far">${r.percent ? `${r.percent} % of the stage` : 'started'}</span></div>`;
+}
+
 const behind = (r: BoardRow, first: number | null) => (first === null || r.rank === 1 ? '' : `+${(r.time - first).toFixed(2)}`);
 
 const HEAD = `<div class="brow head"><span>#</span><span>Player</span><span></span><span class="box">Gears</span><span class="tm">Time</span><span class="gap">Gap</span></div>`;
 
 /**
- * The top `top` rows, then a gap and the player's own rows if they're further down. `tail` (HTML)
+ * The top `top` rows, then a gap and the player's own rows if they're further down, then who never finished. `tail` (HTML)
  * replaces the player's rows when they have none (a guest: "Sign up to post your times"). `chosen`: see row().
  */
 export function boardTable(board: Board, top: number, { head = true, tail = '', chosen }: { head?: boolean; tail?: string; chosen?: string | null } = {}): string {
@@ -39,8 +45,9 @@ export function boardTable(board: Board, top: number, { head = true, tail = '', 
   const shown = board.top.slice(0, top);
   const meShown = shown.some((r) => r.me);
   const mine = !meShown && board.me ? `<div class="bgap">· · ·</div>${row(board.me, behind(board.me, first), chosen)}` : '';
+  const unfinished = board.unfinished.length ? `<div class="bsub">Did not finish</div>${board.unfinished.map((r) => unfinishedRow(r, chosen)).join('')}` : '';
   const empty = shown.length === 0 ? '<div class="bnote">No times yet: be the first.</div>' : '';
-  return `<div class="board">${head ? HEAD : ''}${shown.map((r) => row(r, behind(r, first), chosen)).join('')}${empty}${mine || tail}</div>`;
+  return `<div class="board">${head ? HEAD : ''}${shown.map((r) => row(r, behind(r, first), chosen)).join('')}${empty}${mine || tail}${unfinished}</div>`;
 }
 
 /** Only the rows around the player (finish screen): the gaps are to the player's own time. */

@@ -38,7 +38,7 @@ test('the list: every name, icon and key once, and every number filled in', () =
   }
   const long = ACHIEVEMENTS.find((a) => a.key === 'long_way')!;
   assert.deepEqual([0, 49, 50, 999, 1000].map((n) => tierOf(long, n)), [0, 0, 1, 2, 3]);
-  assert.equal(describe(long, 3), 'Drive 1,000 km in finished runs.');
+  assert.equal(describe(long, 3), 'Drive 1,000 km.');
 });
 
 test('days in a row: a missed day starts again, two runs on a day count once', () => {

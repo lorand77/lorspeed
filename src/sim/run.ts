@@ -41,12 +41,14 @@ export class StageRun {
    * further on, so driving into a field and resetting can't skip a piece of road.
    */
   lastOnRoad: number;
+  /** The furthest along the road the car has been, m: on the road, and never past a checkpoint it hasn't driven through. */
+  furthest: number;
   #hint = -1;
 
   constructor(stage: Stage) {
     this.stage = stage;
     this.progress = stage.data.start;
-    this.lastOnRoad = stage.data.start;
+    this.lastOnRoad = this.furthest = stage.data.start;
   }
 
   get penalty(): number {
@@ -90,6 +92,7 @@ export class StageRun {
     this.progress = here.s;
     if (Math.abs(here.lateral) < this.stage.width / 2 + ON_ROAD_MARGIN) this.lastOnRoad = here.s;
     const next = this.stage.data.checkpoints[this.splits.length];
+    this.furthest = Math.max(this.furthest, Math.min(this.lastOnRoad, next));
     if (was < next && here.s >= next && Math.abs(here.lateral) < CHECKPOINT_REACH) {
       // When, within this tick, the line was crossed.
       const fraction = here.s > was ? (next - was) / (here.s - was) : 1;

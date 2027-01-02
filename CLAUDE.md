@@ -120,6 +120,7 @@ src/game.ts   glue: menus or driving; loads and swaps stages in place, creates s
               controls, HUD, applies settings, vibration; the frame loop
 src/records.ts  personal bests; src/settings.ts  settings (both localStorage for now);
 src/achievements.ts  the achievements: names, icons, what each takes (the server and the game use it);
+src/championship.ts  the overall leaderboard's points for a place (the server and the game use it);
 src/ghosts.ts  which ghost to race: your best or the leaderboard's #1;
 src/bench.ts  the benchmark mode's measurements (?bench=1); src/wakeLock.ts  keeps the screen
               awake while driving
@@ -156,7 +157,7 @@ src/ui/       hud.ts (HUD, countdown, finish screen), minimap.ts (the round map)
               stage select, leaderboards, achievements, player profiles, your car, account, controls, settings, credits, terms & privacy, pause),
               legal.ts (loads the two texts from public/ for the menus), controlsHelp.ts (the
               Controls screen: what every button does, the device drawings), board.ts (the
-              leaderboard table), profile.ts (a player's profile: the rally licence), prompts.ts (button prompts), credits.ts, errors.ts (the error
+              leaderboard table), overall.ts (the overall leaderboard), profile.ts (a player's profile: the rally licence), prompts.ts (button prompts), credits.ts, errors.ts (the error
               panel: errors and a lost graphics context shown on screen; short notices), updatePopup.ts ("The game has been updated", huge),
               style.css
 server/       Express: app.ts (the app: security headers, /health, /api, the build), index.ts
@@ -164,7 +165,7 @@ server/       Express: app.ts (the app: security headers, /health, /api, the bui
               statements), log.ts, health.ts, accounts.ts (the owner's account actions),
               auth/ (sign-up and log-in routes, sessions, password hashing, throttles,
               same-origin check, username policy; from LorConquest), runs.ts (posted
-              runs, plausibility check, leaderboards), achievements.ts (who earned what, from the stored runs), players.ts (a player's profile), daily.ts (the Daily Stage: has it made, hands it out)
+              runs, plausibility check, leaderboards), achievements.ts (who earned what, from the stored runs), players.ts (a player's profile), tries.ts (unfinished runs), overall.ts (the overall leaderboard), daily.ts (the Daily Stage: has it made, hands it out)
 tools/        shot.py (screenshots), prepare_models.py (shrink models' textures, remove car badges), billboards.py (draws the billboards),
               makeStages.ts + stage/ (stage generator: generate.ts, noise.ts, stages.ts,
               scenery.ts places the scenery, desert.ts Monument Valley's, arches.ts Arches', bryce.ts Bryce Canyon's land and spires, cuts.ts checks that cutting across the grass

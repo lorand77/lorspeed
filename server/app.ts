@@ -16,9 +16,11 @@ import { authRoutes } from './auth/routes.ts';
 import { createSessions } from './auth/session.ts';
 import { createThrottles } from './auth/throttle.ts';
 import type { Limits } from './auth/throttle.ts';
+import { overallRoutes } from './overall.ts';
 import { playerRoutes } from './players.ts';
 import { loadStages, runRoutes } from './runs.ts';
 import type { StageFacts } from './runs.ts';
+import { tryRoutes } from './tries.ts';
 
 export type AppOptions = {
   /** The Vite build to serve (normally dist/). */
@@ -138,6 +140,8 @@ export function createApp({
   app.use('/api', authRoutes({ db, sessions, throttles }));
   if (daily) app.use('/api', dailyRoutes(daily));
   app.use('/api', runRoutes({ db, stages, daily, achievements }));
+  app.use('/api', tryRoutes({ db, stages, daily, achievements }));
+  app.use('/api', overallRoutes({ db, stages }));
   app.use('/api', achievements.routes());
   app.use('/api', playerRoutes({ db, stages, daily, achievements }));
   app.use('/api', (_req: Request, res: Response) => void res.status(404).json({ error: 'No such request.' }));

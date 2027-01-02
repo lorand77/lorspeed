@@ -273,6 +273,19 @@ there too. The I key (information line) is left out: it is for development.
     players for one, so the first on a stage gets Top Ten, Podium and King of the Hill at once. Giant Slayer needs somebody to beat.
   - Flat Out (200 km/h) and Sideways (30° for 1.5 s) were set by trying them with the real car.
   - For the manual gearbox: Man Over Machine, beating your own automatic best. *(Not chosen: 5, 25 and 100 manual runs.)*
+- **Unfinished runs (chosen 2027-01-02):** who started a stage but never finished it stands under its leaderboard, "Did not
+  finish", the furthest first, so newcomers can be seen and their profiles opened.
+  - The game tells the server at "go", and how far the run got when it is restarted, quit, or the page is put away or closed
+    (`server/tries.ts`). If that last message never comes (a crash, an empty battery) the player shows as "started".
+  - Kept: one row per player and stage, with the furthest try and the sums, not every try. They count for time and distance
+    driven and for Long Way Round; all other achievements need finished runs.
+  - Distance is how far along the road, never past a checkpoint that was missed. The server believes no more time than has
+    passed since the start, and no more distance than the car can drive in it.
+  - *(Not chosen: telling only at the start, or at every checkpoint; a switch Finished / Everyone; one line "3 more tried it".)*
+- **Overall leaderboard (chosen 2027-01-02):** the first card in Leaderboards: points for the place on each fixed stage, 25, 18, 15,
+  12, 10, 8, 6, 4, 2, 1, and 1 for finishing further down (`src/championship.ts`, `server/overall.ts`). Every registered player is
+  listed; those without points come last, the newest first. Daily Stages give none: who joins late could never catch up.
+  *(Not chosen: total time, closeness to the record, achievements, distance, several with a switch.)*
 - **Player profiles (chosen 2027-01-02):** the totals (time and distance driven, runs, stages, Daily Stages, first and top 3
   places), the achievements with a link to all of them, the best time and place on each stage, and the viewer's own times
   beside them. A name on a leaderboard opens one; your own is **Profile in the main menu**, in the place Achievements had (they are
@@ -281,7 +294,7 @@ there too. The I key (information line) is left out: it is for development.
   - **Anyone who sees the leaderboards sees profiles**, guests too (without the comparison).
   - **No dates but the month of joining**, so nobody can read off when somebody plays. Secret achievements the viewer hasn't
     earned are only counted.
-  - Time driven is that of finished runs, without the 5 s added per reset: runs given up are never sent to the server.
+  - Time and distance are of unfinished runs too, without the 5 s added per reset.
   - *(Not chosen: only totals and achievements; also favourite stage, device and gearbox, and recent runs.)*
 - **Ghosts** are recorded as the car's **position and rotation 10 times a second** (about 12 KB for
   a 90 s run, `src/sim/ghost.ts`). They play back the same in every browser, and old ones stay right

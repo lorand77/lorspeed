@@ -23,10 +23,18 @@ export type DailyStage = { day: string; endsAt: number; stage: StageSummary };
 
 export type User = { id: number; username: string; joined: string };
 export type BoardRow = { rank: number; username: string; device: string; gearbox: Gearbox; time: number; me?: true };
-export type Board = { total: number; top: BoardRow[]; me: BoardRow | null; near: BoardRow[] };
+/** Who never finished the stage, and how far along it they got. */
+export type UnfinishedRow = { username: string; percent: number; device: string; gearbox: Gearbox; me?: true };
+/** `unfinished`: the furthest first. */
+export type Board = { total: number; top: BoardRow[]; me: BoardRow | null; near: BoardRow[]; unfinished: UnfinishedRow[] };
 export type ServerBest = { time: number; splits: number[]; rank: number; total: number };
 /** A finished run, as posted. `handling`: the version it was driven with (src/sim/handling.ts). */
 export type RunPost = { stage: string; time: number; splits: number[]; resets: number; device: Device; gearbox: Gearbox; handling: number; ghost?: string };
+/** A run under way (server/tries.ts): `metres` along the road and `seconds` driven (no penalties) so far. */
+export type TryPost = Pick<RunPost, 'stage' | 'device' | 'gearbox' | 'handling'> & { metres: number; seconds: number };
+/** The overall leaderboard (server/overall.ts): every player; `rank` is null without points. `joined`: the month. */
+export type OverallRow = { rank: number | null; username: string; points: number; places: Record<string, number>; metres: number; joined: string; me?: true };
+export type Overall = { rows: OverallRow[] };
 /** A recorded drive on the server: its time, and the drive as text (src/sim/ghost.ts). */
 export type ServerGhost = { time: number; data: string; rank?: number; username?: string; me?: true };
 export type Posted = {
@@ -49,6 +57,8 @@ export type Profile = {
   joined: string;
   totals: { seconds: number; metres: number; runs: number; days: number; firsts: number; podiums: number };
   bests: Record<string, { time: number; rank: number; total: number; device: string; gearbox: Gearbox }>;
+  /** Stages never finished: how far they got, percent. */
+  tried: Record<string, number>;
   earned: Omit<Earned, 'at'>[];
   secrets: number;
   progress: MyAchievements['progress'];
@@ -103,6 +113,8 @@ export class Account {
   /** The player's achievements, as the boards. */
   #achievements: { at: number; value?: MyAchievements | null } | null = null;
 
+  /** The overall leaderboard, as the boards. */
+  #overall: { at: number; value?: Overall | null } | null = null;
   /** Profiles looked at, by name. */
   readonly #profiles = new Map<string, { at: number; value?: Result<Profile> }>();
 
@@ -192,6 +204,7 @@ export class Account {
     this.bests = {};
     this.#boards.clear();
     this.#profiles.clear();
+    this.#overall = null;
     this.#achievements = null;
     this.onChange();
   }
@@ -202,11 +215,38 @@ export class Account {
     if (result.ok) {
       this.#boards.delete(run.stage);
       this.#profiles.clear();
+      this.#overall = null;
       this.#achievements = null;
       await this.#loadBests();
       this.onChange();
     }
     return result;
+  }
+
+  /** What was sent about tries, one after the other: a restart ends one and starts the next. */
+  #tries: Promise<unknown> = Promise.resolve();
+
+  /** A run began (logged in). */
+  startTry({ stage, device, gearbox, handling }: Omit<TryPost, 'metres' | 'seconds'>): void {
+    this.#tries = this.#tries.then(() => call('POST', '/api/tries/start', { stage, device, gearbox, handling }));
+  }
+
+  /** How far the run under way has got, when it is given up. Returns the achievements its distance earned. */
+  async reportTry(t: TryPost): Promise<Earned[]> {
+    const sent = this.#tries.then(() => call<{ earned: Earned[] }>('POST', '/api/tries', t));
+    this.#tries = sent;
+    const r = await sent;
+    this.#boards.delete(t.stage);
+    this.#profiles.clear();
+    this.#overall = null;
+    if (r.ok && r.value.earned.length) this.#achievements = null;
+    this.onChange();
+    return r.ok ? r.value.earned : [];
+  }
+
+  /** The same when the page is put away or closed: sent even if the page is gone the next moment. */
+  reportTryNow(t: TryPost): void {
+    navigator.sendBeacon('/api/tries', new Blob([JSON.stringify(t)], { type: 'application/json' }));
   }
 
   /** A guest's finished run, kept until they sign up or log in. */
@@ -273,6 +313,18 @@ export class Account {
     return entry.value;
   }
 
+  /** The overall leaderboard, for drawing: undefined while it's on its way, null if it can't be had. */
+  overallNow(): Overall | null | undefined {
+    const cached = this.#overall;
+    if (cached && performance.now() - cached.at < BOARD_FRESH_MS) return cached.value;
+    const entry = (this.#overall = { at: performance.now(), value: cached?.value });
+    void call<Overall>('GET', '/api/overall').then((r) => {
+      entry.value = r.ok ? r.value : null;
+      if (this.#overall === entry) this.onChange();
+    });
+    return entry.value;
+  }
+
   /** A player's profile, for drawing: undefined while it's on its way, or why it can't be had. */
   profileNow(name: string): Result<Profile> | undefined {
     const cached = this.#profiles.get(name);
@@ -304,6 +356,7 @@ export class Account {
     this.user = result.value;
     this.#boards.clear();
     this.#profiles.clear();
+    this.#overall = null;
     this.#achievements = null;
     await this.#loadBests();
     this.onChange();

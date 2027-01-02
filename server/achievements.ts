@@ -5,8 +5,8 @@
  *   GET /api/achievements   -> { earned: [{ key, tier, at }], progress: { [key]: number } }   (logged in)
  *
  * After each posted run (runs.ts) the player's runs are gone through again, oldest first: a Career
- * counts. At the first start after the list gained something (AWARDS_VERSION) all players' runs are
- * gone through, so runs from before count too, with the date of the run that did it.
+ * counts. Distance counts in runs that weren't finished too (tries.ts). At the first start after the
+ * list gained something (AWARDS_VERSION) all players' runs are gone through, so runs from before count too, with the date of the run that did it.
  * Nothing earned is ever taken away.
  */
 import express from 'express';
@@ -53,6 +53,14 @@ export class Career {
   /** `stages`: the ids of the fixed stages. */
   constructor(stages: readonly string[]) {
     this.#stages = stages;
+  }
+
+  /** After all the runs: the distance of the unfinished ones; returns the steps it earned. */
+  addUnfinished(metres: number): { key: AchievementKey; tier: number }[] {
+    const km = Math.floor((this.#metres + metres) / 1000);
+    const have = tierOf(ACHIEVEMENT.long_way, Math.floor(this.#metres / 1000));
+    if (km > 0) this.progress.long_way = km;
+    return Array.from({ length: tierOf(ACHIEVEMENT.long_way, km) - have }, (_, i) => ({ key: 'long_way', tier: have + i + 1 }));
   }
 
   /** Counts the next run; returns what it earned. */
@@ -183,8 +191,11 @@ export function createAchievements({ db, stages, lookup, log }: { db: Db; stages
       const now = last && i === runs.length - 1;
       return career.add(run, now ? last.standing : null, now ? featsOf(run.stage, run.time_ms, last.ghost) : null).map((e) => ({ ...e, at: isoOf(run.created_at) }));
     });
+    const at = new Date().toISOString();
+    earned.push(...career.addUnfinished(db.unfinishedTotals(userId).metres).map((e) => ({ ...e, at })));
     return { career, earned };
   };
+  const keep = (userId: number, earned: Earned[]) => earned.filter(({ key, tier, at }) => db.addAchievement(userId, key, tier, at));
 
   /** What a player has, oldest first, and how far they are with the rest. */
   const of = (userId: number) => ({
@@ -197,8 +208,10 @@ export function createAchievements({ db, stages, lookup, log }: { db: Db; stages
     of,
     /** After a player's run was stored, in the same transaction: what is new. */
     award(userId: number, standing: Standing, ghost: Uint8Array | null): Earned[] {
-      return careerOf(userId, { standing, ghost }).earned.filter(({ key, tier, at }) => db.addAchievement(userId, key, tier, at));
+      return keep(userId, careerOf(userId, { standing, ghost }).earned);
     },
+    /** After a try got further, in the same transaction: what its distance earned. */
+    awardDistance: (userId: number): Earned[] => keep(userId, careerOf(userId).earned.filter((e) => e.key === 'long_way')),
     routes(): Router {
       const router = express.Router();
       router.get('/achievements', requireAuth, (_req: Request, res: Response) => {

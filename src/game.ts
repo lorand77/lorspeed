@@ -8,7 +8,7 @@ import { musicLevel } from './audio/musicLevel.ts';
 import { WorldSound } from './audio/worldSound.ts';
 import { Ghosts } from './ghosts.ts';
 import { byTouch, Controls, type Device } from './input/controls.ts';
-import { Account, type RunPost } from './net/account.ts';
+import { Account, type RunPost, type TryPost } from './net/account.ts';
 import { canFillScreen, fillScreen, heldUpright, isBrave } from './phone.ts';
 import { loadBest, recordRun, type Best } from './records.ts';
 import { KeepAwake } from './wakeLock.ts';
@@ -480,9 +480,35 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     updatePopup.ask(controls.device, () => loadNewVersion(version, 0));
   };
 
+  /** The player's run under way, if the server hears about it: not a guest's, nor the autopilot's. */
+  const ownTry = (): TryPost | null => {
+    if (!account.user || !session.stage || run?.phase !== 'running' || options.bench || options.demoSeconds) return null;
+    return {
+      stage: session.stage.id,
+      device: controls.device,
+      gearbox: session.sim.car.manual ? 'manual' : 'automatic',
+      handling: HANDLING,
+      metres: Math.round(run.furthest - session.stage.data.start),
+      seconds: Math.round((run.time - run.penalty) * 1000) / 1000,
+    };
+  };
+  /** The run under way is given up (a restart, back to the menu): it counts as far as it got. */
+  const giveUp = () => {
+    const given = ownTry();
+    if (given) void account.reportTry(given).then((earned) => earned.length && showNotice(earnedText(earned).trim(), 5000));
+  };
+  // The page is closed, or put away: a phone may never come back to it. If it does, the run goes on and is told again.
+  const tellTry = () => {
+    const now = ownTry();
+    if (now) account.reportTryNow(now);
+  };
+  document.addEventListener('visibilitychange', () => document.hidden && tellTry());
+  addEventListener('pagehide', tellTry);
+
   /** A new run from the start line (or the test ground's start). */
   const restart = () => {
     void checkVersion();
+    giveUp();
     // The next song for a new drive; restarting halfway keeps the one playing.
     if (mode === 'menu' || run?.phase === 'finished') music.next();
     session.sim.restart();
@@ -518,6 +544,7 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
 
   /** Back to the menus: the car waits at the start line, the camera circles it. */
   const toMenu = (screen: MenuScreen, tab?: AccountTab) => {
+    giveUp();
     mode = 'menu';
     session.sim.restart();
     for (let i = 0; i < SETTLE_SECONDS / TICK_SECONDS; i++) tick(HOLD);
@@ -863,7 +890,11 @@ export async function startGame(container: HTMLElement, options: GameOptions = {
     // What happened in this frame's ticks.
     for (const event of events) {
       if (!stage || !run) break;
-      if (event.kind === 'go') goUntil = run.time < 0.5 ? time + GO_SHOWN : 0;
+      if (event.kind === 'go') {
+        goUntil = run.time < 0.5 ? time + GO_SHOWN : 0;
+        const started = ownTry();
+        if (started) account.startTry(started);
+      }
       else if (event.kind === 'checkpoint') {
         hud.checkpoint(event.index, stage.data.checkpoints.length, event.time, best?.splits[event.index] ?? null);
         vibrate(0.25, 0.35, 120);

@@ -5,7 +5,8 @@
  *
  * Accounts (users) and their sessions: the cookie's token is kept only as its hash, so a copy of
  * the database holds no live session. Runs: every finished run posted; bests: each player's best
- * per stage, which the leaderboards rank; achievements: what each player earned (achievements.ts).
+ * per stage, which the leaderboards rank; tries: how far each player's unfinished runs got (tries.ts);
+ * achievements: what each player earned (achievements.ts).
  *
  * openDb is given the file to open (":memory:" for the tests).
  */
@@ -55,6 +56,22 @@ CREATE TABLE IF NOT EXISTS bests (
   PRIMARY KEY (user_id, stage)
 );
 CREATE INDEX IF NOT EXISTS idx_bests_board ON bests (stage, time_ms, set_at);
+-- Unfinished runs (tries.ts): one row per player and stage ever started.
+CREATE TABLE IF NOT EXISTS tries (
+  user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  stage TEXT NOT NULL,
+  length INTEGER NOT NULL,                    -- the stage's, m (a Daily Stage's file goes after a week)
+  furthest INTEGER NOT NULL DEFAULT 0,        -- m from the start, with what device and gearbox
+  device TEXT NOT NULL,
+  gearbox TEXT NOT NULL,
+  metres INTEGER NOT NULL DEFAULT 0,          -- of all the tries before the last, together
+  ms INTEGER NOT NULL DEFAULT 0,
+  started_at INTEGER,                         -- the last try: when it started (ms), null once it was finished
+  last_metres INTEGER NOT NULL DEFAULT 0,     -- and how far it has got
+  last_ms INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, stage)
+);
+CREATE INDEX IF NOT EXISTS idx_tries_board ON tries (stage, furthest);
 CREATE TABLE IF NOT EXISTS achievements (
   user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   key TEXT NOT NULL,                          -- src/achievements.ts
@@ -67,6 +84,9 @@ CREATE TABLE IF NOT EXISTS achievements (
 /** A leaderboard row. Equal times share a rank. */
 export type BoardRow = { user_id: number; username: string; device: string; gearbox: string; time_ms: number; rank: number };
 export type BestRow = { stage: string; time_ms: number; splits: string; device: string; gearbox: string; set_at: string };
+
+/** A player who hasn't finished a stage: how far their best try got, m. */
+export type UnfinishedRow = { user_id: number; username: string; furthest: number; length: number; device: string; gearbox: string };
 
 /** A run as the achievements count it; `ghost`: its drive, if it is still the player's best (only allRuns). */
 export type RunRow = { user_id: number; stage: string; time_ms: number; resets: number; gearbox: string; created_at: string; metres: number; ghost: Uint8Array | null };
@@ -145,6 +165,24 @@ export function openDb(file: string) {
     runsOf: db.prepare('SELECT user_id, stage, time_ms, resets, gearbox, created_at, metres, NULL AS ghost FROM runs WHERE user_id = ? ORDER BY id'),
     totalsOf: db.prepare(`SELECT COUNT(*) AS runs, COALESCE(SUM(time_ms), 0) AS ms, COALESCE(SUM(resets), 0) AS resets, COALESCE(SUM(metres), 0) AS metres,
       COUNT(DISTINCT CASE WHEN stage LIKE 'daily-%' THEN stage END) AS days FROM runs WHERE user_id = ?`),
+    startTry: db.prepare(`INSERT INTO tries (user_id, stage, length, device, gearbox, started_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (user_id, stage) DO UPDATE SET length = excluded.length, started_at = excluded.started_at,
+        metres = metres + last_metres, ms = ms + last_ms, last_metres = 0, last_ms = 0`),
+    openTry: db.prepare('SELECT started_at FROM tries WHERE user_id = ? AND stage = ?'),
+    reportTry: db.prepare(`UPDATE tries SET last_metres = MAX(last_metres, :far), last_ms = MAX(last_ms, :ms), furthest = MAX(furthest, :far),
+      device = CASE WHEN :far >= furthest THEN :device ELSE device END, gearbox = CASE WHEN :far >= furthest THEN :gearbox ELSE gearbox END
+      WHERE user_id = :user AND stage = :stage`),
+    closeTry: db.prepare('UPDATE tries SET started_at = NULL, last_metres = 0, last_ms = 0 WHERE user_id = ? AND stage = ?'),
+    unfinishedTotals: db.prepare('SELECT COALESCE(SUM(metres + last_metres), 0) AS metres, COALESCE(SUM(ms + last_ms), 0) AS ms FROM tries WHERE user_id = ?'),
+    unfinished: db.prepare(`SELECT t.user_id, u.username, t.furthest, t.length, t.device, t.gearbox FROM tries t JOIN users u ON u.id = t.user_id
+      WHERE t.stage = ? AND u.deactivated_at IS NULL AND NOT EXISTS (SELECT 1 FROM bests b WHERE b.user_id = t.user_id AND b.stage = t.stage)
+      ORDER BY CAST(t.furthest AS REAL) / t.length DESC, u.username LIMIT ?`),
+    triesOf: db.prepare(`SELECT stage, furthest, length FROM tries t WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM bests b WHERE b.user_id = t.user_id AND b.stage = t.stage)`),
+    places: db.prepare(`SELECT b.user_id, b.stage, RANK() OVER (PARTITION BY b.stage ORDER BY b.time_ms) AS rank
+      FROM bests b JOIN users u ON u.id = b.user_id WHERE u.deactivated_at IS NULL`),
+    players: db.prepare(`SELECT u.id, u.username, u.created_at,
+        (SELECT COALESCE(SUM(metres), 0) FROM runs WHERE user_id = u.id) + (SELECT COALESCE(SUM(metres + last_metres), 0) FROM tries WHERE user_id = u.id) AS metres
+      FROM users u WHERE u.deactivated_at IS NULL`),
     allRuns: db.prepare(`SELECT r.user_id, r.stage, r.time_ms, r.resets, r.gearbox, r.created_at, r.metres, b.ghost FROM runs r JOIN users u ON u.id = r.user_id
       LEFT JOIN bests b ON b.user_id = r.user_id AND b.stage = r.stage AND b.time_ms = r.time_ms WHERE u.deactivated_at IS NULL ORDER BY r.id`),
     stagesWithoutMetres: db.prepare('SELECT DISTINCT stage FROM runs WHERE metres = 0'),
@@ -195,6 +233,24 @@ export function openDb(file: string) {
     runsOf: (userId: number) => s.runsOf.all(userId) as RunRow[],
     /** All a player's runs together; `days`: how many different Daily Stages. */
     totalsOf: (userId: number) => s.totalsOf.get(userId) as { runs: number; ms: number; resets: number; metres: number; days: number },
+    /** A try began (at `at`, ms): the one before it is added to the sums. */
+    startTry: (userId: number, stage: string, length: number, device: string, gearbox: string, at: number) => void s.startTry.run(userId, stage, length, device, gearbox, at),
+    /** When the player's try that is under way on a stage started (ms); null: there is none. */
+    openTry: (userId: number, stage: string) => (s.openTry.get(userId, stage) as { started_at: number | null } | undefined)?.started_at ?? null,
+    /** How far the try under way has got. */
+    reportTry: (user: number, stage: string, far: number, ms: number, device: string, gearbox: string) => void s.reportTry.run({ user, stage, far, ms, device, gearbox }),
+    /** The try under way was finished: it counts as a run. */
+    closeTry: (userId: number, stage: string) => void s.closeTry.run(userId, stage),
+    /** All a player's unfinished tries together. */
+    unfinishedTotals: (userId: number) => s.unfinishedTotals.get(userId) as { metres: number; ms: number },
+    /** Who tried a stage but never finished it, the furthest first. */
+    unfinished: (stage: string, limit: number) => s.unfinished.all(stage, limit) as UnfinishedRow[],
+    /** The stages a player tried but never finished. */
+    triesOf: (userId: number) => s.triesOf.all(userId) as { stage: string; furthest: number; length: number }[],
+    /** Every active player's rank on every stage they finished. */
+    places: () => s.places.all() as { user_id: number; stage: string; rank: number }[],
+    /** Every active player, with all the distance they drove. */
+    players: () => s.players.all() as { id: number; username: string; created_at: string; metres: number }[],
     /** Every active player's runs, oldest first. */
     allRuns: () => s.allRuns.iterate() as Iterable<RunRow>,
     stagesWithoutMetres: () => s.stagesWithoutMetres.all() as { stage: string }[],

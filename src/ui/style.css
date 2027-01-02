@@ -1952,6 +1952,34 @@ canvas {
   opacity: 0.75;
 }
 
+.board .bsub {
+  margin-top: 14px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.board .brow.dnf .who,
+.board .brow.dnf .far {
+  opacity: 0.8;
+}
+
+.board .brow .far {
+  grid-column: 5 / 7;
+  text-align: right;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.board .brow.dnf.me .far,
+.board .brow.dnf.focus .far {
+  padding-right: 7px;
+}
+
 .board .bgap {
   height: 16px;
   line-height: 10px;
@@ -1979,6 +2007,7 @@ canvas {
 
 .menus .board-head {
   display: flex;
+  gap: 16px;
   justify-content: space-between;
   align-items: baseline;
   margin-bottom: 8px;
@@ -1987,6 +2016,103 @@ canvas {
 .menus .board-detail .board-head .title {
   margin: 0;
   font-size: 28px;
+}
+
+/* The overall leaderboard (mockup C): the points from each stage, then the sum. */
+.overall .brow.sum {
+  grid-template-columns: 34px 1fr repeat(var(--stages), 64px) 64px;
+  height: 34px;
+}
+
+.overall .brow.head {
+  height: 30px;
+  opacity: 1;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.overall .of {
+  overflow: hidden;
+  font-size: 9.5px;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.overall .done {
+  display: none;
+  text-align: right;
+}
+
+.overall .pts {
+  display: grid;
+  place-items: center;
+  height: 25px;
+  margin: 0 3px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 15px;
+}
+
+.overall .pts.none {
+  background: none;
+  opacity: 0.45;
+}
+
+.overall .pts.p1 {
+  background: #ffc93c;
+  color: #1a1200;
+}
+
+.overall .pts.p2 {
+  background: #cfd6de;
+  color: #1a1200;
+}
+
+.overall .pts.p3 {
+  background: #d08a4e;
+  color: #1a1200;
+}
+
+.overall .brow.pointless {
+  grid-template-columns: 34px 1fr auto 86px;
+}
+
+.overall .extra {
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+  opacity: 0.65;
+}
+
+.overall .brow:is(.me, .focus) :is(.tm, .extra:last-child) {
+  padding-right: 7px;
+}
+
+/* An iPad held upright: only names and distances under them. */
+@media (max-width: 1000px) and (min-height: 501px) {
+  .overall .brow.pointless {
+    grid-template-columns: 34px 1fr 86px;
+  }
+
+  .overall .joined {
+    display: none;
+  }
+}
+
+/* No room for a column per stage (iPads, phones): how many were finished instead. */
+@media (max-width: 1150px), (max-height: 500px) {
+  .overall .brow.sum {
+    grid-template-columns: 34px 1fr 70px 70px;
+  }
+
+  .overall :is(.pts, .of),
+  .menus .scale {
+    display: none;
+  }
+
+  .overall .done {
+    display: block;
+  }
 }
 
 /* A player in the leaderboard opens their profile; the stage it belongs to stays marked. */
@@ -2831,6 +2957,18 @@ button.btn {
 @media (min-height: 501px) and (max-height: 560px) {
   .sidebar.with-chip .item {
     padding: 2px 28px 2px 40px;
+  }
+}
+
+/* A long leaderboard scrolls too. */
+@media (min-height: 501px) {
+  .menus .facts.scrolls,
+  .menus .board-detail.scrolls {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.55) transparent;
   }
 }
 

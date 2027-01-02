@@ -42,7 +42,7 @@ function duration(seconds: number): string {
 export const distance = (metres: number) => `${(metres / 1000).toLocaleString('en', { maximumFractionDigits: metres < 10_000 ? 1 : 0 })} km`;
 
 /** "December 2026" for "2026-12". */
-const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const monthName = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const fact = (k: string, value: string) => `<div><div class="k">${k}</div><div class="v num">${value}</div></div>`;
 
@@ -106,7 +106,8 @@ export function profileHtml(v: ProfileView): string {
     const b = p.bests[s.id];
     const mine = v.bests[s.id];
     const place = b ? `<i class="medal m${b.rank}">${b.rank}</i> <small>of ${b.total}</small>` : none;
-    const time = b ? formatTime(b.time) : '<span class="dim">not driven</span>';
+    const got = p.tried[s.id];
+    const time = b ? formatTime(b.time) : `<span class="dim">${got === undefined ? 'not driven' : got ? `${got} % driven` : 'started'}</span>`;
     let rest = `<span class="dev-cell">${b ? (DEVICE_ICONS[b.device] ?? '') : ''}</span><span class="box">${b ? (b.gearbox === 'manual' ? 'Manual' : 'Automatic') : ''}</span><span class="t num">${time}</span>`;
     if (against) {
       const gap = b && mine ? Math.round((mine.time - b.time) * 100) / 100 : null;

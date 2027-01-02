@@ -38,7 +38,7 @@ const list = [
   { key: 'glued', name: 'Glued to the Road', icon: '🧲', group: 'clean', desc: 'Finish a stage with all four wheels on the asphalt the whole way.' },
 
   { key: 'rally_driver', name: 'Rally Driver', icon: '🏁', group: 'milestones', desc: 'Finish {n} runs.', tiers: [10, 100, 500] },
-  { key: 'long_way', name: 'Long Way Round', icon: '🛣️', group: 'milestones', desc: 'Drive {n} km in finished runs.', tiers: [50, 250, 1000] },
+  { key: 'long_way', name: 'Long Way Round', icon: '🛣️', group: 'milestones', desc: 'Drive {n} km.', tiers: [50, 250, 1000] },
   { key: 'never_satisfied', name: 'Never Satisfied', icon: '📈', group: 'milestones', desc: 'Beat your own best time {n} times.', tiers: [10, 50, 200] },
 
   { key: 'tuscan_sun', name: 'Under the Tuscan Sun', icon: '🌻', group: 'places', desc: 'Finish every Tuscany stage.' },
