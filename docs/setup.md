@@ -57,6 +57,9 @@ npm run build            # Vite build into dist/
 npm start                # Express server: serves dist/ and /health on PORT (default 3000)
 ```
 
+GitHub runs the type check and the tests too, after every push (`.github/workflows/test.yml`): a green
+tick or a red cross beside the commit, the details under the repo's Actions tab.
+
 Accounts and leaderboards need the Express server: run `npm start` beside `npm run dev` (Vite
 passes `/api` on to port 3000). For a throwaway database, start it as
 `DB_PATH=/tmp/lorspeed-dev.sqlite npm start`. Without it the game runs offline, as a static copy
